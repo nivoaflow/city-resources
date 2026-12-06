@@ -7,7 +7,9 @@ python -I collect.py                 # all sources (~5 min)
 python -I collect.py --ats-full      # + every live employer job board (~15k boards, ~1 h)
 python -I collect.py --only city_jobs,food_dailybread   # refresh selected sources
 python -I collect.py --list          # source ids
-python -I normalize.py               # build services, opportunities, coverage, claims
+python -I normalize.py               # build services, opportunities, coverage, claims; geocode + dedupe
+python -I enrich_hours.py            # optional: read hours from agencies' own websites (robots.txt respected)
+python -I normalize.py               # re-run to merge those hours
 python -I build_dashboard.py         # write dashboard.html (#light / #dark force a theme)
 ```
 
@@ -17,19 +19,26 @@ Requires Python 3.10+ with `pandas` and `openpyxl`.
 
 ## Keyed job APIs
 
-Adzuna, Jooble and Careerjet are wired but need your own keys. Copy `.env.example` to `.env`, fill in the keys, and re-run `collect.py --only adzuna_toronto,jooble_toronto,careerjet_toronto`. Without keys they are recorded as `skipped`.
+Keys live in `.env` (never committed; template in `.env.example`). Adzuna's testing plan allows 25 calls in total and Jooble's quota is unpublished, so both loaders cache their results in `data/raw/` and only call the API again when `ADZUNA_REFRESH=1` / `JOOBLE_REFRESH=1`. Careerjet runs once `CAREERJET_AFFID` and `CAREERJET_USER_IP` are set.
 
 ## What is collected
 
 | Area | Sources |
 | --- | --- |
-| Jobs | Job Bank (monthly, Ontario), employer ATS boards (Greenhouse, Lever, Ashby, Recruitee, Workable, SmartRecruiters, Personio), City of Toronto jobs, freehire counts; Adzuna / Jooble / Careerjet with keys |
-| Programs | City recreation courses and drop-ins, Toronto Public Library events, Ontario college programs, City youth hiring |
+| Jobs | Job Bank (monthly, Ontario), employer ATS boards (Greenhouse, Lever, Ashby, Recruitee, Workable, SmartRecruiters, Personio; `--ats-full` for ~15k boards), City of Toronto jobs, Adzuna and Jooble (keys in `.env`, results cached), freehire postings (research only) |
+| Employment services | Employment Ontario providers from WCG (eoworks.ca, current), ODSP Employment Supports providers |
+| Training & programs | Ontario college programs, Indigenous Institute programs, security-guard and Working at Heights training providers, City recreation courses and drop-ins, library events, City events calendar, Seniors Active Living Centres |
 | Food | Daily Bread food banks (hours), Feed Ontario members, North York Harvest agencies |
-| Housing | Daily shelter occupancy & capacity, shelter system flow, Central Intake calls |
-| Legal / government | Community legal clinics (CLEO), ServiceOntario, Service Canada |
-| Health / education | StatCan ODHF (2020) and ODEF facilities |
-| Community | Libraries, community centres, recreation locations, child care, EarlyON, settlement agencies |
+| Housing | Daily shelter occupancy & capacity, subsidized housing buildings, public washrooms, shelter flow, Central Intake calls |
+| Mental health & addictions | RAAM clinics, Youth Wellness Hubs, supervised consumption sites, City crisis/support lines, child & youth mental health services (2019) |
+| Disability & income | ODSP / Ontario Works / ACSD offices (Ontario office finder), Service Canada centres |
+| Legal / government | Community legal clinics (CLEO), ServiceOntario |
+| Health | General hospitals (Ontario, current), publicly funded physiotherapy, StatCan ODHF (2020) |
+| Indigenous | City list of Indigenous organizations (2020), Indigenous Healthy Babies Healthy Children, Indigenous Institute programs; keyword tagging across all sources |
+| Community | Libraries, community centres, recreation locations, free Wi-Fi sites, child care, EarlyON (Toronto, with hours), settlement agencies, StatCan ODEF |
+| Reference | City of Toronto address points (used to add coordinates) |
+
+Not used: 211 and 211-derived sources (FEATS, thehealthline.ca, ontario.ca Employment Ontario location pages); openroles' published data (its robots.txt disallows it; we read the same employer boards directly).
 
 ## Database: `data/city_resources.db`
 

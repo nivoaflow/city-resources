@@ -27,6 +27,7 @@ def main():
     claims = rows(con, "select * from gap_claims")
     access = rows(con, "select * from access_attempts")
     ext = rows(con, "select * from external_sources")
+    prov = rows(con, "select p.*, s.name, s.status from provenance p left join sources s using(source_id) order by p.derived_211 desc, s.name")         if con.execute("select 1 from sqlite_master where name='provenance'").fetchone() else []
 
     sh = pd.read_sql_query(
         "select occupancy_date d, sum(cast(occupied_beds as real)) ob, sum(cast(capacity_actual_bed as real)) cb, "
@@ -60,7 +61,10 @@ def main():
         need=("need", "first")).reset_index().sort_values("n", ascending=False)
     svc_summary = [{"source": names.get(r.source_id, r.source_id), "need": r.need, "n": int(r.n),
                     "hours": int(r.hours), "geo": int(r.geo), "phone": int(r.phone)} for r in st.itertuples()]
-    tor = svc[svc.is_toronto == 1]
+    tor = svc[(svc.is_toronto == 1) & (svc.get("is_duplicate", 0) == 0)]
+    dupes = int(svc[(svc.is_toronto == 1)].get("is_duplicate", pd.Series(dtype=int)).sum())
+    geo_city = int((tor.get("geo_source", pd.Series(dtype=str)) == "City address points").sum())
+    web_hours = int((tor.get("hours_source", pd.Series(dtype=str)).fillna("").str.startswith("agency website")).sum())
     totals = {
         "sources": len(fresh),
         "rows": int(sum(f["rows"] or 0 for f in fresh)),
@@ -68,11 +72,12 @@ def main():
         "needs": len(cov),
         "tor_services": int(len(tor)),
         "tor_hours": int(tor.hours.fillna("").str.len().gt(0).sum()),
+        "tor_geo": int(tor.latitude.notna().sum()), "geo_city": geo_city, "dupes": dupes, "web_hours": web_hours,
         "tor_jobs": int(opp[(opp.is_toronto == 1) & opp.kind.str.startswith("job posting")].shape[0]),
         "tor_programs": int(opp[(opp.is_toronto == 1) & ~opp.kind.str.startswith("job posting")].shape[0]),
         "skipped": [s for s in src_status if s["status"] != "loaded"],
     }
-    data = dict(meta=meta, fresh=fresh, cov=cov, claims=claims, access=access, ext=ext,
+    data = dict(meta=meta, fresh=fresh, cov=cov, claims=claims, access=access, ext=ext, prov=prov,
                 shelter=shelter, opp=opp_summary, svc=svc_summary, totals=totals, src_status=src_status)
     html = TEMPLATE.replace("/*__DATA__*/null", json.dumps(data, default=str))
     OUT.write_text(html, encoding="utf-8")
@@ -184,6 +189,12 @@ details summary{cursor:pointer;color:var(--text-secondary);font-size:12.5px;marg
 </div>
 
 <div class="card">
+ <h2>Where each source's data comes from</h2>
+ <p class="sub">Provenance of every source: the publisher's own origin, how it is collected and checked, and whether it is derived from 211 (excluded by project decision).</p>
+ <div class="scroll" style="max-height:560px" id="provTable"></div>
+</div>
+
+<div class="card">
  <h2>Source catalog</h2>
  <div class="scroll" style="max-height:520px" id="catTable"></div>
 </div>
@@ -217,8 +228,10 @@ $('asof').textContent=`Data as of ${D.meta.as_of} · built ${D.meta.built_at.rep
 $('tiles').innerHTML=[
  [fmt(T.rows),'rows collected from '+T.sources+' sources'],
  [`${T.covered_needs} of ${T.needs}`,'need categories with current Toronto locations (no 211)'],
- [fmt(T.tor_services),'Toronto service locations'],
- [fmt(T.tor_hours),'of them with published hours'],
+ [fmt(T.tor_services),'unique Toronto service locations'],
+ [fmt(T.tor_hours),`with hours (${fmt(T.web_hours)} auto-read from agency sites)`],
+ [`${Math.round(100*T.tor_geo/Math.max(1,T.tor_services))}%`,`with coordinates (${fmt(T.geo_city)} added from City address points)`],
+ [fmt(T.dupes),'Toronto duplicates merged across sources'],
  [fmt(T.tor_jobs),'current Toronto job postings'],
  [fmt(T.tor_programs),'Toronto programs, courses and drop-ins'],
 ].map(([v,l])=>`<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
@@ -226,14 +239,19 @@ $('tiles').innerHTML=[
 // verdict
 const byStatus=st=>D.cov.filter(c=>c.status===st).map(c=>c.label);
 const sh=D.shelter[D.shelter.length-1];
+const hrsPct=Math.round(100*T.tor_hours/Math.max(1,T.tor_services));
+const thin=D.cov.filter(c=>c.status==='covered').sort((a,b)=>a.current_toronto-b.current_toronto).slice(0,4).map(c=>`${c.label} (${fmt(c.current_toronto)})`);
+const gaps=byStatus('none'), part=byStatus('partial'), old=byStatus('stale');
 $('verdict').innerHTML=`<h2>Running without 211: what the public data covers</h2>
-<p><b>Enough for a Toronto pilot, not for a citywide directory.</b> Public sources give current Toronto locations for ${T.covered_needs} of ${T.needs} need categories, ${fmt(T.tor_services)} locations in all, ${fmt(T.tor_hours)} with hours.</p>
+<p><b>${T.covered_needs===T.needs?`Every need category now has current Toronto locations.`:`${T.covered_needs} of ${T.needs} need categories have current Toronto locations.`}</b> ${fmt(T.tor_services)} unique locations, ${hrsPct}% with hours. Breadth is no longer the gap; depth is.</p>
 <ul>
-<li><b>Covered:</b> ${esc(byStatus('covered').join(', '))}.</li>
-<li><b>Partial:</b> ${esc(byStatus('partial').join(', ')||'none')}. ${byStatus('stale').length?`<b>Only old data:</b> ${esc(byStatus('stale').join(', '))}.`:''}</li>
-<li><b>Nothing public found:</b> ${esc(byStatus('none').join(', ')||'none')}. These need records collected directly from partner agencies (Open Referral HSDS format).</li>
+${gaps.length?`<li><b>Nothing public found:</b> ${esc(gaps.join(', '))}.</li>`:''}
+${part.length?`<li><b>Partial:</b> ${esc(part.join(', '))}.</li>`:''}${old.length?`<li><b>Only old data:</b> ${esc(old.join(', '))}.</li>`:''}
+<li><b>Thinnest categories:</b> ${esc(thin.join(', '))}.</li>
+<li><b>Still missing almost everywhere:</b> current eligibility rules, how-to-refer steps and intake status. No public source carries them reliably; they come from agencies.</li>
+<li><b>Verification age:</b> Navigi listings (the largest directory) were mostly verified in 2022; those over two years old are not counted as current.</li>
 <li><b>Live availability:</b> shelters only (${fmt(sh.open_programs)} of ${fmt(sh.programs)} programs had space on ${sh.d}).</li>
-<li><b>Jobs and programs:</b> ${fmt(T.tor_jobs)} current Toronto postings and ${fmt(T.tor_programs)} programs, courses and drop-ins.</li>
+<li><b>Jobs and programs:</b> ${fmt(T.tor_jobs)} current Toronto postings and ${fmt(T.tor_programs)} programs, courses, events and drop-ins.</li>
 </ul>`;
 
 // freshness timeline
@@ -319,6 +337,10 @@ $('extTable').innerHTML=table([{h:'Source',f:r=>`<a href="${esc(r.url)}" target=
 const accCls={key_required:['warning','🔑','Key required'],blocked:['critical','✕','Blocked'],gone:['critical','✕','Gone'],partnership:['warning','◐','Partnership'],not_public:['serious','▲','Not public'],retired:['serious','▲','Retired'],not_collected:['neutral','?','Not collected'],excluded:['neutral','⊘','Excluded (211)']};
 $('accessTable').innerHTML=table([{h:'Route',f:r=>`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.route)}</a>`},{h:'Result',f:r=>chip(...(accCls[r.result]||['neutral','?',r.result]))},{h:'Detail',k:'detail'},{h:'Checked',num:1,k:'checked_on'}],D.access);
 
+const P211={no:['good','✓','Not 211'],yes:['critical','✕','211-derived'],unknown:['warning','?','Unknown']};
+$('provTable').innerHTML=D.prov.length?table([{h:'Source',f:r=>`<a href="${esc(r.evidence)}" target="_blank" rel="noopener">${esc(r.name||r.source_id)}</a>${r.status&&r.status!=='loaded'?`<div class="small">${esc(r.status)}</div>`:''}`},
+ {h:'Where its data comes from',k:'origin'},{h:'How collected',k:'how_collected'},{h:'Checked by',k:'verification'},{h:'Updates',k:'cadence'},
+ {h:'211?',f:r=>chip(...(P211[r.derived_211]||P211.unknown))}],D.prov):'';
 const failed=D.src_status.filter(x=>x.status!=='loaded').map(x=>({name:x.name,category:x.status,rows:null,newest:'',freshness:'unknown',licence:x.notes,landing_url:'#'}));
 $('catTable').innerHTML=table([{h:'Source',f:r=>r.landing_url&&r.landing_url!=='#'?`<a href="${esc(r.landing_url)}" target="_blank" rel="noopener">${esc(r.name)}</a>`:esc(r.name)},{h:'Type / status',k:'category'},{h:'Rows',num:1,f:r=>fmt(r.rows)},
  {h:'Newest record',f:r=>esc(String(r.newest??'').slice(0,10))},{h:'Freshness',f:r=>r.rows==null?'':freshChip(r.freshness)},{h:'Licence / note',k:'licence'}],D.fresh.concat(failed));

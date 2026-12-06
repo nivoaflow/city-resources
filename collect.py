@@ -35,7 +35,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent
 RAW = ROOT / "data" / "raw"
 DB = ROOT / "data" / "city_resources.db"
-UA = {"User-Agent": "city-resources-research/0.1 (open data collection)"}
+UA = {"User-Agent": "city-resources-research/0.1 (open data collection)", "Accept": "*/*", "Connection": "close"}
 TOR = "https://ckan0.cf.opendata.inter.prod-toronto.ca"
 ONT = "https://data.ontario.ca"
 NOW = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
@@ -637,43 +637,79 @@ def load_adzuna():
     aid, akey = env("ADZUNA_APP_ID"), env("ADZUNA_APP_KEY")
     if not (aid and akey):
         raise SkipSource("no key: set ADZUNA_APP_ID and ADZUNA_APP_KEY in .env (free at developer.adzuna.com)")
+    # The testing plan allows 25 calls in total: cache every page and reuse it unless ADZUNA_REFRESH=1.
+    cache = RAW / "adzuna_toronto" / "results.json"
+    if cache.exists() and env("ADZUNA_REFRESH") != "1":
+        pages = json.loads(cache.read_text(encoding="utf-8"))
+        note = f"cached {len(pages)} pages from {dt.datetime.fromtimestamp(cache.stat().st_mtime):%Y-%m-%d %H:%M} (no API calls)"
+    else:
+        pages, calls = [], 0
+        for p in range(1, int(env("ADZUNA_MAX_PAGES") or 10) + 1):
+            q = urllib.parse.urlencode({"app_id": aid, "app_key": akey, "where": "Toronto, Ontario", "sort_by": "date",
+                                        "results_per_page": 50, "content-type": "application/json"})
+            try:
+                calls += 1
+                res = json.loads(http_bytes(f"https://api.adzuna.com/v1/api/jobs/ca/search/{p}?{q}")).get("results", [])
+            except Exception as e:  # stop on the first error: never retry and burn calls
+                print(f"   adzuna: stopped after {calls} calls ({type(e).__name__})", flush=True)
+                break
+            if not res:
+                break
+            pages.append(res)
+            time.sleep(1.5)
+        if pages:
+            save_raw("adzuna_toronto", "results.json", json.dumps(pages).encode("utf-8"))
+        note = f"{calls} API calls used this run"
     rows = []
-    for p in range(1, int(env("ADZUNA_MAX_PAGES") or 20) + 1):
-        q = urllib.parse.urlencode({"app_id": aid, "app_key": akey, "where": "Toronto, Ontario",
-                                    "results_per_page": 50, "content-type": "application/json"})
-        res = json.loads(http_bytes(f"https://api.adzuna.com/v1/api/jobs/ca/search/{p}?{q}")).get("results", [])
-        if not res:
-            break
+    for res in pages:
         for r in res:
             rows.append(dict(id=r.get("id"), title=strip_tags(r.get("title")), company=(r.get("company") or {}).get("display_name"),
                              location=(r.get("location") or {}).get("display_name"), category=(r.get("category") or {}).get("label"),
                              created=r.get("created"), salary_min=r.get("salary_min"), salary_max=r.get("salary_max"),
                              contract_time=r.get("contract_time"), url=r.get("redirect_url"),
                              latitude=r.get("latitude"), longitude=r.get("longitude")))
-        time.sleep(1)
     return pd.DataFrame(rows), info_for("https://developer.adzuna.com/", "api.adzuna.com/v1/api/jobs/ca/search",
                                         "Adzuna API terms (attribution 'Jobs by Adzuna'; commercial use needs licence)",
-                                        "Live (on each run)", "Adzuna", "Toronto, up to ADZUNA_MAX_PAGES x 50")
+                                        "Cached; refresh with ADZUNA_REFRESH=1", "Adzuna",
+                                        f"Toronto, newest first, up to ADZUNA_MAX_PAGES x 50; {note}")
 
 
 def load_jooble():
     key = env("JOOBLE_API_KEY")
     if not key:
         raise SkipSource("no key: set JOOBLE_API_KEY in .env (register at jooble.org/api/about)")
+    # Quota is not published: cache every page and reuse it unless JOOBLE_REFRESH=1.
+    cache = RAW / "jooble_toronto" / "results.json"
+    if cache.exists() and env("JOOBLE_REFRESH") != "1":
+        pages = json.loads(cache.read_text(encoding="utf-8"))
+        note = f"cached {len(pages)} pages from {dt.datetime.fromtimestamp(cache.stat().st_mtime):%Y-%m-%d %H:%M} (no API calls)"
+    else:
+        pages, calls, total = [], 0, None
+        for p in range(1, int(env("JOOBLE_MAX_PAGES") or 5) + 1):
+            try:
+                calls += 1
+                d = json.loads(http_post(f"https://{env('JOOBLE_HOST') or 'ca.jooble.org'}/api/{key}",
+                                         json.dumps({"keywords": "", "location": "Toronto, ON", "page": str(p)}).encode(),
+                                         {"Content-Type": "application/json"}))
+            except Exception as e:  # stop on the first error: never retry
+                print(f"   jooble: stopped after {calls} calls ({type(e).__name__})", flush=True)
+                break
+            total = d.get("totalCount", total)
+            if not d.get("jobs"):
+                break
+            pages.append(d["jobs"])
+            time.sleep(1.5)
+        if pages:
+            save_raw("jooble_toronto", "results.json", json.dumps(pages).encode("utf-8"))
+        note = f"{calls} API calls used this run; Jooble reports {total} Toronto jobs in total"
     rows = []
-    for p in range(1, int(env("JOOBLE_MAX_PAGES") or 20) + 1):
-        b = http_post(f"https://jooble.org/api/{key}", json.dumps({"keywords": "", "location": "Toronto, ON", "page": str(p)}).encode(),
-                      {"Content-Type": "application/json"})
-        jobs = json.loads(b).get("jobs", [])
-        if not jobs:
-            break
+    for jobs in pages:
         for r in jobs:
             rows.append(dict(id=r.get("id"), title=strip_tags(r.get("title")), company=r.get("company"), location=r.get("location"),
                              salary=r.get("salary"), type=r.get("type"), source=r.get("source"), updated=r.get("updated"),
                              url=r.get("link"), snippet=strip_tags(r.get("snippet"))[:500]))
-        time.sleep(1)
     return pd.DataFrame(rows), info_for("https://jooble.org/api/about", "jooble.org/api/{key}", "Jooble API (confirm reuse terms with Jooble)",
-                                        "Live (on each run)", "Jooble", "Toronto, up to JOOBLE_MAX_PAGES")
+                                        "Cached; refresh with JOOBLE_REFRESH=1", "Jooble", f"Toronto, up to JOOBLE_MAX_PAGES; {note}")
 
 
 def load_careerjet():
@@ -697,6 +733,161 @@ def load_careerjet():
         time.sleep(1)
     return pd.DataFrame(rows), info_for("https://www.careerjet.com/partners/", endpoint, "Careerjet affiliate terms",
                                         "Live (on each run)", "Careerjet", "Toronto")
+
+
+def load_eoworks():
+    """Employment Ontario service providers published by WCG, the service system manager for Toronto,
+    York, Peel and Ottawa (eoworks.ca). One page lists every provider and location; crawl-delay 10s respected."""
+    url = "https://eoworks.ca/about-us/service-providers/"
+    t = http_bytes(url).decode("utf-8", "replace")
+    save_raw("emp_eoworks", "service-providers.html", t.encode("utf-8"))
+    rows = []
+    starts = [m.start() for m in re.finditer(r'<div data-provider="\d+" data-regions="', t)] + [len(t)]
+    for a, b in zip(starts, starts[1:]):
+        blk = t[a:b]
+        pid = re.search(r'data-provider="(\d+)"', blk).group(1)
+        name = strip_tags((re.search(r'<button[^>]*>(.*?)</button>', blk, re.S) or [None, ""])[1])
+        body = re.search(r'class="accordion-body[^"]*">(.*?)(?:<h5|<div data-region=)', blk, re.S)
+        desc = strip_tags(body.group(1))[:1500] if body else None
+        locs = [m.start() for m in re.finditer(r'<div data-region="[^"]+" data-coords=', blk)] + [len(blk)]
+        for la, lb in zip(locs, locs[1:]):
+            lt = blk[la:lb]
+            region = re.search(r'data-region="([^"]+)"', lt).group(1)
+            coords = (re.search(r'data-coords="([^"]*)"', lt).group(1) or "").split("/")
+            field = lambda label: strip_tags((re.search(rf"<b>{label}:</b>(.*?)(?:<div class=\"mt-|</div>\s*</div>|$)", lt, re.S) or [None, ""])[1]) or None
+            addr = field("Address")
+            types = [strip_tags(x) for x in re.findall(r'<span class="badge[^"]*"[^>]*>(.*?)</span>', lt, re.S)]
+            if addr:
+                addr = re.sub(r"\s*(General|Disability|French) Jobseeker Support.*$", "", addr).strip()
+            rows.append(dict(provider_id=pid, name=name, region=region, address=addr,
+                             postal_code=(POSTAL.search(addr or "") or [None])[0] if addr else None,
+                             latitude=coords[0] if len(coords) == 2 else None, longitude=coords[1] if len(coords) == 2 else None,
+                             service_types="; ".join(types) or None, email=field("Email"), phone=field("Phone"),
+                             website=field("Website"), hours=field("Hours"), description=desc))
+    return pd.DataFrame(rows), info_for(url, url, "Public web page (WCG Services / Employment Ontario); attribute",
+                                        "Live (on each run)", "WCG Services (Employment Ontario service system manager)",
+                                        "Current Employment Ontario providers in Toronto, York, Peel, Ottawa")
+
+
+
+
+def load_city_mh_lines():
+    """Crisis and emotional-support lines listed on the City of Toronto's mental health resources page."""
+    url = "https://www.toronto.ca/community-people/health-wellness-care/health-programs-advice/mental-health-resources/"
+    t = http_bytes(url).decode("utf-8", "replace")
+    save_raw("mh_city_lines", "mental-health-resources.html", t.encode("utf-8"))
+    rows = []
+    for chunk in re.split(r"<p><strong>", t)[1:]:
+        head = re.match(r'(?:<a href="([^"]+)"[^>]*>)?(.*?)(?:</a>)?</strong>', chunk, re.S)
+        if not head:
+            continue
+        name = strip_tags(head.group(2))
+        if not name or len(name) > 120 or re.search(r"\b211\b", name):  # 211 excluded by project decision
+            continue
+        body = chunk[:chunk.find("</ul>", chunk.find("<ul>")) + 5] if "<ul>" in chunk[:3000] else chunk[:1500]
+        desc = strip_tags(" ".join(re.findall(r"<p>(.*?)</p>", body, re.S)))[:500] or strip_tags(body.split("<ul>")[0])[:500]
+        items = [strip_tags(x) for x in re.findall(r"<li>(.*?)(?=<li>|</li>|<ul>)", body, re.S)]
+        contact = [x for x in items if re.match(r"(?i)(call|text|tty|chat|email|phone)", x)]
+        hours = [x for x in items if re.search(r"(?i)available|a\.m\.|p\.m\.|24/7|monday|weekday", x) and x not in contact]
+        if not contact:
+            continue
+        rows.append(dict(name=name, url=head.group(1), description=desc, contact="; ".join(contact)[:300],
+                         hours="; ".join(dict.fromkeys(hours))[:300] or None))
+    return pd.DataFrame(rows).drop_duplicates(subset=["name"]), info_for(
+        url, url, "City of Toronto website content (reuse with attribution)", "As updated by the City",
+        "City of Toronto (Toronto Public Health)", "Crisis and emotional-support lines; 211 entry excluded")
+
+
+
+def load_navigi():
+    """Navigi (HelpSeeker) open directory: Ontario bulk export. Reuse allowed with attribution to navigi.ca and
+    the listing page; bulk access via the published exports, per navigi.ca/developers."""
+    url = "https://navigi.ca/on/export.ndjson.gz"
+    b = http_bytes(url, 300)
+    save_raw("navigi_on", "export.ndjson.gz", b)
+    import gzip
+    rows = []
+    for line in gzip.decompress(b).decode("utf-8").splitlines():
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        rows.append({k: ("; ".join(map(str, v)) if isinstance(v, list) else json.dumps(v) if isinstance(v, dict) else v)
+                     for k, v in r.items()})
+    df = pd.DataFrame(rows)
+    return df, info_for("https://navigi.ca/about-the-data/", url,
+                        "Open data: reuse with attribution to navigi.ca and a link to the listing (navigi.ca/terms)",
+                        "Per export (HelpSeeker snapshot 2025-03-14; websites checked Mar 2026)", "Navigi / HelpSeeker Technologies",
+                        "Ontario listings; each has verified date, stale flag and confidence level")
+
+
+# --- more jobs, programs and places (Dec 2026 sweep) ------------------------------
+
+SCRAPED_JOB_SOURCES = {"linkedin", "indeed", "glassdoor", "ziprecruiter"}  # their terms forbid scraping
+
+
+def load_freehire_postings():
+    """Toronto postings from freehire's keyless API (personal / non-commercial research use only;
+    product use needs a freehire API plan). Rows that freehire took from sites whose terms forbid
+    scraping are left out. Paged per category to stay under the API's offset limit."""
+    base = "https://freehire.me/api/v1/jobs"
+    facets = json.loads(http_bytes(f"{base}/facets?cities=Toronto"))["data"]["facets"]
+    cats = sorted((facets.get("category") or {}).items(), key=lambda kv: -kv[1])
+    rows, calls, dropped = {}, 0, 0
+    for cat, n in cats:
+        off = 0
+        while off < min(n, 9900) + 100:
+            time.sleep(0.3)  # guest tier allows 300 requests / 60 s
+            calls += 1
+            try:
+                d = json.loads(http_bytes(f"{base}/search?cities=Toronto&category={cat}&limit=100&offset={off}", 60))
+            except Exception:
+                break
+            data = d.get("data") or []
+            for j in data:
+                if str(j.get("source")).lower() in SCRAPED_JOB_SOURCES:
+                    dropped += 1
+                    continue
+                rows[j.get("public_slug")] = dict(
+                    slug=j.get("public_slug"), source=j.get("source"), title=j.get("title"), company=j.get("company"),
+                    location=j.get("location"), category=j.get("category"), experience_level=j.get("experience_level"),
+                    employment_type=j.get("employment_type"), work_mode=j.get("work_mode"), is_tech=j.get("is_tech"),
+                    posted_at=j.get("posted_at"), apply_url=j.get("apply_url"), research_only=1)
+            if len(data) < 100:
+                break
+            off += 100
+    return pd.DataFrame(list(rows.values())), info_for(
+        "https://freehire.me/docs/api", f"{base}/search?cities=Toronto (per category)",
+        "freehire data licence: keyless use is personal / non-commercial only - RESEARCH ONLY, do not show in a product without an API plan",
+        "Live (on each run)", "freehire.me", f"{calls} requests; {dropped} rows from LinkedIn/Indeed/Glassdoor/ZipRecruiter left out")
+
+
+def load_tor_events():
+    meta = toronto_pkg("festivals-events")
+    url = next(x["url"] for x in meta["resources"] if (x.get("format") or "").upper() == "JSON")
+    b = http_bytes(url)
+    save_raw("tor_events", "events.json", b)
+    ev = json.loads(b)
+    ev = ev.get("value", ev) if isinstance(ev, dict) else ev
+    rows = []
+    for e in ev:
+        dates = e.get("event_dates") or []
+        locs = [l for d in dates for l in (d.get("locations") or [])]
+        rows.append(dict(id=e.get("id") or e.get("calendar_id"), name=e.get("event_name") or e.get("name"),
+                         category="; ".join(e.get("event_category") or []) if isinstance(e.get("event_category"), list) else e.get("event_category"),
+                         start=e.get("event_startdate") or e.get("calendar_date"), end=e.get("event_enddate"),
+                         location=locs[0] if locs else e.get("location"), free=e.get("free_event"), cost=e.get("cost_notes"),
+                         accessible=e.get("accessible_event"), url=e.get("event_website") or e.get("url"),
+                         description=strip_tags(e.get("event_description") or e.get("description"))[:600]))
+    return pd.DataFrame(rows), info_for("https://open.toronto.ca/dataset/festivals-events/", url,
+                                        meta.get("license_title") or "Open Government Licence - Toronto", "Real-time", "City of Toronto",
+                                        "City events calendar")
+
+
+def load_tor_address_points():
+    """City of Toronto address points (open data) used to add coordinates to services by street address."""
+    df, info = load_toronto("tor_address_points", "address-points-municipal-toronto-one-address-repository", ["Address Points"])
+    keep = [c for c in df.columns if c.upper() in ("ADDRESS_NUMBER", "ADDRESS_FULL", "LINEAR_NAME_FULL", "LINEAR_NAME", "MUNICIPALITY_NAME", "POSTAL_CODE", "GEOMETRY", "LO_NUM", "LINEAR_NAME_FULL_LEGAL")]
+    return df[keep] if keep else df, info
 
 
 # --- mental health & addictions, disability, Indigenous -------------------------
@@ -767,7 +958,14 @@ def load_ywho():
 
 def load_scs():
     url = "https://www.canada.ca/en/health-canada/services/substance-use/supervised-consumption-sites/status-application.html"
-    t = http_bytes(url).decode("utf-8", "replace")
+    for attempt in range(3):
+        try:
+            t = http_bytes(url, 120).decode("utf-8", "replace")
+            break
+        except Exception:
+            if attempt == 2:
+                raise
+            time.sleep(5)
     save_raw("mh_scs", "status-application.html", t.encode("utf-8"))
     rows = []
     for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", t, re.S):
@@ -924,6 +1122,39 @@ SOURCES = [
      "Ontario open data, last updated 2023"),
     ("dis_sa_offices", "Social assistance offices (ODSP, Ontario Works, ACSD)", "directory", "disability", load_sa_offices, ""),
     ("ind_tor_orgs", "Indigenous service organizations (City of Toronto)", "directory", "indigenous", load_tor_indigenous_orgs, ""),
+    ("emp_eoworks", "Employment Ontario service providers (WCG, eoworks.ca)", "directory", "employment", load_eoworks, ""),
+    ("freehire_postings", "freehire Toronto job postings (research only)", "opportunity", "employment", load_freehire_postings, ""),
+    ("tor_events", "City of Toronto festivals & events", "opportunity", "community_hub", load_tor_events, ""),
+    ("tor_earlyon", "EarlyON Child and Family Centres (Toronto)", "directory", "child_family",
+     lambda: load_toronto("tor_earlyon", "earlyon-child-and-family-centres"), "Daily refresh; includes hours where published"),
+    ("tor_subsidized_housing", "Subsidized housing listings (Toronto)", "directory", "housing_shelter",
+     lambda: load_toronto("tor_subsidized_housing", "subsidized-housing-listings", ["Subsidized Housing"]), ""),
+    ("tor_wifi", "Free public Wi-Fi locations (Toronto)", "directory", "community_hub",
+     lambda: load_toronto("tor_wifi", "city-of-toronto-free-public-wifi"), ""),
+    ("tor_washrooms", "Public washrooms (City of Toronto)", "directory", "housing_shelter",
+     lambda: load_toronto("tor_washrooms", "corporate-real-estate-management-portfolio-washrooms", ["CREM Public Washrooms"]), ""),
+    ("tor_address_points", "Address points (City of Toronto) - geocoding reference", "reference", "", load_tor_address_points, ""),
+    ("on_hospitals", "General hospital locations (Ontario)", "directory", "health",
+     lambda: load_ontario("on_hospitals", "general-hospital-locations", lambda r: "english.csv" in r.get("url", "")), ""),
+    ("on_physio", "Publicly funded physiotherapy clinics (Ontario)", "directory", "health",
+     lambda: load_ontario("on_physio", "publicly-funded-physiotherapy-clinic-locations",
+                          lambda r: r.get("format", "").upper() == "CSV" and "_fr" not in r.get("url", "")), ""),
+    ("on_cymh", "Child and youth mental health services (Ontario)", "directory", "mental_health_addictions",
+     lambda: load_ontario("on_cymh", "child-and-youth-mental-health-services", lambda r: "open_data" in r.get("url", "")),
+     "2019 export"),
+    ("on_indigenous_programs", "Indigenous Institute programs for in-demand careers", "opportunity", "indigenous",
+     lambda: load_ontario("on_indigenous_programs", "indigenous-institute-programs-for-in-demand-careers", lambda r: r.get("format", "").upper() == "CSV"), ""),
+    ("on_ihbhc", "Indigenous Healthy Babies Healthy Children program providers", "directory", "indigenous",
+     lambda: load_ontario("on_ihbhc", "indigenous-healthy-babies-healthy-children-program", lambda r: "-en-" in r.get("url", "")), "2020"),
+    ("on_security_training", "Security guard basic training providers (licensed agencies)", "opportunity", "education_training",
+     lambda: load_ontario("on_security_training", "security-guard-and-private-investigator-basic-training-providers",
+                          lambda r: "licensed-agencies-en" in r.get("url", "")), ""),
+    ("on_wah_training", "Working at Heights approved training providers", "opportunity", "education_training",
+     lambda: load_ontario("on_wah_training", "training-providers-for-working-at-heights", lambda r: "wah_public" in r.get("url", "") and r.get("url", "").endswith("_en.csv")), ""),
+    ("navigi_on", "Navigi community services directory (Ontario export)", "directory", "many", load_navigi, ""),
+    ("mh_city_lines", "Crisis and support lines (City of Toronto list)", "directory", "mental_health_addictions", load_city_mh_lines, ""),
+    ("on_salc", "Seniors Active Living Centre programs (Ontario)", "directory", "community_hub",
+     lambda: load_ontario("on_salc", "seniors-active-living-centres-programs-in-ontario", lambda r: "salc_funding_opendata_english" in r.get("url", "")), ""),
 ]
 
 # Job / opportunity / directory data projects and APIs evaluated for reuse (Dec 2026).
@@ -942,20 +1173,21 @@ EXTERNAL_SOURCES = [
     ("freehire (strelov1/freehire)", "open-source aggregator + API", "https://github.com/strelov1/freehire",
      "Code MIT; data licence: keyless = personal/non-commercial; API plan $39/mo, Data plan $129/mo (from Dec 2026)",
      "keyless (non-commercial) / paid key", "31,200+ Toronto postings (Dec 2026)", "paid plan only",
-     "Tested: Toronto facets; some mis-geocoding; some sources are LinkedIn",
-     "OPTIONAL - self-host the MIT code with your own sources, or pay for API; check provenance of LinkedIn-sourced rows"),
+     "Loaded (freehire_postings): Toronto postings for research only; LinkedIn/Indeed/Glassdoor/ZipRecruiter rows left out",
+     "USE FOR RESEARCH - product use needs the API plan; or self-host the MIT code with your own sources"),
     ("openroles (datascry/openroles)", "open-source aggregator + dataset", "https://github.com/datascry/openroles",
      "Code MIT; data CC BY-SA 4.0 (share-alike)", "static JSON.gz (robots disallow /data/)", "Global ATS postings; Canadian share unknown",
-     "yes, but derivatives must be CC BY-SA", "Not downloaded (robots.txt)", "REFERENCE - good architecture; share-alike licence constrains reuse"),
+     "yes, but derivatives must be CC BY-SA", "Data not on GitHub; site robots.txt disallows /data/. Its tenant lists drive our --ats-full crawl",
+     "REFERENCE - same employer boards read directly via --ats-full"),
     ("Ever Jobs (ever-co/jobs)", "open-source aggregator (NestJS)", "https://github.com/ever-co/jobs",
      "MIT", "self-host", "160+ sources incl. Indeed, LinkedIn, Glassdoor scrapers", "code yes; many sources breach site ToS",
      "README reviewed", "CAUTION - use only its official-API adapters (Adzuna, Jooble, ATS boards); avoid scraper adapters"),
     ("Adzuna API", "commercial job API", "https://developer.adzuna.com/",
      "Free key for evaluation; commercial use needs licence; attribution required", "free key (register)", "Canada supported (country code ca)",
-     "licence needed", "Wired (adzuna_toronto) - runs once ADZUNA_APP_ID/KEY are in .env", "TRY - register a free key for the pilot"),
+     "licence needed", "Loaded: 500 Toronto postings (10 of 25 test calls; cached)", "USE - add a card for 5,000 calls/month if needed"),
     ("Jooble REST API", "commercial job API", "https://jooble.org/api/about",
      "Key via registration; no public API terms found", "free key (register)", "Canada (ca.jooble.org)", "unclear - ask Jooble",
-     "Wired (jooble_toronto) - runs once JOOBLE_API_KEY is in .env", "TRY after confirming terms"),
+     "Loaded: 200 Toronto postings via ca.jooble.org (cached); 51k available", "USE - confirm reuse terms with Jooble before product use"),
     ("Careerjet API", "affiliate job API", "https://www.careerjet.com/partners/",
      "Affiliate programme; user IP + user agent required per call", "affiliate ID (register)", "Canada (en_CA)", "affiliate terms",
      "Wired (careerjet_toronto) - runs once CAREERJET_AFFID/USER_IP are in .env", "MAYBE - affiliate model suits job portals, less so case work"),
@@ -979,6 +1211,67 @@ EXTERNAL_SOURCES = [
     ("nuAmple / Lemy", "nonprofit AI resource search", "https://village.ai/company/nuample1",
      "Free to frontline orgs", "embed widget", "Toronto pilot (Homeless Connect Toronto)", "partner", "Not tested", "PARTNER for AI search layer"),
 ]
+
+# Where each source's own data comes from (Dec 2026 review). derived_211: yes / no / unknown.
+# columns: origin, how_collected, verification, cadence, derived_211, evidence
+PROVENANCE = {
+    "tor_211_legacy": ("211 Toronto (Findhelp) database, taxonomy extract", "City pulled 23 topic searches from 211", "211 data curators", "Retired (2012-16)", "yes", "https://open.toronto.ca/dataset/wellbeing-youth-newcomer-settlement-services/"),
+    "tor_shelter_occupancy": ("City Shelter Management Information System (SMIS)", "Operators record nightly occupancy in SMIS; City publishes 4 a.m. snapshot", "City administrative system", "Daily", "no", "https://open.toronto.ca/dataset/daily-shelter-overnight-service-occupancy-capacity/"),
+    "tor_central_intake_calls": ("City Central Intake phone system", "Call-centre records", "Administrative", "Monthly", "no", "https://open.toronto.ca/dataset/central-intake-calls/"),
+    "tor_shelter_flow": ("City SMIS", "Aggregated from shelter records", "Administrative", "Monthly", "no", "https://open.toronto.ca/dataset/toronto-shelter-system-flow/"),
+    "tor_community_centres": ("City Social Development division", "City-maintained list of its 10 AOCCs", "City staff", "As available", "no", "https://open.toronto.ca/dataset/association-of-community-centres/"),
+    "tor_libraries": ("Toronto Public Library", "TPL branch records", "TPL staff", "Annually", "no", "https://open.toronto.ca/dataset/library-branch-general-information/"),
+    "tor_library_events": ("Toronto Public Library events system (BiblioCommons)", "Library staff post events", "TPL staff", "Continuous", "no", "https://open.toronto.ca/dataset/library-branch-programs-and-events-feed/"),
+    "tor_child_care": ("City Children's Services licensing / funding records", "Administrative", "City staff", "Daily", "no", "https://open.toronto.ca/dataset/licensed-child-care-centres/"),
+    "tor_youth_employment": ("City divisions' youth hiring counts", "Collected for a 2026 staff report", "City staff", "Annually", "no", "https://open.toronto.ca/dataset/youth-employment-programs/"),
+    "tor_rec_registered": ("City recreation registration system (ActiveNet)", "Programs scheduled by Parks & Recreation", "City staff", "Weekly", "no", "https://open.toronto.ca/dataset/registered-programs-and-drop-in-courses-offering/"),
+    "tor_rec_dropin": ("City recreation registration system (ActiveNet)", "Programs scheduled by Parks & Recreation", "City staff", "Weekly", "no", "https://open.toronto.ca/dataset/registered-programs-and-drop-in-courses-offering/"),
+    "tor_rec_locations": ("City recreation facility records", "Administrative", "City staff", "Weekly", "no", "https://open.toronto.ca/dataset/registered-programs-and-drop-in-courses-offering/"),
+    "tor_events": ("City of Toronto events calendar", "Event organizers submit listings; City publishes", "City moderation", "Real-time", "no", "https://open.toronto.ca/dataset/festivals-events/"),
+    "tor_earlyon": ("City Children's Services (EarlyON service system manager)", "Agencies report programs and hours to the City", "City consultants", "Daily", "no", "https://open.toronto.ca/dataset/earlyon-child-and-family-centres/"),
+    "tor_subsidized_housing": ("City Housing Secretariat / social housing providers", "Provider building records", "City staff", "Annually", "no", "https://open.toronto.ca/dataset/subsidized-housing-listings/"),
+    "tor_wifi": ("City facility inventory", "Administrative", "City staff", "As available", "no", "https://open.toronto.ca/dataset/city-of-toronto-free-public-wifi/"),
+    "tor_washrooms": ("City Corporate Real Estate Management", "Facility records", "City staff", "As available", "no", "https://open.toronto.ca/dataset/corporate-real-estate-management-portfolio-washrooms/"),
+    "tor_address_points": ("City One Address Repository", "Municipal addressing system", "City GIS", "Daily", "no", "https://open.toronto.ca/dataset/address-points-municipal-toronto-one-address-repository/"),
+    "ind_tor_orgs": ("City 'Wellbeing Toronto' layer", "Compiled by the City; description says services 'provided by Aboriginal Organizations'; source system not stated", "Unknown", "Retired (c. 2020)", "unknown", "https://open.toronto.ca/dataset/wellbeing-toronto-aboriginal-service-organizations/"),
+    "on_settlement_agencies": ("Ontario Newcomer Settlement Program funding records", "Ministry list of funded agencies", "Ministry", "Yearly", "no", "https://data.ontario.ca/dataset/newcomer-settlement-program"),
+    "on_earlyon": ("Ontario Ministry of Education", "Service system managers report sites to the ministry", "Ministry", "Quarterly", "no", "https://data.ontario.ca/dataset/earlyon-child-and-family-centre-locations"),
+    "on_es_providers_2019": ("Ontario MLITSD contract records (pre-IES)", "Ministry list of funded third-party providers", "Ministry", "Stopped 2019", "no", "https://data.ontario.ca/dataset/third-party-employment-service-providers"),
+    "on_college_programs": ("Ontario Ministry of Colleges and Universities program approvals", "Administrative", "Ministry", "Yearly", "no", "https://data.ontario.ca/dataset/ontario-public-college-programs-postsecondary-field-of-study-table"),
+    "on_hospitals": ("Ontario Ministry of Health", "Ministry list of general hospital sites", "Ministry", "As required", "no", "https://data.ontario.ca/dataset/general-hospital-locations"),
+    "on_physio": ("Ontario Ministry of Health", "Ministry list of OHIP-funded clinics", "Ministry", "Monthly", "no", "https://data.ontario.ca/dataset/publicly-funded-physiotherapy-clinic-locations"),
+    "on_cymh": ("Kids Help Phone 'Resources Around Me' database (2019 export)", "KHP's own resource team (iCarol software)", "KHP inclusion policy", "Stopped 2019", "no", "https://apps.kidshelpphone.ca/resourcesaroundme/about.html"),
+    "on_indigenous_programs": ("Ontario Ministry of Colleges and Universities", "Ministry list of Indigenous Institute programs", "Ministry", "As required", "no", "https://data.ontario.ca/dataset/indigenous-institute-programs-for-in-demand-careers"),
+    "on_ihbhc": ("Ontario MCCSS program records", "Ministry list of funded providers", "Ministry", "Stopped 2020", "no", "https://data.ontario.ca/dataset/indigenous-healthy-babies-healthy-children-program"),
+    "on_security_training": ("Ontario Solicitor General (Private Security and Investigative Services)", "Registry of approved trainers", "Ministry", "As required", "no", "https://data.ontario.ca/dataset/security-guard-and-private-investigator-basic-training-providers"),
+    "on_wah_training": ("Ontario Chief Prevention Officer approvals", "Registry of approved providers", "Ministry", "As required", "no", "https://data.ontario.ca/dataset/training-providers-for-working-at-heights"),
+    "on_salc": ("Ontario Ministry for Seniors and Accessibility funding", "Funding allocations list", "Ministry", "Yearly", "no", "https://data.ontario.ca/dataset/seniors-active-living-centres-programs-in-ontario"),
+    "dis_odsp_es": ("Ontario MCCSS Employment Supports Management System (SAMS)", "Administrative", "Ministry", "Stopped 2023", "no", "https://data.ontario.ca/dataset/ontario-disability-support-program-odsp-employment-supports-management-system"),
+    "dis_sa_offices": ("Ontario MCCSS office locator", "Ministry office records", "Ministry", "Live", "no", "https://www.ontario.ca/page/social-assistance-office-locations"),
+    "gov_serviceontario": ("ServiceOntario location system", "Government office records", "Ministry", "Live", "no", "https://www.ontario.ca/locations/serviceontario/all-locations"),
+    "gov_service_canada": ("Service Canada (ESDC) office finder", "Government office records", "ESDC", "Live", "no", "https://offices.service.canada.ca/en"),
+    "health_odhf": ("StatCan, compiled from CIHI and provincial health ministry lists", "Harmonised federal/provincial administrative lists", "StatCan", "v1.1 2020", "no", "https://www.statcan.gc.ca/en/lode/databases/odhf"),
+    "edu_odef": ("StatCan, compiled from provincial education ministries", "Harmonised administrative lists", "StatCan", "v2.1 2022", "no", "https://www.statcan.gc.ca/en/lode/databases/odef"),
+    "fed_jobbank": ("Employers posting directly on Job Bank, plus partner job boards' XML feeds", "Employer self-service and partner feeds; ESDC review", "ESDC posting rules", "Monthly export", "no", "https://www.jobbank.gc.ca/aboutus"),
+    "ats_boards": ("Employers' own applicant tracking systems", "Read live from each employer's public job board API", "Employer-published", "Live", "no", "https://github.com/gilmetdinov/ats-job-boards"),
+    "city_jobs": ("City of Toronto careers site (SAP SuccessFactors)", "City HR postings", "City HR", "Live", "no", "https://jobs.toronto.ca/jobsatcity/"),
+    "adzuna_toronto": ("Adzuna aggregation of job boards and employer sites", "Crawled and partner-fed by Adzuna", "Adzuna dedupe", "Live (cached)", "no", "https://developer.adzuna.com/"),
+    "jooble_toronto": ("Jooble aggregation (sources shown per posting, e.g. grabjobs, SuccessFactors, Workable)", "Crawled and partner-fed by Jooble", "Jooble", "Live (cached)", "no", "https://jooble.org/api/about"),
+    "careerjet_toronto": ("Careerjet aggregation", "Crawled by Careerjet", "Careerjet", "Live", "no", "https://www.careerjet.com/partners/"),
+    "freehire_toronto": ("freehire aggregation: 486 adapters over ATS platforms, aggregators, Telegram channels, LinkedIn", "Crawled by freehire", "Dedupe on stable key", "Live", "no", "https://github.com/strelov1/freehire"),
+    "freehire_postings": ("freehire aggregation (see above); LinkedIn/Indeed/Glassdoor/ZipRecruiter rows dropped here", "Crawled by freehire", "Dedupe on stable key", "Live", "no", "https://freehire.me/docs/api"),
+    "food_dailybread": ("Daily Bread Food Bank member-agency program records", "Daily Bread maintains its own member list and hours", "Daily Bread staff", "Live", "no", "https://www.dailybread.ca/need-food/"),
+    "food_feedontario": ("Feed Ontario member food banks", "Members' details kept by Feed Ontario", "Feed Ontario", "Live", "no", "https://feedontario.ca/find-a-food-bank/"),
+    "food_nyh_agencies": ("North York Harvest member-agency list", "Maintained by North York Harvest", "NYH staff", "Live", "no", "https://northyorkharvest.com/programs/agency-network/our-agencies/"),
+    "legal_cleo_toronto": ("CLEO publication 'Getting Legal Help', compiled from Legal Aid Ontario clinic records", "Editorial publication", "CLEO editors", "As published", "no", "https://www.cleo.on.ca/en/publications/ontario/toronto-and-area"),
+    "emp_eoworks": ("WCG (Toronto/York/Peel/Ottawa EO service system manager) contracted-provider records", "WCG publishes its own provider network", "WCG", "Live", "no", "https://eoworks.ca/about-us/service-providers/"),
+    "mh_raam": ("META:PHI provincial network of RAAM clinics", "Clinics report to the network", "META:PHI", "Live", "no", "https://www.metaphi.ca/raam-clinics/"),
+    "mh_ywho": ("Youth Wellness Hubs Ontario network sites", "Hub pages run by YWHO", "YWHO", "Live", "no", "https://youthhubs.ca/ywho-sites"),
+    "mh_scs": ("Health Canada s.56.1 exemption register", "Regulatory record of authorized sites", "Health Canada", "As updated", "no", "https://www.canada.ca/en/health-canada/services/substance-use/supervised-consumption-sites/status-application.html"),
+    "mh_city_lines": ("City of Toronto / Toronto Public Health resource page", "Editorial list by City staff (its 211 entry is excluded here)", "City staff", "As updated", "no", "https://www.toronto.ca/community-people/health-wellness-care/health-programs-advice/mental-health-resources/"),
+    "navigi_on": ("HelpSeeker directory: listings traced to organizations' own websites or public registries (CRA charities, corporate registries); some community directories", "Collected by HelpSeeker over several years; does not copy other directories", "Verified 2022-2026; websites checked Mar 2026; confidence level per listing", "Per export", "no", "https://navigi.ca/about-the-data/"),
+}
+
 
 ACCESS_ATTEMPTS = [
     ("211 API v2 (data.211support.org)", "key_required",
@@ -1007,6 +1300,9 @@ ACCESS_ATTEMPTS = [
      "Web search tool only, no bulk download.", "https://data.ontario.ca/dataset/ministry-of-health-service-provider-locations-mohserlo"),
     ("Employment Ontario site pages (ontario.ca/locations/employment-training)", "gone",
      "Location pages now 404 and redirect to the Employment Ontario overview page.", "https://www.ontario.ca/page/employment-ontario"),
+    ("ontario.ca Employment Ontario location pages (/locations/employment-training/...)", "excluded",
+     "Records carry a 211 'RecordOwner' and 211 field names: 211-derived; excluded while the project runs without 211. WCG's eoworks.ca list used instead.",
+     "https://www.ontario.ca/page/employment-ontario"),
     ("FEATS employment-site locator", "excluded",
      "Hosted by Findhelp (the 211 operator); excluded while the project runs without 211.", "https://feat.findhelp.ca/"),
     ("thehealthline.ca / Toronto Central Healthline", "excluded",
@@ -1078,6 +1374,8 @@ def main(argv=None) -> int:
         t0 = time.time()
         try:
             df, info = loader()
+            if df is None or len(df.columns) == 0:
+                raise SkipSource("no rows returned")
             df = clean_cols(df)
             table = f"raw_{sid}"
             df.to_sql(table, con, if_exists="replace", index=False)
@@ -1108,6 +1406,9 @@ def main(argv=None) -> int:
     con.execute("""CREATE TABLE external_sources(name TEXT, kind TEXT, url TEXT, licence_or_terms TEXT,
         access TEXT, canada_coverage TEXT, commercial_use TEXT, tested TEXT, verdict TEXT)""")
     con.executemany("INSERT INTO external_sources VALUES(?,?,?,?,?,?,?,?,?)", EXTERNAL_SOURCES)
+    con.execute("DROP TABLE IF EXISTS provenance")
+    con.execute("CREATE TABLE provenance(source_id TEXT PRIMARY KEY, origin TEXT, how_collected TEXT, verification TEXT, cadence TEXT, derived_211 TEXT, evidence TEXT)")
+    con.executemany("INSERT INTO provenance VALUES(?,?,?,?,?,?,?)", [(k, *v) for k, v in PROVENANCE.items()])
     con.execute("DROP TABLE IF EXISTS api211_fields")
     con.execute("CREATE TABLE api211_fields(field_group TEXT, field TEXT)")
     con.executemany("INSERT INTO api211_fields VALUES(?,?)",
