@@ -1,0 +1,8 @@
+# collected data and outputs stay local (some sources are not open-licensed)
+data/
+dashboard.html
+# secrets
+.env
+# python
+__pycache__/
+*.pyc
