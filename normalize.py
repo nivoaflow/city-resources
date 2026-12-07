@@ -620,6 +620,178 @@ def cymh_name(name):
     return f"{agency} ({place})" if generic else f"{agency} - {service}"
 
 
+def _polys(con, table):
+    """(name, bbox, rings) for each boundary in a City GeoJSON table"""
+    out = []
+    for name, geom in con.execute(f"select area_name, geometry from {table}"):
+        g = json.loads(geom)
+        polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+        rings = [p[0] for p in polys]
+        xs = [x for r in rings for x, _ in r]
+        ys = [y for r in rings for _, y in r]
+        out.append((re.sub(r"\s*\(\d+\)$", "", name), (min(xs), max(xs), min(ys), max(ys)), rings))
+    return out
+
+
+def _inside(x, y, ring):
+    hit, j = False, len(ring) - 1
+    for i in range(len(ring)):
+        xi, yi = ring[i]
+        xj, yj = ring[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-12) + xi:
+            hit = not hit
+        j = i
+    return hit
+
+
+def _which(polys, lat, lon):
+    for name, (x0, x1, y0, y1), rings in polys:
+        if x0 <= lon <= x1 and y0 <= lat <= y1 and any(_inside(lon, lat, r) for r in rings):
+            return name
+    return None
+
+
+def place_context(con, df):
+    """neighbourhood and ward (City boundaries) and the nearest TTC subway station and stop, for places with a map point"""
+    for c in ("neighbourhood", "ward", "near_station", "near_stop"):
+        df[c] = None
+    pts = df.latitude.notna() & df.longitude.notna() & df.latitude.between(43.55, 43.9) & df.longitude.between(-79.7, -79.1)
+    if not pts.any():
+        return df
+    hoods = _polys(con, "raw_tor_neighbourhoods") if has(con, "raw_tor_neighbourhoods") else []
+    wards = _polys(con, "raw_tor_wards") if has(con, "raw_tor_wards") else []
+    stops = q(con, "select stop_name, stop_lat, stop_lon, kinds, routes from raw_ttc_stops") if has(con, "raw_ttc_stops") else None
+    if stops is not None:
+        stops["lat"], stops["lon"] = stops.stop_lat.astype(float), stops.stop_lon.astype(float)
+        sub = stops[stops.kinds.str.contains("subway")].copy()
+        sub["station"] = sub.stop_name.str.replace(r"\s*-\s*.*$", "", regex=True).str.strip()
+        sub = sub.groupby("station")[["lat", "lon"]].mean().reset_index()
+        surf = stops[~stops.kinds.str.contains("subway")].reset_index(drop=True)
+        cell = {}
+        for i, (la, lo) in enumerate(zip(surf.lat, surf.lon)):
+            cell.setdefault((round(la * 100), round(lo * 100)), []).append(i)
+    import math
+    walk = lambda m: max(1, round(m / 80))  # about 80 m a minute
+    n_h = n_s = 0
+    for i in df.index[pts]:
+        lat, lon = float(df.at[i, "latitude"]), float(df.at[i, "longitude"])
+        if hoods:
+            df.at[i, "neighbourhood"] = _which(hoods, lat, lon)
+            n_h += df.at[i, "neighbourhood"] is not None
+        if wards:
+            df.at[i, "ward"] = _which(wards, lat, lon)
+        if stops is None:
+            continue
+        kx = math.cos(math.radians(lat)) * 111_320
+        d = ((sub.lat - lat) * 110_540) ** 2 + ((sub.lon - lon) * kx) ** 2
+        j = d.idxmin()
+        m = math.sqrt(d[j])
+        if m <= 1500:
+            df.at[i, "near_station"] = f"{sub.station[j]}|{round(m)}|{walk(m)}"
+            n_s += 1
+        best = None
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1):
+                for k in cell.get((round(lat * 100) + a, round(lon * 100) + b), []):
+                    mm = math.hypot((surf.lat[k] - lat) * 110_540, (surf.lon[k] - lon) * kx)
+                    if best is None or mm < best[0]:
+                        best = (mm, k)
+        if best and best[0] <= 600:
+            k = best[1]
+            kinds = "streetcar" if "streetcar" in surf.kinds[k] else "bus"
+            df.at[i, "near_stop"] = f"{surf.stop_name[k]}|{round(best[0])}|{walk(best[0])}|{kinds}|{surf.routes[k]}"
+    print(f"place context: {n_h} neighbourhoods, {n_s} within 1.5 km of a subway station")
+    return df
+
+
+def _sentence_case(s):
+    """THE CHARITY'S TEXT IN CAPITALS -> 'The charity's text in capitals', keeping place names and acronyms"""
+    s = re.sub(r"\s+", " ", str(s or "")).strip()
+    letters = re.sub(r"[^A-Za-z]", "", s)
+    if letters and sum(c.isupper() for c in letters) > 0.7 * len(letters):
+        s = s.lower()
+        s = re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), s)
+        s = re.sub(r"\b(toronto|ontario|canada|canadian|gta|scarborough|etobicoke|york|peel|durham|halton|i)\b",
+                   lambda m: m.group(1).upper() if m.group(1) in ("gta", "i") else m.group(1).title(), s)
+    return s
+
+
+def charity_text(s, org_name=""):
+    """sentence case, with the organization's own acronyms and well-known ones in capitals"""
+    import tidy as TD
+    s = _sentence_case(s)
+    words = {"id", "sin", "oas", "gis", "cas", "ei", "ow", "eo", "lamp", "oasis", "cee", "iv", "cpp", "tpl", "cic", "afs"}
+    own = set()
+    for part in (org_name if isinstance(org_name, (list, tuple)) else [org_name]):  # only from names in mixed case
+        part = str(part or "")
+        if not TD.shouting(part):
+            own |= {w.lower() for w in re.findall(r"\b[A-Z]{2,6}\b", part)}
+    caps = (own | TD.ACRONYMS) - words
+    return re.sub(r"\b([A-Za-z]{2,6})\b", lambda m: m.group(1).upper() if m.group(1).lower() in caps else m.group(1), s)
+
+
+def match_charities(con, df):
+    """the registered charity behind a listing (CRA List of charities): by its website, or by its name and postal code.
+    Adds the charity's number, category and its own description of its programs."""
+    import tidy as TD
+    for c in ("charity_bn", "charity_name", "charity_category", "charity_programs", "charity_year"):
+        df[c] = None
+    if not has(con, "raw_cra_charities"):
+        return df
+    ch = q(con, "select * from raw_cra_charities")
+    generic = {"facebook.com", "instagram.com", "gmail.com", "blogspot.com", "wordpress.com", "google.com", "linkedin.com",
+               "canadahelps.org", "wix.com", "wixsite.com", "squarespace.com", "twitter.com", "youtube.com", "linktr.ee"}
+    by_dom = {}
+    for bn, webs in zip(ch.bn, ch.websites.fillna("")):
+        for w in webs.split():
+            d = reg_domain(w if "//" in w else "http://" + w)
+            if d and d not in generic:
+                by_dom.setdefault(d, set()).add(bn)
+    key = lambda n: re.sub(r"\b(the|inc|incorporated|corporation|corp|ltd|limited|of|toronto|canada)\b", " ",
+                           re.sub(r"[^a-z0-9 ]", " ", str(n or "").lower().replace("&", " and "))).split()
+    by_name = {}
+    for bn, n1, n2, pc in zip(ch.bn, ch.legal_name, ch.name, ch.postal_code.fillna("")):
+        for n in {n1, n2}:
+            k = " ".join(key(n))
+            if len(k) >= 6:
+                by_name.setdefault(k, []).append((bn, pc.replace(" ", "").upper()[:3]))
+    info = ch.set_index("bn")
+    year = str(ch.fiscal_period_end.dropna().max() or "")[:4]
+    hits = 0
+    for i in df.index:
+        bn = None
+        d = reg_domain(df.at[i, "website"]) if filled(df.at[i, "website"]) else None
+        if d and d in by_dom and len(by_dom[d]) <= 2:
+            cands = sorted(by_dom[d])
+            names = " ".join(key(df.at[i, "name"]))
+            bn = max(cands, key=lambda b: len(set(key(info.at[b, "name"])) & set(names.split())))
+        if not bn:
+            org = str(df.at[i, "name"] or "").split(" - ")[0]
+            for n in (org, df.at[i, "program"]):
+                k = " ".join(key(n))
+                if k in by_name:
+                    fsa = str(df.at[i, "postal_code"] or "").replace(" ", "").upper()[:3]
+                    same = [b for b, p in by_name[k] if fsa and p == fsa] or (by_name[k] if len(by_name[k]) == 1 else [])
+                    if same:
+                        bn = same[0][0] if isinstance(same[0], tuple) else same[0]
+                        break
+        if not bn:
+            continue
+        r = info.loc[bn]
+        df.at[i, "charity_bn"] = bn
+        df.at[i, "charity_name"] = TD.name_case(r["legal_name"])
+        df.at[i, "charity_category"] = r["category"]
+        progs = charity_text(r["programs"], [r["name"], r["legal_name"], df.at[i, "name"]]) if filled(r["programs"]) else None
+        df.at[i, "charity_programs"] = progs[:1200] if progs else None
+        df.at[i, "charity_year"] = year
+        hits += 1
+        if progs and not filled(df.at[i, "description"]) and len(progs) >= 40:
+            short = progs if len(progs) <= 320 else progs[:320].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+            df.at[i, "description"], df.at[i, "description_source"] = short, f"CRA charity return ({year})"
+    print(f"charities matched: {hits} listings")
+    return df
+
+
 def tidy_frame(df):
     """one way of writing names, street addresses, postal codes, phone numbers and towns (see tidy.py)"""
     import tidy as TD
@@ -1062,6 +1234,8 @@ def build_services(con, src):
         n_d = n_a = 0
         for i in df.index[df.website.isin(wa.keys())]:
             d, a, don, aon = wa[df.at[i, "website"]]
+            fix = lambda s: re.sub(r"([a-z)])([.!?])([A-Z])", r"\1\2 \3", s) if isinstance(s, str) else s  # "appointment.For"
+            d, a = fix(d), fix(a)
             if d and d not in dup and not filled(df.at[i, "description"]):
                 df.at[i, "description"], df.at[i, "description_source"] = d, f"agency website (auto-read, verify): {don}"
                 n_d += 1
@@ -1085,10 +1259,22 @@ def build_services(con, src):
     df["geo_source"] = df.latitude.notna().map({True: "source", False: None})
     df, hits = geocode_toronto(con, df)
     print(f"geocoded {hits} Toronto services from City address points")
+    if has(con, "geo_cache"):  # what the City's address points did not place: OpenStreetMap (enrich_geo.py), inside Toronto only
+        gc = {qq: (la, lo) for qq, la, lo in con.execute("select query, latitude, longitude from geo_cache where status='found'")}
+        n_g = 0
+        for i in df.index[df.latitude.isna() & df.address.map(filled)]:
+            pc = df.at[i, "postal_code"]
+            hit = gc.get(f"{df.at[i, 'address']}, Toronto, ON{(' ' + pc) if filled(pc) else ''}")
+            if hit and 43.58 <= hit[0] <= 43.86 and -79.64 <= hit[1] <= -79.11:
+                df.at[i, "latitude"], df.at[i, "longitude"], df.at[i, "geo_source"] = hit[0], hit[1], "OpenStreetMap (Nominatim)"
+                n_g += 1
+        print(f"geocoded {n_g} more from OpenStreetMap")
     df = dedupe(df)
     print(f"duplicate records grouped: {int(df.is_duplicate.sum())}")
     df, filled_n = fill_contacts(df)
     print(f"contact details filled from matching listings: {filled_n}")
+    df = place_context(con, df)
+    df = match_charities(con, df)
     df.to_sql("services", con, if_exists="replace", index_label="service_id")
     return df
 

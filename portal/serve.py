@@ -25,7 +25,8 @@ PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
 SERVICE_COLS = ("service_id, name, program, need, also_needs, address, city, postal_code, latitude, longitude, phone, "
                 "website, email, contact_source, description, languages, cost, tags, hours, hours_source, eligibility, application, source_id, last_updated, record_current, "
                 "website_status, has_availability, available_units, location_id, merged_sources, street_key, is_toronto, "
-                "description_source, application_source")
+                "description_source, application_source, neighbourhood, ward, near_station, near_stop, "
+                "charity_bn, charity_name, charity_category, charity_programs, charity_year")
 _local = threading.local()
 _addr_index = None
 _addr_lock = threading.Lock()
@@ -347,7 +348,7 @@ def listings():
                 keys = tuple(k for k in keys if k != "description")
             r["_text"] = " ".join(str(r.get(k) or "") for k in keys).lower()
             r["_who"] = " ".join(str(r.get(k) or "") for k in ("name", "program", "eligibility")).lower()
-            r["_where"] = (str(r.get("address") or "") + " " + str(r.get("city") or "")).lower()
+            r["_where"] = " ".join(str(r.get(k) or "") for k in ("address", "city", "neighbourhood", "ward")).lower()
             # unconfirmed for years and no phone or website to check it: found by name only
             r["_hidden"] = r.get("record_current") == 0 and not r.get("phone") and not r.get("website")
             r["_name"] = fold(str(r.get("name") or "") + " | " + str(r.get("program") or ""))

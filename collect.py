@@ -851,6 +851,61 @@ def load_on_child_care():
                 "retired": False}
 
 
+CRA_CATEGORIES = {  # CRA charity category codes (List of charities, codes list)
+    "0001": "Relief of poverty", "0002": "Foundation (poverty)", "0010": "Teaching institution", "0011": "Support of schools",
+    "0012": "Education in the arts", "0013": "Education", "0014": "Research", "0015": "Foundation (education)",
+    "0030": "Christianity", "0040": "Islam", "0050": "Judaism", "0060": "Other religions", "0070": "Support of religion",
+    "0080": "Ecumenical and inter-faith", "0090": "Foundation (religion)", "0100": "Core health care",
+    "0110": "Supportive health care", "0120": "Protective health care", "0130": "Health care products",
+    "0140": "Complementary or alternative health care", "0150": "Relief of the aged", "0155": "Upholding human rights",
+    "0160": "Community resource", "0170": "Environment", "0175": "Agriculture", "0180": "Animal welfare", "0190": "Arts",
+    "0200": "Public amenities", "0210": "Foundation (other)", "0214": "Amateur athletic association",
+    "0215": "National arts service organization"}
+
+
+def load_cra_charities():
+    """Registered charities in Ontario from the CRA's yearly List of charities (open data): name, category, address,
+    website and the charity's own description of its programs (T3010). Used to describe the agencies in the directory."""
+    pk = http_json("https://open.canada.ca/data/api/action/package_search?q=title:%22List%20of%20charities%22"
+                   "&rows=10&sort=metadata_modified%20desc")["result"]["results"]
+    pk = max(pk, key=lambda p: (re.search(r"(20\d\d)", json.dumps(p.get("title"))) or [None, "0"])[1])
+    year = re.search(r"(20\d\d)", json.dumps(pk.get("title"))).group(1)
+    url = {}
+    for r in pk["resources"]:
+        u = r.get("url") or ""
+        for key in ("ident_", "new_ongoing_programs_", "weburl_"):
+            if key in u and u.endswith(".csv"):
+                url[key] = u if u.startswith("http") else "https://open.canada.ca" + u
+    if len(url) < 3:
+        raise SkipSource("List of charities files not found")
+    frames = {}
+    for key, u in url.items():
+        b = http_bytes(u)
+        save_raw("cra_charities", Path(urllib.parse.urlparse(u).path).name, b)
+        frames[key] = pd.read_csv(io.BytesIO(b), dtype=str, encoding="utf-8")
+    ident = frames["ident_"]
+    ident = ident[ident.Province == "ON"].copy()
+    progs = frames["new_ongoing_programs_"]
+    progs = progs[progs.BN.isin(ident.BN) & progs.Description.notna()]
+    progs = progs.assign(_o=progs["Program Type"].map({"OP": 0, "NP": 1}).fillna(2)).sort_values(["BN", "_o"])
+    ptext = progs.groupby("BN").Description.apply(lambda s: " ".join(x.strip() for x in s)[:2000])
+    fpe = progs.groupby("BN").FPE.max()
+    web = frames["weburl_"].rename(columns={"BN/NE": "BN", "Contact URL": "url"})
+    web = web[web.BN.isin(ident.BN)].groupby("BN").url.apply(lambda s: " ".join(s.dropna().astype(str)))
+    df = pd.DataFrame({
+        "bn": ident.BN, "legal_name": ident["Legal Name"], "name": ident["Account Name"],
+        "category": ident.Category.map(CRA_CATEGORIES).fillna(ident.Category), "designation": ident.Designation,
+        "address": (ident["Address Line 1"].fillna("") + " " + ident["Address Line 2"].fillna("")).str.strip(),
+        "city": ident.City, "postal_code": ident["Postal Code"]})
+    df["programs"] = df.bn.map(ptext)
+    df["fiscal_period_end"] = df.bn.map(fpe)
+    df["websites"] = df.bn.map(web)
+    return df.reset_index(drop=True), info_for(
+        f"https://open.canada.ca/data/dataset/{pk['name']}", f"{year} List of charities (ident, programs, web addresses)",
+        "Open Government Licence - Canada (Canada Revenue Agency)", "Yearly", "Canada Revenue Agency",
+        f"{year} release; Ontario charities only")
+
+
 # Agencies whose own location pages carry schema.org details (name, address, phone, email, hours).
 # Only sites whose robots.txt allows it; one page every ~0.7 s. Not open data: credit and ask before reuse.
 ORG_SITES = {
@@ -1302,6 +1357,47 @@ def load_tor_address_points():
     return df[keep] if keep else df, info
 
 
+def load_tor_neighbourhoods():
+    """City of Toronto's 158 social planning neighbourhoods (boundaries), to say which neighbourhood a place is in."""
+    df, info = load_toronto("tor_neighbourhoods", "neighbourhoods", ["Neighbourhoods"])
+    keep = [c for c in df.columns if c.upper() in ("AREA_LONG_CODE", "AREA_NAME", "AREA_SHORT_CODE", "GEOMETRY")]
+    return df[keep] if keep else df, info
+
+
+def load_tor_wards():
+    """City of Toronto's 25 wards (boundaries)."""
+    df, info = load_toronto("tor_wards", "city-wards", ["City Wards Data"])
+    keep = [c for c in df.columns if c.upper() in ("AREA_SHORT_CODE", "AREA_NAME", "AREA_DESC", "GEOMETRY")]
+    return df[keep] if keep else df, info
+
+
+def load_ttc_stops():
+    """TTC stops and stations from the TTC's open GTFS schedule data, with the kinds of route that stop there
+    (subway, streetcar, bus), so a place can say its nearest station and stop."""
+    meta = http_json(f"{TOR}/api/3/action/package_show?id=ttc-routes-and-schedules")["result"]
+    res = next(r for r in meta["resources"] if (r.get("format") or "").upper() == "ZIP")
+    b = http_bytes(res["url"])
+    save_raw("ttc_stops", "gtfs.zip", b)
+    z = zipfile.ZipFile(io.BytesIO(b))
+    rd = lambda n: pd.read_csv(z.open(n), dtype=str)
+    stops, routes, trips = rd("stops.txt"), rd("routes.txt"), rd("trips.txt")[["trip_id", "route_id"]]
+    kind = dict(zip(routes.route_id, routes.route_type.map({"0": "streetcar", "1": "subway", "3": "bus"})))
+    rname = dict(zip(routes.route_id, routes.route_short_name.fillna("") ))
+    trip_route = dict(zip(trips.trip_id, trips.route_id))
+    seen = {}
+    for chunk in pd.read_csv(z.open("stop_times.txt"), dtype=str, usecols=["trip_id", "stop_id"], chunksize=500_000):
+        chunk = chunk.drop_duplicates()
+        for t, s in zip(chunk.trip_id, chunk.stop_id):
+            seen.setdefault(s, set()).add(trip_route.get(t))
+    stops["kinds"] = stops.stop_id.map(lambda s: ",".join(sorted({kind.get(r) for r in seen.get(s, ()) if kind.get(r)})))
+    stops["routes"] = stops.stop_id.map(lambda s: " ".join(sorted({rname.get(r) for r in seen.get(s, ()) if rname.get(r)},
+                                                               key=lambda x: (len(x), x))[:8]))
+    out = stops[["stop_id", "stop_name", "stop_lat", "stop_lon", "kinds", "routes"]]
+    return out[out.kinds != ""].reset_index(drop=True), info_for(
+        f"{TOR}/dataset/ttc-routes-and-schedules", res["url"], meta.get("license_title") or "Open Government Licence - Toronto",
+        "As published (each schedule change)", "Toronto Transit Commission", "stops with the route kinds that serve them")
+
+
 # --- mental health & addictions, disability, Indigenous -------------------------
 
 TORONTO_BBOX = (43.58, 43.86, -79.64, -79.11)  # lat min/max, lng min/max
@@ -1508,6 +1604,8 @@ SOURCES = [
      "opportunity", "employment", load_city_jobs, ""),
     ("on_child_care", "Licensed child care centres and home child care agencies (Ontario)", "directory", "child_family", load_on_child_care, "Monthly"),
     ("org_ymca", "YMCA of Greater Toronto locations (ymcagta.org)", "directory", "child_family", lambda: load_org_site("org_ymca"), "Location pages; ask before reuse"),
+    ("cra_charities", "Registered charities in Ontario (CRA List of charities)", "reference", "community_hub", load_cra_charities,
+     "Describes agencies: category, programs in their own words, website"),
     ("adzuna_toronto", "Adzuna job postings (Toronto)", "opportunity", "employment", load_adzuna, "Needs ADZUNA_APP_ID/ADZUNA_APP_KEY"),
     ("adzuna_market", "Adzuna salary and vacancy figures (Toronto)", "labour market", "employment", load_adzuna_market, "Needs ADZUNA_APP_ID/ADZUNA_APP_KEY; 4 calls, cached"),
     ("jooble_toronto", "Jooble job postings (Toronto)", "opportunity", "employment", load_jooble, "Needs JOOBLE_API_KEY"),
@@ -1549,6 +1647,9 @@ SOURCES = [
     ("tor_washrooms", "Public washrooms (City of Toronto)", "directory", "housing_shelter",
      lambda: load_toronto("tor_washrooms", "corporate-real-estate-management-portfolio-washrooms", ["CREM Public Washrooms"]), ""),
     ("tor_address_points", "Address points (City of Toronto) - geocoding reference", "reference", "", load_tor_address_points, ""),
+    ("tor_neighbourhoods", "Neighbourhoods (City of Toronto, 158) - boundaries", "reference", "", load_tor_neighbourhoods, ""),
+    ("tor_wards", "City wards (City of Toronto, 25) - boundaries", "reference", "", load_tor_wards, ""),
+    ("ttc_stops", "TTC stops and stations (TTC GTFS)", "reference", "", load_ttc_stops, "nearest station and stop for each place"),
     ("on_hospitals", "General hospital locations (Ontario)", "directory", "health",
      lambda: load_ontario("on_hospitals", "general-hospital-locations", lambda r: "english.csv" in r.get("url", "")), ""),
     ("on_physio", "Publicly funded physiotherapy clinics (Ontario)", "directory", "health",

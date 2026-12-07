@@ -58,6 +58,8 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .nf-list li b{display:block;font-weight:600;font-size:15px;line-height:1.3} .nf-list li small{display:block;color:var(--ink-4);font-size:13.5px;margin-top:2px}
 .nf-list li.on,.nf-list li:hover{background:var(--brand-wash)} .nf-list li.all{border-top:1px solid var(--line-soft);margin-top:4px;color:var(--brand);font-weight:600;font-size:14.5px}
 .nf-list li.none{color:var(--ink-4);cursor:default} .nf-list li.none:hover{background:none}
+.transit{list-style:none;margin:0 0 6px;padding:0} .transit li{padding:4px 0}
+details.more-text summary{cursor:pointer;color:var(--brand);font-weight:600;padding:4px 0;margin-top:6px} details.more-text p{margin-top:6px;color:var(--ink-2)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 main{min-height:60vh;padding-bottom:72px}
@@ -682,6 +684,12 @@ function askLocation(n){const hint=$('#distHint');hint.hidden=false;hint.classNa
   const fallback=()=>{hint.textContent='Type a postal code or address in the search above, then press Find help.';const f=$('#p-search [name=near]');f.focus()};
   if(!navigator.geolocation)return fallback();
   navigator.geolocation.getCurrentPosition(p=>go('search',{...n,lat:p.coords.latitude.toFixed(4),lon:p.coords.longitude.toFixed(4)}),fallback,{timeout:8000})}
+function getThere(r){ // nearest TTC station and stop, neighbourhood and ward (from City and TTC open data)
+  const out=[],[sn,sm,smin]=String(r.near_station||'').split('|'),[tn,tm,tmin,kind,routes]=String(r.near_stop||'').split('|');
+  if(sn)out.push(`<li><b>${esc(sn)}</b> (subway), about ${esc(smin)} min walk</li>`);
+  if(tn)out.push(`<li><b>${esc(tn.replace(/\bat\b/,'at'))}</b>, ${esc(kind)}${routes?' '+esc(routes.split(' ').join(', ')):''}, about ${esc(tmin)} min walk</li>`);
+  const area=[r.neighbourhood?`${esc(r.neighbourhood)} neighbourhood`:'',r.ward?`Ward: ${esc(r.ward)}`:''].filter(Boolean).join(' · ');
+  return out.length||area?`${out.length?`<ul class="transit">${out.join('')}</ul>`:''}${area?`<p class="small">${area}</p>`:''}${out.length?'<p class="small">Walking times are straight-line estimates. Check <a href="https://www.ttc.ca/trip-planner" target="_blank" rel="noopener">the TTC trip planner</a> for your route.</p>':''}`:''}
 function addrText(r){const norm=x=>String(x||'').toUpperCase().replace(/\s+/g,'');
   const hasCity=/,\s*(toronto|north york|scarborough|etobicoke|east york|york)\b|\bON\b|ontario/i.test(r.address||'');
   return [r.address,!hasCity&&r.city?r.city:'',r.postal_code&&!norm(r.address).includes(norm(r.postal_code))?r.postal_code:''].filter(Boolean).join(', ')}
@@ -699,7 +707,7 @@ function card(r,n){
     :autoHours(r)&&r.hours?'<div class="note">Hours read from their website. Please call to confirm.</div>':'';
   const dir=dirURL(r);
   return `<article class="card" id="c${r.service_id}" data-id="${r.service_id}">
-    <div class="eyebrow">${r.latitude?`<span class="pin">${n}</span>`:''}<span>${esc(kindOf(r))}${dist?' · '+dist:''}</span></div>
+    <div class="eyebrow">${r.latitude?`<span class="pin">${n}</span>`:''}<span>${esc(kindOf(r))}${dist?' · '+dist:''}${r.neighbourhood?' · '+esc(r.neighbourhood):''}</span></div>
     <h2><a href="#/service/${r.service_id}">${esc(r.name)}</a></h2>
     <div class="meta">${stateHTML(r)}${addr?`<span>${esc(addr)}</span>`:''}</div>
     ${r.description||r.eligibility?`<p class="desc">${esc(r.description||r.eligibility)}</p>`:''}
@@ -741,7 +749,8 @@ function servicePage(d){
   const hrs=!r.hours?'<p class="muted">Not published. Please call to ask before you go.</p>'
     :readable(s)?hoursTable(s)+(s.note?`<p class="small">As listed: ${esc(s.note)}</p>`:'')+(autoHours(r)?'<p class="small">Read from their website. Please call to confirm.</p>':'')
     :`<p>${esc(r.hours)}</p>`;
-  const webNote=(src,what)=>{const u=String(src||'').split(': ').slice(1).join(': ');return /^agency website/.test(src||'')?`<p class="small">${what} from <a href="${esc(u||r.website||'')}" target="_blank" rel="noopener">their website</a>. Please check with them, as it may have changed.</p>`:''};
+  const craNote=src=>/^CRA/.test(src||'')?`<p class="small">From their charity return to the Canada Revenue Agency (${esc(src.match(/\d{4}/)?.[0]||'')}).</p>`:'';
+  const webNote=(src,what)=>{if(craNote(src))return craNote(src);const u=String(src||'').split(': ').slice(1).join(': ');return /^agency website/.test(src||'')?`<p class="small">${what} from <a href="${esc(u||r.website||'')}" target="_blank" rel="noopener">their website</a>. Please check with them, as it may have changed.</p>`:''};
   const how=[r.application?`<p>${esc(r.application)}</p>${webNote(r.application_source,'Read')}`:(shelter?'<p>Call Central Intake at 416-338-4766, open 24 hours. Beds are given out by phone.</p>':r.phone?`<p>Call ${esc(phoneText(r.phone))} to ask about the service and whether you qualify.</p>`:''),
     r.languages?`<p>Languages: ${esc(r.languages)}</p>`:'', r.cost&&r.cost.length>=40?`<p>Cost: ${esc(r.cost)}</p>`:''].join('');
   const map=r.latitude?`<iframe class="map" title="Map" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${r.longitude-.006},${r.latitude-.004},${r.longitude+.006},${r.latitude+.004}&layer=mapnik&marker=${r.latitude},${r.longitude}"></iframe>`:'';
@@ -758,6 +767,8 @@ function servicePage(d){
     ${row("Who it's for",r.eligibility?`<p>${esc(r.eligibility)}</p>`:'<p class="muted">Not listed. Ask whether you qualify when you call.</p>')}
     ${row('How to get help',how||'<p class="muted">Call or visit their website to ask how to start.</p>')}
     ${row('Opening hours',hrs)}
+    ${row('Getting there',getThere(r))}
+    ${r.charity_bn?row('About the organization',`<p><b>${esc(r.charity_name||r.name)}</b> is a registered charity${r.charity_category?` (${esc(r.charity_category.toLowerCase())})`:''}. Charity number ${esc(r.charity_bn)}.</p>${r.charity_programs&&r.description_source&&!/^CRA/.test(r.description_source)||r.charity_programs&&!r.description_source?`<details class="more-text"><summary>What they told the Canada Revenue Agency they do</summary><p>${esc(r.charity_programs)}</p></details>`:''}<p class="small">From the CRA's ${esc(r.charity_year||'')} List of charities.</p>`):''}
     ${r.has_availability&&r.available_units!=null?row('Space last night',`<p>${r.available_units>0?`<b>${fmt(r.available_units)} beds or rooms were empty</b>`:'<b>Full</b>'} at the City's 4 a.m. count on ${esc(dateText(r.last_updated))}. Beds change through the day and are given out by Central Intake.</p>`):''}
     ${tags.length?row('Topics',`<p>${tags.map(esc).join(' · ')}</p>`):''}
     <p class="src">From ${esc(srcText)}${dateText(r.last_updated)?`. Last updated ${dateText(r.last_updated)}`:''}. Services change: please call before you go.</p>

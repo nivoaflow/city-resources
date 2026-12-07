@@ -32,6 +32,7 @@ if /i "%1"=="daily" goto daily
 
 %PY% -I enrich_hours.py >> %LOG% 2>&1
 %PY% -I enrich_about.py >> %LOG% 2>&1
+%PY% -I enrich_geo.py >> %LOG% 2>&1
 
 %PY% -I normalize.py >> %LOG% 2>&1
 
