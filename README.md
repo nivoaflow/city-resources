@@ -40,6 +40,14 @@ Keys live in `.env` (never committed; template in `.env.example`). Adzuna's test
 
 Not used: 211 and 211-derived sources (FEATS, thehealthline.ca, ontario.ca Employment Ontario location pages); openroles' published data (its robots.txt disallows it; we read the same employer boards directly).
 
+## Dead websites: flag, archive, keep out
+
+`python -I check_links.py --toronto-only` checks every agency website twice (default 10 minutes apart).
+
+- **Dead** = a hard failure on both checks: the domain no longer resolves, connection refused, 404/410, or a parked / for-sale page. Timeouts, blocks (401/403/429), TLS and server errors only mark a site **unreachable**; it becomes dead after failing on 3 separate days (`--soft-runs`).
+- Dead sites go on a permanent suppression list (`suppressions` table). On every `normalize.py` run, listings from website-dependent sources (Navigi, old provider lists, directories) whose site is suppressed are moved to `services_archived`; listings from current official sources are kept and flagged `website broken`. Because the filter runs on every rebuild, archived listings stay out even when a source is re-downloaded.
+- Restore a site by hand: `python -I check_links.py --restore https://example.org`, then `python -I normalize.py`.
+
 ## Database: `data/city_resources.db`
 
 | Table | What it holds |
@@ -52,6 +60,11 @@ Not used: 211 and 211-derived sources (FEATS, thehealthline.ca, ontario.ca Emplo
 | `gap_claims` | The research report's gap claims checked against the data |
 | `external_sources` | Job/directory APIs and open-source projects evaluated |
 | `access_attempts` | Routes that are blocked, keyed, excluded (211-derived) or not public |
+| `provenance` | Where each source's own data comes from; whether it is 211-derived |
+| `link_status`, `link_checks` | Website health per site, and every check made |
+| `suppressions` | Permanent list of dead websites / records kept out of `services` |
+| `services_archived` | Listings removed because their website is dead, with the reason |
+| `web_hours` | Hours read from agencies' own websites (verify before use) |
 | `raw_*` | Each source as downloaded (column names normalised) |
 
 ## Licences and reuse
@@ -61,3 +74,17 @@ Not used: 211 and 211-derived sources (FEATS, thehealthline.ca, ontario.ca Emplo
 - Employer job boards: link to the employer's posting. The `--ats-full` board list comes from openroles' tenant files (CC BY-SA 4.0), used only to discover board names.
 - freehire: counts only; its keyless API is for non-commercial use.
 - Files in `data/raw/` are downloaded third-party content; treat them as data, not code.
+
+## Portal
+
+A local search portal for counsellors, plus a stats page, served from the database (read-only, standard library only):
+
+    python -I portal/serve.py        # then open http://127.0.0.1:8765
+
+- **Find help**: search Toronto services by need, words and distance from a street address (City address points);
+  each result shows its source, date, licence ("open data" or "ask before reuse") and any website problem.
+  Add results to a **referral slip** and print or copy it for the client. The slip stays in the browser.
+- **Jobs & programs**: postings (newest first) and upcoming programs/events (next session first; repeating
+  sessions are collapsed). freehire postings are excluded because they are research-only.
+- **Data & stats**: coverage by need, jobs by source, Job Bank by month, shelter occupancy, website health and
+  every source with its freshness and 211 status.

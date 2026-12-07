@@ -308,7 +308,7 @@ def load_ats_boards():
     note = f"{len(boards)} seed boards (gilmetdinov/ats-job-boards)"
     if ARGS.ats_full:
         extra = 0
-        for plat in ["greenhouse", "lever", "ashby", "recruitee", "workable"]:
+        for plat in ["greenhouse", "lever", "ashby", "recruitee", "workable", "smartrecruiters"]:
             t = http_bytes(f"https://raw.githubusercontent.com/datascry/openroles/main/data/tenants/{plat}.json")
             save_raw("ats_boards", f"openroles_tenants_{plat}.json", t)
             for x in json.loads(t):
@@ -820,6 +820,106 @@ def load_navigi():
                         "Ontario listings; each has verified date, stale flag and confidence level")
 
 
+
+# --- thin categories and mentoring (Dec 2026) ----------------------------------------------
+
+def load_cleo_specialty():
+    """CLEO's directory of specialty community legal clinics (Ontario-wide; many are in Toronto)."""
+    url = "https://www.cleo.on.ca/en/publications/ontario/specialty-community-legal-clinics"
+    L = page_lines(http_bytes(url))
+    starts = [k for k in range(len(L) - 1) if 3 < len(L[k]) < 90 and not L[k].endswith(".") and len(L[k + 1]) > 80
+              and not POSTAL.search(L[k]) and not PHONE.search(L[k])]
+    rows = []
+    for a, b in zip(starts, starts[1:] + [len(L)]):
+        blk = L[a:b]
+        if len(blk) < 2:
+            continue
+        addr = next((x for x in blk if POSTAL.search(x)), None)
+        rows.append(dict(name=blk[0], description=blk[1][:600], address=addr,
+                         postal_code=POSTAL.search(addr).group(0) if addr else None,
+                         phone="; ".join(x for x in blk if re.search(r"\d{3}-\d{3}-\d{4}", x))[:200] or None,
+                         website=next((x for x in blk if re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}(/\S*)?", x)), None)))
+    return pd.DataFrame([r for r in rows if r["address"] or r["phone"]]), info_for(
+        url, url, "CLEO publication; attribute", "As published", "CLEO", "Specialty clinics (tenants, seniors, disability, Black, Indigenous, workers, etc.)")
+
+
+def load_tassc():
+    """TASSC member agencies (Indigenous-led and -serving organizations in Toronto), from TASSC's own site."""
+    url = "https://tassc.ca/?page_id=38"
+    t = http_bytes(url).decode("utf-8", "replace")
+    save_raw("ind_tassc", "member-agencies.html", t.encode("utf-8"))
+    L = page_lines(t.encode("utf-8"))
+    rows = []
+    for k, x in enumerate(L):
+        if x == "Contact Info" and k > 0:
+            name = L[k - 1]
+            nxt = L[k + 1:k + 30]
+            stop = next((i for i, y in enumerate(nxt) if y in ("Contact Info",)), len(nxt))
+            blk = nxt[:stop]
+            addr = " ".join(y for y in blk[:6] if POSTAL.search(y) or re.match(r"\d+\s+\w", y)) or None
+            phone = next((re.sub(r"^T:\s*", "", y) for y in blk if PHONE.search(y)), None)
+            i = blk.index("At a Glance") if "At a Glance" in blk else -1
+            desc = " ".join(blk[i + 1:i + 3])[:500] if i >= 0 else None
+            rows.append(dict(name=name, address=addr, phone=phone, description=desc))
+    df = pd.DataFrame(rows).drop_duplicates(subset=["name"])
+    sites = [u for u in dict.fromkeys(re.findall(r'href="(https?://[^"]+)"', t))
+             if "tassc" not in u and not re.search(r"donat|contact|canadahelps|google|wordpress|gravatar|font", u)]
+    df["website"] = None
+    for i, r in df.iterrows():  # match each agency to the homepage link whose domain shares a word with its name
+        words = {w for w in re.findall(r"[a-z]{4,}", r["name"].lower())}
+        hit = next((u for u in sites if any(w in u.lower() for w in words)), None)
+        df.at[i, "website"] = hit
+    return df, info_for(url, url, "Public web page (TASSC); attribute", "Live (on each run)", "TASSC",
+                        "Member agencies of the Toronto Aboriginal Support Services Council")
+
+
+def load_triec_partners():
+    """TRIEC Mentoring Partnership community and referral partners (newcomer professional mentoring)."""
+    url = "https://www.mentoringpartnership.ca/about-us/community-partners/"
+    t = http_bytes(url).decode("utf-8", "replace")
+    save_raw("opp_triec", "community-partners.html", t.encode("utf-8"))
+    rows = []
+    for href, inner in re.findall(r'<a[^>]+href="(https?://[^"]+)"[^>]*>(.*?)</a>', t, re.S):
+        if "mentoringpartnership" in href or re.search(r"facebook|twitter|linkedin|instagram|youtube|google", href):
+            continue
+        if "<img" not in inner or "wp-content/uploads" not in inner:  # partner logos only
+            continue
+        alt = re.search(r'alt="([^"]+)"', inner)
+        name = strip_tags(alt.group(1)) if alt else ""
+        name = name or urllib.parse.urlparse(href).netloc.replace("www.", "")
+        if name and len(name) < 120:
+            rows.append(dict(name=re.sub(r"(?i)\s*logo$", "", name), website=href))
+    df = pd.DataFrame(rows).drop_duplicates(subset=["website"])
+    df["program"] = "TRIEC Mentoring Partnership partner (mentoring for newcomer professionals)"
+    return df, info_for(url, url, "Public web page (TRIEC Mentoring Partnership); attribute", "Live (on each run)",
+                        "TRIEC Mentoring Partnership", "Partners who register newcomers for professional mentoring")
+
+
+def load_cra_tax_clinics():
+    """CRA free tax clinic directory (Toronto). Seasonal: most clinics are listed for March-April."""
+    base = "https://apps.cra-arc.gc.ca/ebci/oecv/external/prot/"
+    import http.cookiejar
+    jar = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    op.addheaders = list(UA.items())
+    form = op.open(base + "startClinicSearch.action?request_locale=en_CA", timeout=60).read().decode("utf-8", "replace")
+    tok = re.search(r'name="token" value="([^"]+)"', form)
+    body = urllib.parse.urlencode({"struts.token.name": "token", "token": tok.group(1) if tok else "", "searchCriteriaProvCd": "ON",
+                                   "searchCriteriaCity": "Toronto", "wizVO.language": "EN", "action:startClinicSearch": "Search"}).encode()
+    res = op.open(urllib.request.Request(base + "cli_srch_01_srch.action", data=body), timeout=60).read().decode("utf-8", "replace")
+    save_raw("inc_cra_tax_clinics", "search-toronto.html", res.encode("utf-8"))
+    if "No clinics are available" in res:
+        raise SkipSource("off-season: CRA lists no Ontario clinics right now (most run March-April)")
+    rows = []
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", res, re.S):
+        cells = [strip_tags(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
+        if len(cells) >= 3:
+            rows.append(dict(name=cells[0], address=cells[1], detail="; ".join(cells[2:])[:500]))
+    return pd.DataFrame(rows), info_for("https://www.canada.ca/en/revenue-agency/services/tax/individuals/community-volunteer-income-tax-program/need-a-hand-complete-your-tax-return.html",
+                                        base, "Government of Canada website content (reuse with attribution)", "Seasonal", "Canada Revenue Agency (CVITP)",
+                                        "Free tax clinics in Toronto for modest incomes")
+
+
 # --- more jobs, programs and places (Dec 2026 sweep) ------------------------------
 
 SCRAPED_JOB_SOURCES = {"linkedin", "indeed", "glassdoor", "ziprecruiter"}  # their terms forbid scraping
@@ -1152,6 +1252,10 @@ SOURCES = [
     ("on_wah_training", "Working at Heights approved training providers", "opportunity", "education_training",
      lambda: load_ontario("on_wah_training", "training-providers-for-working-at-heights", lambda r: "wah_public" in r.get("url", "") and r.get("url", "").endswith("_en.csv")), ""),
     ("navigi_on", "Navigi community services directory (Ontario export)", "directory", "many", load_navigi, ""),
+    ("legal_cleo_specialty", "Specialty community legal clinics (CLEO directory)", "directory", "legal", load_cleo_specialty, ""),
+    ("ind_tassc", "TASSC member agencies (Indigenous, Toronto)", "directory", "indigenous", load_tassc, ""),
+    ("opp_triec", "TRIEC Mentoring Partnership partners", "directory", "settlement_newcomer", load_triec_partners, ""),
+    ("inc_cra_tax_clinics", "CRA free tax clinics (Toronto, seasonal)", "directory", "income_financial", load_cra_tax_clinics, ""),
     ("mh_city_lines", "Crisis and support lines (City of Toronto list)", "directory", "mental_health_addictions", load_city_mh_lines, ""),
     ("on_salc", "Seniors Active Living Centre programs (Ontario)", "directory", "community_hub",
      lambda: load_ontario("on_salc", "seniors-active-living-centres-programs-in-ontario", lambda r: "salc_funding_opendata_english" in r.get("url", "")), ""),
@@ -1270,6 +1374,10 @@ PROVENANCE = {
     "mh_scs": ("Health Canada s.56.1 exemption register", "Regulatory record of authorized sites", "Health Canada", "As updated", "no", "https://www.canada.ca/en/health-canada/services/substance-use/supervised-consumption-sites/status-application.html"),
     "mh_city_lines": ("City of Toronto / Toronto Public Health resource page", "Editorial list by City staff (its 211 entry is excluded here)", "City staff", "As updated", "no", "https://www.toronto.ca/community-people/health-wellness-care/health-programs-advice/mental-health-resources/"),
     "navigi_on": ("HelpSeeker directory: listings traced to organizations' own websites or public registries (CRA charities, corporate registries); some community directories", "Collected by HelpSeeker over several years; does not copy other directories", "Verified 2022-2026; websites checked Mar 2026; confidence level per listing", "Per export", "no", "https://navigi.ca/about-the-data/"),
+    "legal_cleo_specialty": ("CLEO publication compiled from Legal Aid Ontario specialty clinic records", "Editorial publication", "CLEO editors", "As published", "no", "https://www.cleo.on.ca/en/publications/ontario/specialty-community-legal-clinics"),
+    "ind_tassc": ("TASSC's own member list", "Published by the coalition", "TASSC", "Live", "no", "https://tassc.ca/?page_id=38"),
+    "opp_triec": ("TRIEC Mentoring Partnership's partner list", "Published by the program", "TRIEC", "Live", "no", "https://www.mentoringpartnership.ca/about-us/community-partners/"),
+    "inc_cra_tax_clinics": ("CRA Community Volunteer Income Tax Program clinic registrations", "Community organizations register clinics with CRA", "CRA", "Seasonal", "no", "https://www.canada.ca/en/revenue-agency/services/tax/individuals/community-volunteer-income-tax-program/need-a-hand-complete-your-tax-return.html"),
 }
 
 
@@ -1313,6 +1421,13 @@ ACCESS_ATTEMPTS = [
      "No data endpoint found; robots crawl-delay 10s. Ask the Alliance for a list.", "https://www.allianceon.org/find-centre"),
     ("Ontario Public Service jobs (gojobs.gov.on.ca)", "not_collected",
      "Search is an ASP.NET form; /alljobs.aspx disallowed by robots.txt. No feed found.", "https://www.gojobs.gov.on.ca/"),
+    ("Workday career sites (banks, hospitals, universities: RBC, TD, CIBC, BMO...)", "blocked",
+     "robots.txt disallows the career-site paths (e.g. RBC) and the public job API answered 429 Too Many Requests on the first call. Not crawled; reach these jobs via employers or a licensed aggregator.",
+     "https://rbc.wd3.myworkdayjobs.com/robots.txt"),
+    ("Volunteer Toronto opportunity search", "blocked",
+     "Behind a Cloudflare bot challenge (403). Not bypassed; ask Volunteer Toronto for a feed.", "https://www.volunteertoronto.ca/"),
+    ("Idealist volunteer listings API", "partnership",
+     "Partner-only API (inquiry form); no self-serve key.", "https://idealist.org/en/open-network-api"),
     ("Mental health & addictions service directories (ConnexOntario etc.)", "not_collected",
      "No open dataset or public API found.", "https://www.connexontario.ca/"),
 ]

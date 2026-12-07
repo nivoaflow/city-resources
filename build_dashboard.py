@@ -77,7 +77,16 @@ def main():
         "tor_programs": int(opp[(opp.is_toronto == 1) & ~opp.kind.str.startswith("job posting")].shape[0]),
         "skipped": [s for s in src_status if s["status"] != "loaded"],
     }
-    data = dict(meta=meta, fresh=fresh, cov=cov, claims=claims, access=access, ext=ext, prov=prov,
+    has_t = lambda t: con.execute("select 1 from sqlite_master where name=?", (t,)).fetchone() is not None
+    health = {
+        "status": rows(con, "select status, count(*) n from link_status group by 1 order by 2 desc") if has_t("link_status") else [],
+        "suppressed": con.execute("select count(*) from suppressions").fetchone()[0] if has_t("suppressions") else 0,
+        "archived": rows(con, "select source_id, count(*) n from services_archived group by 1 order by 2 desc") if has_t("services_archived") else [],
+        "sample": rows(con, "select name, source_id, website, archive_reason from services_archived where is_toronto=1 order by random() limit 12") if has_t("services_archived") else [],
+        "flagged": int(svc.get("website_status", pd.Series(dtype=str)).fillna("").str.startswith("website broken").sum()),
+        "last_check": con.execute("select max(checked_at) from link_checks").fetchone()[0] if has_t("link_checks") else None,
+    }
+    data = dict(meta=meta, fresh=fresh, cov=cov, claims=claims, access=access, ext=ext, prov=prov, health=health,
                 shelter=shelter, opp=opp_summary, svc=svc_summary, totals=totals, src_status=src_status)
     html = TEMPLATE.replace("/*__DATA__*/null", json.dumps(data, default=str))
     OUT.write_text(html, encoding="utf-8")
@@ -186,6 +195,12 @@ details summary{cursor:pointer;color:var(--text-secondary);font-size:12.5px;marg
 <div class="card">
  <h2>Blocked, excluded or not collected</h2>
  <div id="accessTable"></div>
+</div>
+
+<div class="card">
+ <h2>Website health and archive</h2>
+ <p class="sub">Agency websites are checked twice per run. Dead sites are archived permanently for directory-type sources and flagged for current official sources; archived listings are filtered out on every rebuild.</p>
+ <div id="healthBox"></div>
 </div>
 
 <div class="card">
@@ -337,6 +352,12 @@ $('extTable').innerHTML=table([{h:'Source',f:r=>`<a href="${esc(r.url)}" target=
 const accCls={key_required:['warning','🔑','Key required'],blocked:['critical','✕','Blocked'],gone:['critical','✕','Gone'],partnership:['warning','◐','Partnership'],not_public:['serious','▲','Not public'],retired:['serious','▲','Retired'],not_collected:['neutral','?','Not collected'],excluded:['neutral','⊘','Excluded (211)']};
 $('accessTable').innerHTML=table([{h:'Route',f:r=>`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.route)}</a>`},{h:'Result',f:r=>chip(...(accCls[r.result]||['neutral','?',r.result]))},{h:'Detail',k:'detail'},{h:'Checked',num:1,k:'checked_on'}],D.access);
 
+(function(){const H=D.health;if(!H||!H.status.length){$('healthBox').innerHTML='<p class="small">Not checked yet: run check_links.py.</p>';return}
+ const SC={ok:['good','✓','Live'],unreachable:['warning','◐','Unreachable (watching)'],dead:['critical','✕','Dead'],'restored by hand':['neutral','↺','Restored']};
+ $('healthBox').innerHTML=`<p class="small">Last check: ${esc(String(H.last_check||'').replace('T',' '))} · ${fmt(H.suppressed)} websites on the permanent suppression list · ${fmt(H.flagged)} listings kept but flagged "website broken"</p>`+
+ table([{h:'Website status',f:r=>chip(...(SC[r.status]||['neutral','?',r.status]))},{h:'Sites',num:1,f:r=>fmt(r.n)}],H.status)+
+ (H.archived.length?`<h3 style="font-size:14px;margin:16px 0 6px">Archived listings by source</h3>`+table([{h:'Source',k:'source_id'},{h:'Archived',num:1,f:r=>fmt(r.n)}],H.archived):'')+
+ (H.sample.length?`<details><summary>Sample of archived Toronto listings</summary>`+table([{h:'Listing',k:'name'},{h:'Source',k:'source_id'},{h:'Website',f:r=>`<span class="small">${esc(r.website)}</span>`},{h:'Reason',k:'archive_reason'}],H.sample)+`</details>`:'');})();
 const P211={no:['good','✓','Not 211'],yes:['critical','✕','211-derived'],unknown:['warning','?','Unknown']};
 $('provTable').innerHTML=D.prov.length?table([{h:'Source',f:r=>`<a href="${esc(r.evidence)}" target="_blank" rel="noopener">${esc(r.name||r.source_id)}</a>${r.status&&r.status!=='loaded'?`<div class="small">${esc(r.status)}</div>`:''}`},
  {h:'Where its data comes from',k:'origin'},{h:'How collected',k:'how_collected'},{h:'Checked by',k:'verification'},{h:'Updates',k:'cadence'},

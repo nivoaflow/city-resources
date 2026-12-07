@@ -207,6 +207,41 @@ def dedupe(df):
     return df
 
 
+# ---- dead websites: archive / flag, applied on every run so archived listings never come back --------------
+
+WEBSITE_DEPENDENT = {"navigi_on", "on_settlement_agencies", "on_es_providers_2019", "on_cymh", "dis_odsp_es",
+                     "ind_tor_orgs", "food_feedontario", "legal_cleo_toronto", "on_physio", "tor_211_legacy"}
+
+
+def apply_suppressions(con, df):
+    """Remove listings whose website is on the suppression list (website-dependent sources) or that were
+    suppressed by hand; flag the rest. Archived rows go to `services_archived` with the reason."""
+    df["website_status"] = None
+    if has(con, "link_status"):
+        st = dict(con.execute("select website, status from link_status").fetchall())
+        df["website_status"] = df.website.map(st)
+    if not has(con, "suppressions"):
+        return df, pd.DataFrame()
+    sup = pd.read_sql_query("select * from suppressions", con)
+    dead_sites = dict(zip(sup[sup.match_type == "website"].match_value, sup[sup.match_type == "website"].evidence))
+    names = set(sup[sup.match_type == "record"].match_value)
+    retired = dict(zip(sup[sup.match_type == "source"].match_value, sup[sup.match_type == "source"].reason))
+    df["record_key"] = df.source_id + "|" + df.name.fillna("").str.lower().str.strip() + "|" + df.address.fillna("").str.lower().str.strip()
+    # Navigi marks some sites dead itself
+    nav_dead = set()
+    if has(con, "raw_navigi_on"):
+        nav_dead = {w for (w,) in con.execute("select website from raw_navigi_on where website_dead in ('True','1')") if w}
+    site_dead = df.website.isin(dead_sites.keys()) | df.website.isin(nav_dead)
+    archive = (site_dead & df.source_id.isin(WEBSITE_DEPENDENT)) | df.record_key.isin(names) | df.source_id.isin(retired.keys())
+    df.loc[site_dead & ~archive, "website_status"] = "website broken (listing kept: current official source)"
+    arch = df[archive].copy()
+    arch["archive_reason"] = arch.apply(lambda r: f"source retired: {retired[r.source_id]}" if r.source_id in retired else
+                                        "suppressed by hand" if r.record_key in names else
+                                        f"website dead: {dead_sites.get(r.website) or 'flagged dead by Navigi'}", axis=1)
+    arch["archived_on_run"] = dt.datetime.now().isoformat(timespec="seconds")
+    return df[~archive].copy(), arch
+
+
 def build_services(con, src):
     rows = []
 
@@ -491,6 +526,29 @@ def build_services(con, src):
                 last_updated=r.verified, is_toronto=int(str(r.community) == "Toronto"),
                 record_current=int(str(r.stale) not in ("True", "1")), extra_needs=",".join(needs[1:]))
 
+    if has(con, "raw_legal_cleo_specialty"):
+        for r in q(con, "select * from raw_legal_cleo_specialty").itertuples():
+            add(source_id="legal_cleo_specialty", name=r.name, program="Specialty community legal clinic", need="legal",
+                address=r.address, postal_code=r.postal_code, phone=r.phone, website=("https://" + r.website) if filled(r.website) else None,
+                eligibility=r.description, last_updated=src.get("legal_cleo_specialty"), is_toronto=int(toronto_postal(r.postal_code)))
+
+    if has(con, "raw_ind_tassc"):
+        for r in q(con, "select * from raw_ind_tassc").itertuples():
+            add(source_id="ind_tassc", name=r.name, program="TASSC member agency (Indigenous-led)", need="indigenous",
+                address=r.address, city="Toronto", phone=r.phone, website=r.website, eligibility=r.description,
+                last_updated=src.get("ind_tassc"), is_toronto=1)
+
+    if has(con, "raw_opp_triec"):
+        for r in q(con, "select * from raw_opp_triec").itertuples():
+            add(source_id="opp_triec", name=r.name, program=r.program, need="settlement_newcomer", website=r.website,
+                eligibility="Internationally trained professionals, in Canada under 5 years", last_updated=src.get("opp_triec"), is_toronto=1)
+
+    if has(con, "raw_inc_cra_tax_clinics"):
+        for r in q(con, "select * from raw_inc_cra_tax_clinics").itertuples():
+            add(source_id="inc_cra_tax_clinics", name=r.name, program="Free tax clinic (CVITP)", need="income_financial",
+                address=r.address, eligibility="Modest income, simple tax situation; " + str(r.detail), city="Toronto",
+                last_updated=src.get("inc_cra_tax_clinics"), is_toronto=1)
+
     if has(con, "raw_mh_city_lines"):
         for r in q(con, "select * from raw_mh_city_lines").itertuples():
             add(source_id="mh_city_lines", name=r.name, program="Crisis / support line (phone, text or chat)",
@@ -516,6 +574,11 @@ def build_services(con, src):
         df.loc[miss, "hours"] = df.loc[miss, "website"].map(wh)
         df.loc[miss, "hours_source"] = "agency website (auto-extracted, verify)"
         print(f"hours added from agency websites: {int(miss.sum())}")
+    df, arch = apply_suppressions(con, df)
+    if len(arch):
+        arch.to_sql("services_archived", con, if_exists="replace", index=False)
+    print(f"archived (dead website or suppressed): {len(arch)}; kept but flagged broken: {int((df.website_status.fillna('').str.startswith('website broken')).sum())}")
+    df = df.reset_index(drop=True)
     df["geo_source"] = df.latitude.notna().map({True: "source", False: None})
     df, hits = geocode_toronto(con, df)
     print(f"geocoded {hits} Toronto services from City address points")
@@ -611,6 +674,14 @@ def build_opportunities(con, src):
         city = wh.city.fillna("").str.replace(r",.*$", "", regex=True).str.strip().str.lower()
         frame("on_wah_training", "certification training (Working at Heights)", wh.provider, wh.delivery_method, wh.city,
               wh.approval_date, wh.language, city.isin(TORONTO).astype(int), wh.website)
+
+    if has(con, "services"):
+        sv = q(con, "select source_id, name, program, need, address, website, is_toronto from services where coalesce(is_duplicate,0)=0")
+        txt = (sv.name.fillna("") + " " + sv.program.fillna("")).str.lower()
+        mentor = sv[txt.str.contains(r"mentor", regex=True)]
+        frame("services", "mentoring program", mentor.name, mentor.need, mentor.address, None, mentor.source_id, mentor.is_toronto, mentor.website)
+        vol = sv[txt.str.contains(r"volunteer", regex=True)]
+        frame("services", "volunteer opportunity (organization)", vol.name, vol.need, vol.address, None, vol.source_id, vol.is_toronto, vol.website)
 
     if has(con, "raw_tor_youth_employment"):
         ye = q(con, "select * from raw_tor_youth_employment")

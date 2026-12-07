@@ -1,0 +1,29 @@
+@echo off
+rem Scheduled refresh for City Resources. Usage: refresh.cmd weekly | monthly
+rem Weekly : re-collect all sources, merge, read new hours from agency sites, rebuild dashboard.
+rem Monthly: full employer-board crawl and dead-website check (all Ontario), then rebuild.
+rem Keyed APIs (Adzuna, Jooble) reuse their cached results unless *_REFRESH=1 in .env, so no paid calls are spent.
+setlocal
+cd /d "%~dp0"
+set PY="C:\Users\vince\AppData\Local\Programs\Python\Python312\python.exe"
+set LOG=data\refresh.log
+echo ===== %date% %time% refresh %1 ===== >> %LOG%
+if /i "%1"=="monthly" goto monthly
+
+%PY% -I collect.py >> %LOG% 2>&1
+%PY% -I normalize.py >> %LOG% 2>&1
+%PY% -I enrich_hours.py >> %LOG% 2>&1
+%PY% -I normalize.py >> %LOG% 2>&1
+%PY% -I build_dashboard.py >> %LOG% 2>&1
+goto end
+
+:monthly
+%PY% -I collect.py --only ats_boards --ats-full >> %LOG% 2>&1
+%PY% -I normalize.py >> %LOG% 2>&1
+%PY% -I check_links.py --gap 15 >> %LOG% 2>&1
+%PY% -I normalize.py >> %LOG% 2>&1
+%PY% -I build_dashboard.py >> %LOG% 2>&1
+
+:end
+echo ===== %date% %time% done ===== >> %LOG%
+endlocal
