@@ -81,6 +81,13 @@ def forms_on(page, base):
 
 
 def work(site, robots):
+    try:
+        return _work(site, robots)
+    except Exception as e:  # one odd page (a malformed link) must not stop the run
+        return site, [], f"error: {type(e).__name__}"
+
+
+def _work(site, robots):
     time.sleep(0.5)
     if EA.SKIP.search(site):
         return site, [], "skipped (directory or social site)"
