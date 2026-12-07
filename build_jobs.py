@@ -132,6 +132,15 @@ PERKS = {"health insurance": "Health", "dental": "Dental", "vision": "Vision", "
          "gym": "Fitness", "wellness": "Wellness", "commuter benefits": "Transit benefit"}
 
 
+def employer_name(name, token):
+    """the employer's own name, tidied ('NELSON EDUCATION LTD' -> 'Nelson Education Ltd'); the board's id if none was found"""
+    import tidy
+    n = re.sub(r"\s+", " ", str(name or "")).strip()
+    if n and len(n) <= 80:
+        return tidy.name_case(n)
+    return str(token or "").replace("-", " ").replace("_", " ").title()
+
+
 def yes(v):
     return str(v or "").strip().lower() in ("yes", "y", "true", "1")
 
@@ -212,6 +221,8 @@ def build(con, write: bool = True) -> pd.DataFrame:
     if has(con, "raw_ats_boards"):
         ats = pd.read_sql("select * from raw_ats_boards", con).astype(object)
         have = cols(con, "raw_ats_boards")
+        names = {(p, t): n for p, t, n in con.execute("select platform, token, name from ats_company_names where name is not null")} \
+            if has(con, "ats_company_names") else {}
         for r in ats.where(ats.notna(), None).itertuples():
             city, prov = parse_place(r.location)
             mode = work_mode(r.work_mode, r.location)
@@ -220,7 +231,7 @@ def build(con, write: bool = True) -> pd.DataFrame:
             g = (lambda k: getattr(r, k, None) if k in have else None)
             sal, yearly = pay_fields(g("pay_min"), g("pay_max"), g("pay_period"))
             rows.append(dict(blank, source="Employer career site", title=r.title,
-                             employer=str(r.company_token or "").replace("-", " ").title(),
+                             employer=employer_name(names.get((r.platform, r.company_token)), r.company_token),
                              city=city, province=prov, mode=mode, type=job_type(g("job_type"), r.title), salary=sal,
                              pay_year=yearly, posted=str(r.posted or "")[:10], category=None, url=r.url, url_kind="posting",
                              experience=g("experience"), education=g("education")))

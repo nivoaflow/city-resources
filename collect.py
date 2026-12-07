@@ -396,6 +396,55 @@ def _ats_jobs(platform: str, token: str, api_url: str) -> list[dict]:
     return rows
 
 
+def _ats_company(platform: str, token: str):
+    """the employer's own name for a job board ('sodexocanadaltd' -> 'Sodexo Canada'), from the board itself"""
+    def page_title(url):
+        t = http_bytes(url, 60).decode("utf-8", "replace")
+        m = re.search(r"<title[^>]*>(.*?)</title>", t, re.S | re.I)
+        return html.unescape(re.sub(r"\s+", " ", m.group(1))).strip() if m else None
+    try:
+        if platform == "greenhouse":
+            return json.loads(http_bytes(f"https://boards-api.greenhouse.io/v1/boards/{token}", 60)).get("name")
+        if platform == "workable":
+            return json.loads(http_bytes(_ats_api_url(platform, token), 60)).get("name")
+        if platform == "recruitee":
+            offers = json.loads(http_bytes(_ats_api_url(platform, token), 60)).get("offers") or []
+            return offers[0].get("company_name") if offers else None
+        if platform == "smartrecruiters":
+            c = json.loads(http_bytes(f"https://api.smartrecruiters.com/v1/companies/{token}/postings?limit=1", 60))
+            return ((c.get("content") or [{}])[0].get("company") or {}).get("name")
+        if platform in ("lever", "ashby"):
+            t = page_title(f"https://jobs.lever.co/{token}" if platform == "lever" else f"https://jobs.ashbyhq.com/{token}")
+            if not t:
+                return None
+            t = re.split(r"\s+[|–—]\s+|\s+-\s+", t)[0]  # "EQ Bank | Canada's Challenger Bank" -> "EQ Bank"
+            t = re.sub(r"(?i)^(?:jobs|careers|current openings)\s+(?:at|@)\s+|\s+(?:jobs|careers|job board)$", "", t).strip()
+            return None if t.lower() in ("jobs", "careers", "lever", "ashby", "") else t
+    except Exception:
+        return None
+    return None
+
+
+def fill_ats_names(boards) -> int:
+    """look up the names of boards not looked up before; kept in ats_company_names so later runs skip them"""
+    with sqlite3.connect(DB) as c:
+        c.execute("create table if not exists ats_company_names(platform TEXT, token TEXT, name TEXT, fetched_at TEXT, "
+                  "primary key(platform, token))")
+        done = {(p, t) for p, t in c.execute("select platform, token from ats_company_names")}
+    todo = sorted(set(boards) - done)
+
+    def work(pt):
+        time.sleep(0.2)
+        return pt, _ats_company(*pt)
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        found = list(ex.map(work, todo))
+    with sqlite3.connect(DB) as c:
+        c.executemany("insert or replace into ats_company_names values(?,?,?,?)",
+                      [(p, t, n, NOW) for (p, t), n in found])
+    return sum(1 for _, n in found if n)
+
+
 def load_ats_boards():
     """Company career boards read via each ATS's keyless public API.
 
@@ -447,6 +496,9 @@ def load_ats_boards():
             if done % 500 == 0:
                 print(f"   ats: {done}/{len(boards)} boards, {len(rows)} Canadian roles", flush=True)
     df = pd.DataFrame(rows)
+    if len(df):
+        named = fill_ats_names({(p, t) for p, t in zip(df.platform, df.company_token)})
+        print(f"   ats: {named} employer names looked up", flush=True)
     info = {
         "landing_url": "https://github.com/gilmetdinov/ats-job-boards",
         "download_url": f"{len(boards)} boards via Greenhouse/Lever/Ashby/Recruitee/Workable/SmartRecruiters/Personio public APIs",
