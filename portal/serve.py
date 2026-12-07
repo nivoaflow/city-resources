@@ -17,13 +17,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script folder off the path
 from hours import DAYS, parse_hours  # noqa: E402
+import topics as T  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 DB = Path(sys.argv[2]) if len(sys.argv) > 2 else HERE.parent / "data" / "city_resources.db"  # optional: another copy of the database
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
 SERVICE_COLS = ("service_id, name, program, need, also_needs, address, city, postal_code, latitude, longitude, phone, "
                 "website, email, contact_source, description, languages, cost, tags, hours, hours_source, eligibility, application, source_id, last_updated, record_current, "
-                "website_status, has_availability, available_units")
+                "website_status, has_availability, available_units, location_id, merged_sources, street_key, is_toronto")
 _local = threading.local()
 _addr_index = None
 _addr_lock = threading.Lock()
@@ -227,31 +228,6 @@ def domain(url):
         return ""
 
 
-def group_locations(rows):
-    """one card per place: programs an organization runs at the same address are listed together."""
-    groups, order = {}, []
-    for r in rows:
-        sk = street_key(r.get("address")) or (r.get("address") or "").lower().strip() or f"id{r['service_id']}"
-        first = re.findall(r"[a-z0-9]+", (r.get("name") or "").lower())
-        org = (first[0][:4] if first else "") or domain(r.get("website") or "")
-        k = f"{sk}|{org}"
-        if k not in groups:
-            groups[k] = r
-            r["programs"] = []
-            order.append(k)
-        else:
-            g = groups[k]
-            label = r["name"] if r["name"] != g["name"] else r.get("program")
-            if label and label not in g["programs"] and label != g["name"]:
-                g["programs"].append(label)
-            for f in ("hours", "phone", "website", "eligibility", "application"):
-                if not g.get(f) and r.get(f):
-                    g[f] = r[f]
-                    if f == "hours":
-                        g["hours_source"] = r.get("hours_source")
-    return [groups[k] for k in order]
-
-
 REC_LABEL = {"crc": ("Community recreation centre", None), "school": ("School (City recreation programs are held here)", "education_training"),
              "church": ("Church hall (City recreation programs are held here)", None), "camp": ("City camp site", None),
              "other": ("City recreation facility", None)}
@@ -283,66 +259,182 @@ def tidy_labels(r):
         r["eligibility"] = "Offers " + ", ".join(x for x in parts if x) + " care"
 
 
+_index = {"key": None}
+_index_lock = threading.Lock()
+EXCLUDE_REC = ("park", "garden", "stadium", "outdoor ice rink")
+
+
+def prog_label(r, main):
+    """the program's own name, without the organization in front: 'ACCESS Scarborough - Bridging Program' -> 'Bridging Program'"""
+    name = (r.get("name") or "").strip()
+    if name == (main.get("name") or "").strip():
+        return (r.get("program") or name).strip()
+    parts = [x.strip() for x in name.split(" - ") if x.strip()]
+    return parts[-1] if len(parts) > 1 else name
+
+
+def listings():
+    """every listing shown on the site, held in memory and rebuilt when the database is rebuilt.
+    Search and the home page counts work on this, so a place with many programs counts once."""
+    key = db().execute("select value from meta where key='built_at'").fetchone() if has("meta") else None
+    key = key[0] if key else None
+    with _index_lock:
+        if _index["key"] == key and _index.get("rows") is not None:
+            return _index
+        rows = []
+        gta = ",".join("?" * len(GTA))
+        for r in db().execute(f"select {service_cols()} from services where coalesce(is_duplicate,0)=0 and "
+                              f"(is_toronto=1 or lower(trim(city)) in ({gta}))", GTA):
+            r = dict(r)
+            prog = str(r.get("program") or "").strip().lower()
+            if r["source_id"] == "edu_odef" and prog.startswith("school ("):
+                continue  # elementary and secondary schools: in the data, but not services people look up
+            if r["source_id"] == "tor_rec_locations" and prog in EXCLUDE_REC:
+                continue
+            tidy_labels(r)
+            if r.get("location_id") is None:
+                r["location_id"] = r["service_id"]
+            r["_needs"] = {r["need"]} | {x for x in str(r.get("also_needs") or "").split(",") if x}
+            # Navigi's topic tags are its broad categories ("Education and training"), not what the place offers: leave them out
+            keys = ("name", "program", "eligibility", "description") + (() if r["source_id"] == "navigi_on" else ("tags",))
+            r["_text"] = " ".join(str(r.get(k) or "") for k in keys).lower()
+            r["_where"] = (str(r.get("address") or "") + " " + str(r.get("city") or "")).lower()
+            r["_tor"] = int(r.get("is_toronto") or 0) == 1
+            rows.append(r)
+        by_loc = {}
+        for r in rows:
+            by_loc.setdefault(r["location_id"], []).append(r)
+        main = {}
+        for loc, rs in by_loc.items():
+            main[loc] = next((r for r in rs if r["service_id"] == loc), rs[0])
+        _index.update(key=key, rows=rows, by_loc=by_loc, main=main, topics=None)
+        return _index
+
+
+def topic_filter(q):
+    """the row tests asked for: type of help, a situation or kind of help, a group of people, words"""
+    tests, label = [], None
+    if q.get("need"):
+        n = q["need"]
+        tests.append(lambda r, n=n: n in r["_needs"])
+    if q.get("topic"):
+        t = T.find(q["topic"])
+        if t:
+            label = t[0]
+            tests.append(T.matcher(t[1], t[2]))
+    if q.get("sit"):
+        ms = [T.matcher(*T.find(x)[1:3]) for x in q["sit"].split(",") if T.find(x)]
+        if ms:
+            tests.append(lambda r, ms=ms: any(m(r) for m in ms))
+    if q.get("who"):
+        for pid in q["who"].split(","):
+            m = T.people_matcher(pid)
+            if m:
+                tests.append(m)
+    for tok in re.findall(r"\w{2,}", (q.get("q") or "").lower())[:6]:  # from the start of a word: "food" finds "foodbank", not "seafood"
+        w = re.compile(r"\b" + re.escape(tok))
+        tests.append(lambda r, w=w: bool(w.search(r["_text"]) or w.search(r["_where"])))
+    return tests, label
+
+
 def api_services(q):
-    area = "(is_toronto=1 or lower(trim(city)) in (%s))" % ",".join("?" * len(GTA)) if q.get("area") == "gta" else "is_toronto=1"
-    where, args = [area, "coalesce(is_duplicate,0)=0",
-                   "not (source_id='edu_odef' and program like 'School (%')",
-                   "not (source_id='tor_rec_locations' and lower(coalesce(program,'')) in ('park','garden','stadium','outdoor ice rink'))"], list(GTA) if q.get("area") == "gta" else []
-    # (elementary and secondary schools are in the data but are not services people look up for help)
-    need = q.get("need")
-    if need:
-        where.append("((case when source_id='tor_rec_locations' and lower(coalesce(program,''))='school' then 'education_training' "
-                     "else need end)=? or also_needs like ?)")
-        args += [need, f"%{need},%"]
-    for tok in re.findall(r"\w{2,}", (q.get("q") or "").lower())[:6]:
-        where.append("lower(coalesce(name,'')||' '||coalesce(program,'')||' '||coalesce(eligibility,'')||' '||coalesce(address,'')) like ?")
-        args.append(f"%{tok}%")
+    idx = listings()
+    gta = q.get("area") == "gta"
+    tests, label = topic_filter(q)
+    base = [r for r in idx["rows"] if gta or r["_tor"]]
+    rows = [r for r in base if all(t(r) for t in tests)]
     if q.get("hours") == "1":
-        where.append("hours is not null and hours!=''")
-    if q.get("current") == "1":
-        where.append("coalesce(record_current,1)=1")
-    sql = f"select {service_cols()} from services where {' and '.join(where)}"
-    rows = [dict(r) for r in db().execute(sql, args)]
+        rows = [r for r in rows if r.get("hours")]
     if q.get("open") == "1":
         now = now_toronto()
         rows = [r for r in rows if open_now(r["hours"], now)]
+    if q.get("free") == "1":
+        rows = [r for r in rows if re.search(r"(?i)\bfree\b|no cost|no fee", " ".join(str(r.get(k) or "") for k in ("cost", "program", "eligibility")))]
     origin = locate(q)
-    if origin and q.get("within"):
-        lim = float(q["within"])
-        rows = [r for r in rows if r["latitude"] and km(origin, (r["latitude"], r["longitude"])) <= lim]
-    if origin and q.get("sort") != "best":
-        for r in rows:
-            r["km"] = round(km(origin, (r["latitude"], r["longitude"])), 2) if r["latitude"] else None
-        rows.sort(key=lambda r: (r["km"] is None, round(r["km"] or 0, 1), r["record_current"] == 0))
-    else:
-        words = re.findall(r"\w{2,}", (q.get("q") or "").lower())[:6]
-
-        def relevance(r):  # whole-word hits in the name count most, then the program, then anywhere
-            name, prog = (r["name"] or "").lower(), (r["program"] or "").lower()
-            return -sum(3 * bool(re.search(r"\b" + re.escape(w) + r"\b", name)) +
-                        bool(re.search(r"\b" + re.escape(w) + r"\b", prog)) for w in words)
-
-        rows.sort(key=lambda r: (relevance(r), r["record_current"] == 0, -(r["has_availability"] or 0),
-                                 -(1 if r["hours"] else 0), r["name"] or ""))
-    if q.get("sort") == "az":
-        rows.sort(key=lambda r: (r["name"] or "").lower())
+    dist = {}
     if origin:
         for r in rows:
-            r.setdefault("km", round(km(origin, (r["latitude"], r["longitude"])), 2) if r["latitude"] else None)
-    rows = group_locations(rows)
+            if r["latitude"]:
+                dist[r["service_id"]] = round(km(origin, (r["latitude"], r["longitude"])), 2)
+        if q.get("within"):
+            lim = float(q["within"])
+            rows = [r for r in rows if dist.get(r["service_id"], 1e9) <= lim]
+    words = re.findall(r"\w{2,}", (q.get("q") or "").lower())[:6]
+
+    def relevance(r):  # typed words in the name count most, then in the program
+        name, prog = (r["name"] or "").lower(), (r["program"] or "").lower()
+        return -sum(3 * bool(re.search(r"\b" + re.escape(w), name)) + 2 * bool(re.search(r"\b" + re.escape(w) + r"\b", name))
+                    + bool(re.search(r"\b" + re.escape(w), prog)) for w in words)
+    if origin and q.get("sort") not in ("best", "az"):  # closest first; with typed words, places named for them come first
+        rows.sort(key=lambda r: (relevance(r) if words else 0, r["service_id"] not in dist,
+                                 round(dist.get(r["service_id"], 0), 1), r["record_current"] == 0))
+    elif q.get("sort") == "az":
+        rows.sort(key=lambda r: (idx["main"][r["location_id"]]["name"] or "").lower())
+    else:
+        rows.sort(key=lambda r: (relevance(r), r["record_current"] == 0, -(r["has_availability"] or 0),
+                                 -(1 if r["hours"] else 0), -len(idx["by_loc"][r["location_id"]]), r["name"] or ""))
+    # one card per place: the organization's main listing, with the programs that matched and the rest
+    order, matched = [], {}
+    for r in rows:
+        loc = r["location_id"]
+        if loc not in matched:
+            matched[loc] = []
+            order.append(loc)
+        matched[loc].append(r)
+    off = int(q.get("offset") or 0)
     meta = source_meta()
-    page = int(q.get("offset") or 0)
-    out = rows[page:page + 40]
-    for r in out:
-        r["eligibility"] = clean_eligibility(r.get("eligibility"))
-        tidy_labels(r)
-        r["schedule"] = parse_hours(r["hours"])
-        r["website"] = fix_link(r["website"])
-        m = meta.get(r["source_id"], {})
-        r["source_name"], r["source_url"] = source_label(r["source_id"], m), m.get("landing_url")
-        r["open_licence"] = bool(OPEN_LICENCE.search(m.get("licence") or ""))
+    items = []
+    for loc in order[off:off + 20]:
+        m = idx["main"][loc]
+        card = {k: v for k, v in m.items() if not k.startswith("_")}
+        others = [x for x in idx["by_loc"][loc] if x is not m]
+        hit = [prog_label(x, m) for x in matched[loc] if x is not m]
+        card["programs"] = list(dict.fromkeys([prog_label(x, m) for x in others]))
+        card["matched"] = list(dict.fromkeys(hit))
+        if not card.get("hours"):  # the place lists no hours but one of its programs does
+            h = next((x for x in others if x.get("hours")), None)
+            if h:
+                card["hours"], card["hours_source"] = h["hours"], h.get("hours_source")
+        ds = [dist[x["service_id"]] for x in idx["by_loc"][loc] if x["service_id"] in dist]
+        card["km"] = min(ds) if ds else None
+        if m not in matched[loc]:  # label the card by what matched (a newcomer job program), not the place's main listing
+            card["need"] = matched[loc][0]["need"]
+        card["eligibility"] = clean_eligibility(card.get("eligibility"))
+        card["schedule"] = parse_hours(card["hours"])
+        card["website"] = fix_link(card["website"])
+        mm = meta.get(card["source_id"], {})
+        card["source_name"] = source_label(card["source_id"], mm)
+        items.append(card)
+    # counts for the filter panel: each kind of help in this situation, and each group of people
+    facets = {}
+    sit = (q.get("topic") or q.get("sit") or "").split(".")[0].split(",")[0]
+    rest = topic_filter({k: v for k, v in q.items() if k not in ("topic", "sit", "need")})[0]
+    pool = [r for r in base if all(t(r) for t in rest)]
+    for sid, _l, _d, needs, words, subs in T.SITUATIONS:
+        if sid == sit:
+            facets["topics"] = [{"id": f"{sid}.{x[0]}", "label": x[1],
+                                 "n": len({r["location_id"] for r in pool if T.matcher(needs if x[3] is None else x[3], x[4])(r)})} for x in subs]
     asked = bool(q.get("near") or q.get("lat"))
-    return {"total": len(rows), "origin": origin, "near_found": bool(origin) if asked else None, "items": out}
+    return {"total": len(order), "programs": len(rows), "origin": origin, "near_found": bool(origin) if asked else None,
+            "label": label, "items": items, "facets": facets}
+
+
+def api_topics(_q):
+    """situations, kinds of help and groups of people, with how many places each has in Toronto"""
+    idx = listings()
+    if idx.get("topics"):
+        return idx["topics"]
+    rows = [r for r in idx["rows"] if r["_tor"]]
+    places = lambda f: len({r["location_id"] for r in rows if f(r)})
+    out = {"places": len({r["location_id"] for r in rows}), "listings": len(rows), "situations": [], "people": []}
+    for sid, label, desc, needs, words, subs in T.SITUATIONS:
+        out["situations"].append({"id": sid, "label": label, "desc": desc, "n": places(T.matcher(needs, words)),
+                                  "subs": [{"id": f"{sid}.{x[0]}", "label": x[1], "desc": x[2],
+                                            "n": places(T.matcher(needs if x[3] is None else x[3], x[4]))} for x in subs]})
+    for pid, label, _n, _w in T.PEOPLE:
+        out["people"].append({"id": pid, "label": label, "n": places(T.people_matcher(pid))})
+    idx["topics"] = out
+    return out
 
 
 def api_needs(_q):
@@ -390,17 +482,22 @@ def api_stats(_q):
     one = lambda sql: c.execute(sql).fetchone()[0]
     s = {}
     s["meta"] = dict(c.execute("select key, value from meta").fetchall())
+    shown = [r for r in listings()["rows"] if r["_tor"]]
     s["totals"] = {
         "sources": one("select count(*) from sources where status='loaded'"),
         "rows": one("select coalesce(sum(row_count),0) from sources where status='loaded'"),
-        "services": one("select count(*) from services where is_toronto=1 and coalesce(is_duplicate,0)=0"),
-        "hours": one("select count(*) from services where is_toronto=1 and coalesce(is_duplicate,0)=0 and hours is not null and hours!=''"),
-        "geo": one("select count(*) from services where is_toronto=1 and coalesce(is_duplicate,0)=0 and latitude is not null"),
+        # counted from what the site shows (the search index), so About, Home and search agree
+        "services": len(shown),
+        "places": len({r["location_id"] for r in shown}),
+        "hours": sum(1 for r in shown if r.get("hours")),
+        "geo": sum(1 for r in shown if r.get("latitude")),
         "dupes": one("select count(*) from services where is_toronto=1 and is_duplicate=1"),
         "archived": one("select count(*) from services_archived where is_toronto=1") if has("services_archived") else 0,
         "jobs": one("select count(*) from opportunities where is_toronto=1 and kind like 'job posting%'"),
-        "jobs_showable": one(f"select count(*) from opportunities where is_toronto=1 and kind like 'job posting%' and {SHOWABLE}"),
-        "programs": one("select count(*) from opportunities where is_toronto=1 and kind not like 'job posting%'"),
+        "jobs_showable": one("select count(*) from jobs") if has("jobs") else 0,  # what the Jobs page shows
+        # programs as the Programs page lists them: one per program and place, however many sessions it has
+        "programs": one("select count(*) from (select 1 from opportunities where is_toronto=1 and kind not like 'job posting%' "
+                        "and (date is null or date not like '20%' or substr(date,1,10) >= date('now')) group by kind, title, location)"),
     }
     s["coverage"] = api_needs(None)
     s["sources"] = [dict(r) for r in c.execute(
@@ -482,39 +579,54 @@ def enrich(r):
 
 
 def api_service(q):
-    """one service, with the other programs at the same place, the same organization elsewhere, and similar help nearby"""
+    """one place or program, with the other programs at the same place, the same organization elsewhere, and similar help nearby"""
     sid = int(q.get("id") or 0)
-    row = db().execute(f"select {service_cols()}, street_key from services where service_id=?", (sid,)).fetchone()
+    row = db().execute(f"select {service_cols()}, is_duplicate, dup_group from services where service_id=?", (sid,)).fetchone()
     if not row:
         return {"error": "not found"}
+    if row["is_duplicate"]:  # an old link to a listing that was merged into another
+        return api_service({"id": row["dup_group"]})
     r = enrich(dict(row))
-    first = (re.findall(r"[a-z0-9]+", (r["name"] or "").lower()) or [""])[0][:4]
-    here, elsewhere, related = [], [], []
-    if r.get("street_key"):
-        for x in db().execute(f"select {service_cols()} from services where street_key=? and service_id!=? and coalesce(is_duplicate,0)=0", (r["street_key"], sid)):
-            x = dict(x)
-            if (re.findall(r"[a-z0-9]+", (x["name"] or "").lower()) or [""])[0][:4] == first:
-                here.append(enrich(x))
+    idx = listings()
+    loc = r.get("location_id") or sid
+    main = idx["main"].get(loc) or r
+    here = [enrich({k: v for k, v in x.items() if not k.startswith("_")}) for x in idx["by_loc"].get(loc, []) if x["service_id"] != sid]
+    for x in here:
+        x["label"] = prog_label(x, main)
+    parent = None if main.get("service_id") == sid else {"service_id": main["service_id"], "name": main["name"]}
+    srcs = [source_label(s, source_meta().get(s, {})) for s in str(r.get("merged_sources") or r["source_id"]).split(",") if s]
+    r["source_names"] = list(dict.fromkeys(srcs))
+    if not r.get("hours"):
+        h = next((x for x in here if x.get("hours")), None)
+        if h:
+            r["hours"], r["hours_source"], r["schedule"] = h["hours"], h.get("hours_source"), parse_hours(h["hours"])
+    elsewhere, related = [], []
     dom = domain(r["website"] or "")
     if dom and dom not in ("toronto.ca", "ontario.ca", "canada.ca", "google.com", "facebook.com", "navigi.ca"):
-        for x in db().execute(f"select {service_cols()}, street_key from services where website like ? and service_id!=? "
-                              f"and coalesce(is_duplicate,0)=0 and (is_toronto=1 or lower(trim(city)) in ({','.join('?' * len(GTA))})) limit 60",
-                              (f"%{dom}%", sid, *GTA)):
-            x = dict(x)
-            if x.get("street_key") != r.get("street_key") and x["street_key"]:
-                elsewhere.append(enrich(x))
-    seen = set()
-    elsewhere = [e for e in elsewhere if not (e["street_key"] in seen or seen.add(e["street_key"]))][:12]
+        seen = {loc}
+        for x in idx["rows"]:
+            if dom in str(x.get("website") or "") and x["location_id"] not in seen and x.get("address"):
+                seen.add(x["location_id"])
+                m = idx["main"][x["location_id"]]
+                elsewhere.append(enrich({k: v for k, v in m.items() if not k.startswith("_")}))
+        elsewhere = elsewhere[:12]
     if r["latitude"]:
-        for x in db().execute(f"select {service_cols()} from services where need=? and service_id!=? and coalesce(is_duplicate,0)=0 "
-                              f"and latitude between ? and ? and longitude between ? and ? and coalesce(record_current,1)=1 limit 300",
-                              (r["need"], sid, r["latitude"] - .05, r["latitude"] + .05, r["longitude"] - .07, r["longitude"] + .07)):
-            x = dict(x)
-            x["km"] = round(km((r["latitude"], r["longitude"]), (x["latitude"], x["longitude"])), 1)
-            if x["km"] > 0.05:
-                related.append(x)
-        related = [enrich(x) for x in sorted(related, key=lambda x: x["km"])[:4]]
-    return {"service": r, "here": here, "elsewhere": elsewhere, "related": related}
+        seen = {loc}
+        cand = []
+        for x in idx["rows"]:
+            if x["need"] == r["need"] and x["latitude"] and x["location_id"] not in seen and x["record_current"] != 0 \
+                    and abs(x["latitude"] - r["latitude"]) < .05 and abs(x["longitude"] - r["longitude"]) < .07:
+                d = km((r["latitude"], r["longitude"]), (x["latitude"], x["longitude"]))
+                if d > 0.05:
+                    cand.append((d, x["location_id"]))
+        for d, l in sorted(cand):
+            if l not in seen:
+                seen.add(l)
+                m = dict({k: v for k, v in idx["main"][l].items() if not k.startswith("_")}, km=round(d, 1))
+                related.append(enrich(m))
+            if len(related) == 4:
+                break
+    return {"service": r, "here": here, "parent": parent, "elsewhere": elsewhere, "related": related}
 
 
 SUGGEST_FILE = HERE.parent / "data" / "suggestions.jsonl"
@@ -531,7 +643,7 @@ def save_suggestion(body):
     return {"ok": True}
 
 
-ROUTES = {"/api/service": api_service, "/api/jobs": api_jobs, "/api/services": api_services, "/api/needs": api_needs, "/api/opportunities": api_opportunities, "/api/stats": api_stats}
+ROUTES = {"/api/topics": api_topics, "/api/service": api_service, "/api/jobs": api_jobs, "/api/services": api_services, "/api/needs": api_needs, "/api/opportunities": api_opportunities, "/api/stats": api_stats}
 STATIC = {"/": "index.html", "/index.html": "index.html"}
 
 
@@ -571,4 +683,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"City Resources portal on http://127.0.0.1:{PORT}  (data: {DB})")
+    threading.Thread(target=lambda: api_topics({}), daemon=True).start()  # build the search index now, not on the first visit
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

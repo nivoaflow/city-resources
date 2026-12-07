@@ -106,6 +106,8 @@ def _range(text: str):
         rb = "pm" if (hb <= 11 and (ra == "pm" or hb <= ha or hb <= 9)) or hb == 12 else "am"
         if ra == "pm" and hb > ha and hb != 12:
             rb = "pm"
+    if ra == "am" and rb == "am" and 7 <= ha <= 11 and hb < ha and hb <= 9:
+        rb = "pm"                           # "9:00am - 5:00am" is a typo for 5pm, not a 20-hour day
     h1, m1 = _to24(ha, ma, ra) if ha <= 12 else (ha, ma)
     h2, m2 = _to24(hb, mb, rb) if hb <= 12 else (hb, mb)
     if (h2, m2) == (0, 0):

@@ -150,6 +150,8 @@ def street_key(addr):
         return None
     words = [SUFFIX.get(w, w) for w in re.findall(r"[a-z0-9']+", m.group(2))]
     words = [w for w in words if w not in ("toronto", "ontario", "on", "canada")]
+    if len(words) > 1 and words[0] == "rue":  # the French copy of an address: "519 rue Church" = "519 Church St"
+        words = words[1:] + ["st"]
     return f"{m.group(1)} {' '.join(words)}".strip() if words else None
 
 
@@ -211,25 +213,248 @@ def fill_contacts(df):
     return df, n
 
 
+ENTITY_STOP = STOP | {"and", "for", "at", "de", "du", "la", "le", "des", "program", "programs", "inc", "incorporated", "ltd"}
+# words that don't make a listing a different service: places and offices, and words for a kind of organization
+PLACE = {"scar", "nort", "york", "etob", "east", "west", "sout", "down", "midt", "miss", "bram", "mark", "rich", "vaug",
+         "ajax", "pick", "osha", "onta", "cana", "gta", "offi", "loca", "site", "bran", "main", "head"}
+TYPE = {"empl", "coun", "serv", "cent", "agen", "orga", "asso", "soci", "foun", "clin", "heal", "lega", "supp", "reso", "hub"}
+SHARED_DOMAINS = {"toronto.ca", "ontario.ca", "canada.ca", "gc.ca", "google.com", "facebook.com", "instagram.com", "linktr.ee",
+                  "eventbrite.ca", "eventbrite.com", "navigi.ca", "wordpress.com", "wixsite.com", "blogspot.com", "sites.google.com",
+                  "linkedin.com", "twitter.com", "x.com", "tdsb.on.ca", "tcdsb.org", "211ontario.ca", "211toronto.ca", "gov.on.ca"}
+# how much a source is trusted to describe a place (contacts, hours, the name to show)
+SOURCE_RANK = {"navigi_on": 1, "edu_odef": 0, "health_odhf": 0, "on_settlement_agencies": 0, "on_es_providers_2019": 0,
+               "ind_tor_orgs": 0, "on_salc": 0, "opp_triec": 0, "food_nyh_agencies": 0}
+
+
+def ent_words(name):
+    n = re.sub(r"\(.*?\)", " ", str(name or "").lower()).replace("&", " and ")
+    return [w for w in re.findall(r"[a-z0-9]+", n)]
+
+
+def ent_stems(name):
+    return {w[:4] for w in ent_words(name) if w not in ENTITY_STOP and len(w) > 1}
+
+
+def initials(name):
+    return "".join(w[0] for w in ent_words(name) if w not in ("and", "of", "the", "for", "de", "la", "du", "des", "at"))
+
+
+def tail_stems(name):
+    """the part after the last ' - ' names a program ('X - Infant Program'), unless it is a place ('X - Scarborough')"""
+    parts = str(name or "").split(" - ")
+    return ent_stems(parts[-1]) - PLACE if len(parts) > 1 else set()
+
+
+def same_entity(a, b):
+    """True when two names at one address are the same organization or place, not two programs:
+    'ACCES' = 'Accessible Community Counselling & Employment Services'; 'Acces Employment Services - Toronto' = either;
+    'ACCESS Scarborough - Bridging Program' and 'EYES - Infant Program' are programs (the extra words name one)."""
+    ta, tb = ent_stems(a), ent_stems(b)
+    if not ta or not tb:
+        return False
+    if ta == tb:
+        return True
+    if (ta ^ tb) & (tail_stems(a) | tail_stems(b)):
+        return False
+    small, big = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+    if small <= big and (big - small) <= PLACE | TYPE:
+        return True
+    if len(ta & tb) / len(ta | tb) >= 0.75:
+        return True
+    for x, y in ((a, b), (b, a)):  # an acronym standing alone: 'ACCES', 'CAMH', 'KBCLS'
+        core = [w for w in ent_words(x) if w not in ENTITY_STOP and w[:4] not in PLACE and w not in ("services", "service", "centre", "center")]
+        if len(core) == 1 and len(core[0]) >= 3 and initials(y).startswith(core[0]):
+            return True
+    return False
+
+
+def reg_domain(url):
+    d = re.sub(r"^https?://", "", str(url or "").lower()).split("/")[0].removeprefix("www.")
+    return d if "." in d else ""
+
+
+def phone10(p):
+    d = re.sub(r"\D", "", str(p or "").split("ext")[0].split("x")[0])
+    d = d[1:] if len(d) == 11 and d.startswith("1") else d
+    return d if len(d) == 10 else ""
+
+
+def present(v):
+    if v is None:
+        return False
+    if isinstance(v, float):
+        return v == v
+    return filled(v) if isinstance(v, str) else True
+
+
+GENERIC_FIRST = {"canadian", "ontario", "city", "st", "saint", "north", "east", "west", "south", "family", "families", "youth",
+                 "women", "womens", "men", "mens", "child", "children", "new", "first", "health", "public", "free", "school",
+                 "national", "international", "african", "black", "chinese", "native", "indigenous", "seniors", "west"}
+
+
+def quality(r):
+    f = lambda k: present(r.get(k))
+    return (SOURCE_RANK.get(r["source_id"], 2) * 3 + 3 * f("hours") * (r.get("hours_source") == "source") + f("hours")
+            + f("phone") + f("website") + f("description") + f("email") + f("eligibility") + (r.get("latitude") is not None))
+
+
 def dedupe(df):
-    """Mark a record as a duplicate when ANOTHER source lists the same street address with a near-identical name
-    (word overlap >= 60% of the larger name). Different programs from one source at one address are kept."""
+    """Find the same organization or place listed more than once, by any source, and merge it into one listing.
+
+    1. Same street address + same organization by name (word stems, acronyms, place words ignored) -> one listing;
+       the best-described record is kept and filled in from the others (hours, phone, email, description...).
+    2. Exact repeats without an address (same name, website and phone) -> one listing.
+    3. Each remaining listing gets a location_id: the organization's main listing at that address, so its other
+       programs there (same website, phone or leading name word) show on one card instead of as separate places.
+    Records merged away get is_duplicate=1 and dup_group = the kept record's index."""
+    df = df.copy()
     df["street_key"] = df.address.map(street_key)
     df["dup_group"] = df.index
-    for key, g in df[df.street_key.notna()].groupby("street_key"):
-        if len(g) < 2:
+    recs = df.to_dict("index")
+    parent = {i: i for i in df.index}
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def union(i, j):
+        a, b = find(i), find(j)
+        if a != b:
+            parent[b] = a
+
+    by_key = df[df.street_key.notna()].groupby("street_key").groups
+    for key, ids in by_key.items():
+        ids = list(ids)
+        for x, i in enumerate(ids):
+            for j in ids[x + 1:]:
+                if find(i) != find(j) and same_entity(recs[i]["name"], recs[j]["name"]):
+                    union(i, j)
+    noaddr = df[df.street_key.isna()]
+    k = (noaddr.name.fillna("").str.lower().str.replace(r"[^a-z0-9]+", " ", regex=True).str.strip() + "|" +
+         noaddr.website.map(reg_domain) + "|" + noaddr.phone.map(phone10) + "|" + noaddr.city.fillna("").str.lower())
+    for _, ids in noaddr.groupby(k).groups.items():
+        ids = list(ids)
+        for j in ids[1:]:
+            union(ids[0], j)
+
+    clusters = {}
+    for i in df.index:
+        clusters.setdefault(find(i), []).append(i)
+    fill = ["phone", "website", "email", "description", "application", "languages", "cost", "postal_code", "latitude",
+            "longitude", "geo_source", "city"]
+    merged = 0
+    for members in clusters.values():
+        if len(members) < 2:
             continue
-        ids = list(g.index)
-        toks = {i: name_tokens(df.at[i, "name"]) for i in ids}
-        for a_i, a in enumerate(ids):
-            for b in ids[a_i + 1:]:
-                ta, tb = toks[a], toks[b]
-                if df.at[a, "source_id"] == df.at[b, "source_id"] or df.at[a, "need"] != df.at[b, "need"]:
-                    continue
-                if ta and tb and len(ta & tb) / max(len(ta), len(tb)) >= 0.6:
-                    df.loc[df.dup_group == df.at[b, "dup_group"], "dup_group"] = df.at[a, "dup_group"]
-    df["is_duplicate"] = (df.dup_group != df.index).astype(int)
-    return df
+        rs = sorted(members, key=lambda i: -quality(recs[i]))
+        keep, rest = rs[0], rs[1:]
+        k = dict(recs[keep])
+        for f in fill:
+            if not present(k.get(f)):
+                v = next((recs[i].get(f) for i in rest if present(recs[i].get(f))), None)
+                if v is not None:
+                    k[f] = v
+                    if f == "latitude":
+                        k["longitude"] = next(recs[i]["longitude"] for i in rest if present(recs[i].get("latitude")))
+        # hours: published hours beat hours read off a website; any hours beat none
+        hrs = [recs[i] for i in rs if filled(recs[i].get("hours"))]
+        if hrs:
+            best = next((r for r in hrs if r.get("hours_source") == "source"), hrs[0])
+            k["hours"], k["hours_source"] = best["hours"], best.get("hours_source")
+            same = {re.sub(r"\W+", " ", str(recs[i]["name"]).lower()).strip() for i in rs}
+            sessions = list(dict.fromkeys(r["hours"].strip() for r in hrs if r["source_id"] == best["source_id"]))
+            if len(same) == 1 and len(sessions) > 1:  # one program listed once per session: keep every session's times
+                k["hours"] = "; ".join(sessions)
+        elig = [recs[i]["eligibility"] for i in rs if filled(recs[i].get("eligibility"))]
+        if elig:
+            k["eligibility"] = max(elig, key=len)
+        desc = [recs[i]["description"] for i in rs if filled(recs[i].get("description"))]
+        if desc:
+            k["description"] = max(desc, key=len)
+        # the type of help most sources agree on (trusted sources count double); the rest become "also"
+        votes = {}
+        for i in rs:
+            votes[recs[i]["need"]] = votes.get(recs[i]["need"], 0) + (1 + (SOURCE_RANK.get(recs[i]["source_id"], 2) >= 2))
+        k["need"] = max(votes, key=lambda n: (votes[n], n == recs[keep]["need"]))
+        also = set()
+        for i in rs:
+            also |= {x for x in str(recs[i].get("also_needs") or "").split(",") if x} | {recs[i]["need"]}
+        also.discard(k["need"])
+        k["also_needs"] = "".join(f"{x}," for x in sorted(also))
+        # topics: navigi's organization-wide lists add every program's category; use them only if nothing better
+        tag_lists = [recs[i]["tags"] for i in rs if filled(recs[i].get("tags"))]
+        good = [t for t in tag_lists if len(t.split(";")) <= 6] or tag_lists
+        tags = []
+        for t in good:
+            tags += [x.strip() for x in t.split(";") if x.strip() and x.strip() not in tags]
+        k["tags"] = "; ".join(tags[:8]) or None
+        # the name to show: a readable one (not an all-caps acronym, not "X - Service at X - Place")
+        names = [recs[i]["name"] for i in rs if filled(recs[i].get("name"))]
+        nice = [n for n in names if " at " not in n and not re.fullmatch(r"[A-Z0-9&'. -]+", n) and len(n.split()) >= 2
+                and not re.match(r"[A-Z]{2,7}\s+-", n)]  # not 'BYH - Services' (but 'ACCES Employment' is a brand: keep)
+        if nice:  # the shortest readable name: 'Acces Employment Services', not 'Accessible Community Counselling and ...'
+            k["name"] = min(nice, key=lambda n: (len(re.sub(r"\s*(?:-\s*Toronto|\(Toronto\))\s*$", "", n)), n))
+        k["name"] = re.sub(r"\s*(?:-\s*Toronto|\(Toronto\))\s*$", "", k["name"] or "") or k["name"]
+        # current if any source is current; a source that doesn't mark old records (None) counts as current
+        cur = [recs[i].get("record_current") if present(recs[i].get("record_current")) else 1 for i in rs]
+        k["record_current"] = max(cur)
+        k["last_updated"] = max((str(recs[i]["last_updated"]) for i in rs if filled(str(recs[i].get("last_updated") or ""))), default=k.get("last_updated"))
+        k["is_toronto"] = max(int(recs[i].get("is_toronto") or 0) for i in rs)
+        k["merged_sources"] = ",".join(dict.fromkeys(recs[i]["source_id"] for i in rs))
+        recs[keep] = k
+        for i in rest:
+            recs[i]["dup_group"] = keep
+            merged += 1
+    out = pd.DataFrame.from_dict(recs, orient="index")
+    out["is_duplicate"] = (out.dup_group != out.index).astype(int)
+
+    # 3. one card per organization per address: link a place's programs to the organization's main listing there
+    live = out[(out.is_duplicate == 0) & out.street_key.notna()]
+    doms = live.website.map(reg_domain)
+    phones = live.phone.map(phone10)
+    firsts = live.name.map(lambda n: next((w for w in ent_words(n) if w not in ENTITY_STOP), ""))
+    # a domain or phone used by many different organizations (a shared building line, a platform) proves nothing
+    shared_d = {d for d, g in firsts.groupby(doms) if d and g.nunique() > 6} | SHARED_DOMAINS
+    shared_p = {p for p, g in firsts.groupby(phones) if p and g.nunique() > 3}
+    out["location_id"] = out.index
+    for key, ids in live.groupby("street_key").groups.items():
+        ids = list(ids)
+        if len(ids) < 2:
+            continue
+        par = {i: i for i in ids}
+
+        def f2(i):
+            while par[i] != i:
+                i = par[i]
+            return i
+        for x, i in enumerate(ids):
+            for j in ids[x + 1:]:
+                d, p = doms[i], phones[i]
+                link = ((d and d == doms[j] and d not in shared_d) or (p and p == phones[j] and p not in shared_p) or
+                        (len(firsts[i]) >= 3 and firsts[i] == firsts[j] and firsts[i] not in GENERIC_FIRST
+                         and out.at[i, "source_id"] == out.at[j, "source_id"]) or
+                        same_entity(str(out.at[i, "program"] or ""), out.at[j, "name"]) or same_entity(str(out.at[j, "program"] or ""), out.at[i, "name"]))
+                if link:
+                    par[f2(j)] = f2(i)
+        groups = {}
+        for i in ids:
+            groups.setdefault(f2(i), []).append(i)
+        for g in groups.values():
+            if len(g) < 2:
+                continue
+            # the main listing: from a source that lists places (not programs), best described, shortest name
+            main = min(g, key=lambda i: (out.at[i, "source_id"] == "navigi_on" and filled(out.at[i, "program"]) and not
+                                         same_entity(str(out.at[i, "program"]), out.at[i, "name"]),
+                                         -quality(out.loc[i].to_dict()), len(str(out.at[i, "name"]))))
+            out.loc[g, "location_id"] = main
+    # merged copies point at the same place as the listing they were merged into
+    dup = out.is_duplicate == 1
+    out.loc[dup, "location_id"] = out.loc[out.loc[dup, "dup_group"], "location_id"].values
+    print(f"merged {merged} repeat listings; {int(((out.is_duplicate == 0) & (out.location_id != out.index)).sum())} programs "
+          f"attached to {out[(out.is_duplicate == 0) & (out.location_id != out.index)].location_id.nunique()} places")
+    return out
 
 
 # ---- dead websites: archive / flag, applied on every run so archived listings never come back --------------
@@ -347,6 +572,44 @@ def navigi_tags(cats):
     if not filled(cats):
         return None
     return "; ".join(NAVIGI_CAT.get(c.strip(), c.strip().replace("-", " ").capitalize()) for c in str(cats).split(";") if c.strip())
+
+
+EO_WHO = {"general jobseeker support": "people looking for work", "disability jobseeker support": "job seekers with disabilities",
+          "youth jobseeker support": "youth looking for work", "employer support": "employers looking to hire",
+          "apprenticeship": "people interested in apprenticeships", "literacy and basic skills": "adults improving reading, writing and math"}
+
+
+def eo_who(types):
+    """Employment Ontario service types -> who it's for, in plain words."""
+    if not filled(types):
+        return None
+    who = [EO_WHO.get(t.strip().lower(), t.strip()) for t in re.split(r";|,", str(types)) if t.strip()]
+    return ("For " + plain_list(list(dict.fromkeys(who)))) if who else None
+
+
+def cymh_topics(terms):
+    """'Income Support and Employment - Employment - Job Finding Assistance - Job Search Resource Centres' -> 'Job search resource centres'"""
+    if not filled(terms):
+        return None
+    out = []
+    for t in str(terms).split(";"):
+        leaf = re.sub(r"\s*\*.*$", "", t).split(" - ")[-1].strip()
+        if leaf and len(leaf) < 60:
+            leaf = leaf[0].upper() + leaf[1:].lower()
+            if leaf not in out:
+                out.append(leaf)
+    return "; ".join(out[:5]) or None
+
+
+def cymh_name(name):
+    """'Agency - Employment Services at Agency - North York' -> 'Agency (North York)';
+    'Agency - Strengthening Families at Agency - Toronto' -> 'Agency - Strengthening Families'"""
+    m = re.fullmatch(r"(.+?) - (.+?) at (.+?) - (.+)", str(name or "").strip())
+    if not m:
+        return name
+    agency, service, place = (x.strip() for x in (m.group(1), m.group(2), m.group(4)))
+    generic = ent_stems(service) <= (PLACE | TYPE | ent_stems(agency))
+    return f"{agency} ({place})" if generic else f"{agency} - {service}"
 
 
 def build_services(con, src):
@@ -554,7 +817,7 @@ def build_services(con, src):
             add(source_id="emp_eoworks", name=r.name, program=f"Employment Ontario provider ({r.service_types or 'General'})",
                 need="employment", address=r.address, city=r.region, postal_code=r.postal_code,
                 latitude=num(r.latitude), longitude=num(r.longitude), phone=r.phone, website=r.website or None, email=r.email if filled(r.email) else None,
-                hours=r.hours, eligibility=r.service_types, last_updated=src.get("emp_eoworks"), is_toronto=int(r.region == "Toronto"))
+                hours=r.hours, eligibility=eo_who(r.service_types), last_updated=src.get("emp_eoworks"), is_toronto=int(r.region == "Toronto"))
 
     if has(con, "raw_tor_earlyon"):
         for r in q(con, "select * from raw_tor_earlyon").itertuples():
@@ -628,14 +891,14 @@ def build_services(con, src):
                 if re.search(pat, service, re.I) and not re.search(r"mental|counsell|therap|crisis", service, re.I):
                     need, program = n, label
                     break
-            add(source_id="on_cymh", name=r.publicname, program=program, need=need,
+            add(source_id="on_cymh", name=cymh_name(r.publicname), program=program, need=need,
                 address=r.physicaladdress1, city=r.physicalcity, postal_code=r.physicalpostalcode, latitude=num(r.latitude),
                 longitude=num(r.longitude), phone=r.phonenumberbusinessline, website=r.websiteaddress, hours=r.hours,
                 email=r.emailaddressmain if filled(r.emailaddressmain) else None,
                 description=r.agencydescription if filled(r.agencydescription) else None,
                 languages=r.languagesoffered if filled(r.languagesoffered) else None,
                 cost=r.feestructuresource if filled(r.feestructuresource) else None,
-                tags="; ".join([t.strip() for t in str(r.taxonomyterms).split(";") if t.strip()][:4]) if filled(r.taxonomyterms) else None,
+                tags=cymh_topics(r.taxonomyterms),
                 eligibility=r.eligibility, application=r.applicationprocess, last_updated=str(r.updatedon)[:10] if filled(r.updatedon) else src.get("on_cymh"),
                 is_toronto=int(is_toronto(r.physicalcity) or toronto_postal(r.physicalpostalcode)))
 
@@ -747,6 +1010,9 @@ def build_services(con, src):
                 is_toronto=int(is_toronto(r.city_of_organization)))
 
     df = pd.DataFrame(rows)
+    for c in ("name", "program", "hours", "description", "eligibility", "application", "address"):
+        # an en dash some sources lost in transit (shown as a replacement character)
+        df[c] = df[c].map(lambda v: re.sub(r"\s*�\s*", " – ", v) if isinstance(v, str) and re.search(r"\s�|�\s", v) else v)
     text = (df.name.fillna("") + " " + df.program.fillna("")).str.lower()
     df["also_needs"] = df.extra_needs.fillna("").map(lambda x: x + "," if x else "")
     for need, rx in TAGS.items():
@@ -876,6 +1142,11 @@ def build_opportunities(con, src):
               ye.city_division_agency, ye.reporting_year, "youth employed: " + ye.total_youth_employed.astype(str), 1)
 
     df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    if len(df):  # the same event, course or posting listed more than once (e.g. one row per event category)
+        key = [df[c].astype(str).str.lower().str.strip() for c in ("kind", "title", "location", "date")]
+        before = len(df)
+        df = df[~pd.concat(key, axis=1).duplicated()].reset_index(drop=True)
+        print(f"opportunities: dropped {before - len(df)} repeated rows")
     df.to_sql("opportunities", con, if_exists="replace", index_label="opportunity_id")
     return df
 
