@@ -27,7 +27,7 @@ SERVICE_COLS = ("service_id, name, program, need, also_needs, address, city, pos
                 "website, email, contact_source, description, languages, cost, tags, hours, hours_source, eligibility, application, source_id, last_updated, record_current, "
                 "website_status, has_availability, available_units, location_id, merged_sources, street_key, is_toronto, "
                 "description_source, application_source, neighbourhood, ward, near_station, near_stop, "
-                "charity_bn, charity_name, charity_category, charity_programs, charity_year, forms")
+                "charity_bn, charity_name, charity_category, charity_programs, charity_year, forms, conflicts, history_key")
 _local = threading.local()
 _addr_index = None
 _addr_lock = threading.Lock()
@@ -662,6 +662,32 @@ def job_cols():
     return {r[1] for r in db().execute("pragma table_info(jobs)")}
 
 
+def place_record(r):
+    """where the sources disagree (with their names), the last changes to this listing, and when it first appeared"""
+    meta = source_meta()
+    label = lambda s: source_label(s, meta.get(s, {})) if s else None
+    conflicts = []
+    try:
+        for c in json.loads(r.get("conflicts") or "[]"):
+            conflicts.append({"field": c["field"], "values": [{"value": v["value"], "sources": [label(s) for s in v["sources"]]}
+                                                             for v in c["values"]]})
+    except (ValueError, KeyError, TypeError):
+        conflicts = []
+    hist, since = [], None
+    k = r.get("history_key")
+    if k and has("listing_history"):
+        for f, old, new, on, src in db().execute("select field, old, new, changed_on, source from listing_history "
+                                                 "where key=? order by changed_on desc, rowid desc limit 8", (k,)):
+            if f == "listing" and new == "added":
+                continue
+            hist.append({"field": f, "old": old, "new": new, "on": on,
+                         "source": src if src and (src.startswith(("confirmed", "agency", "CRA", "OpenStreetMap", "source"))) else label(src)})
+    if k and has("listing_seen"):
+        row = db().execute("select first_seen from listing_seen where key=?", (k,)).fetchone()
+        since = row[0] if row else None
+    return conflicts, hist, since
+
+
 def enrich(r):
     """the same clean-up the search results get"""
     meta = source_meta().get(r["source_id"], {})
@@ -682,6 +708,7 @@ def api_service(q):
     if row["is_duplicate"]:  # an old link to a listing that was merged into another
         return api_service({"id": row["dup_group"]})
     r = enrich(dict(row))
+    r["conflicts"], r["history"], r["listed_since"] = place_record(r)
     idx = listings()
     loc = r.get("location_id") or sid
     main = idx["main"].get(loc) or r

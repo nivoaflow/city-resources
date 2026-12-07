@@ -306,6 +306,113 @@ def quality(r):
             + f("phone") + f("website") + f("description") + f("email") + f("eligibility") + (r.get("latitude") is not None))
 
 
+HISTORY_FIELDS = ("name", "address", "phone", "email", "website", "hours", "description", "application", "eligibility",
+                  "record_current")
+
+
+def history_key(name, skey, website, phone=None, city=None):
+    """the same place across rebuilds (row numbers change each time): its name and address, or without an address,
+    its name, website, phone and town (several offices of one agency often share a name and have no address)"""
+    nm = re.sub(r"[^a-z0-9]+", " ", str(name or "").lower()).strip()
+    if filled(skey):
+        return f"{nm}|{skey}"
+    town = str(city).strip().lower() if filled(city) else ""
+    return f"{nm}|{reg_domain(website) if filled(website) else ''}|{phone10(phone) or ''}|{town}"
+
+
+def record_history(con, df):
+    """compare each listing with the last build and keep what changed (listing_history) and when it was first and
+    last seen (listing_seen). These tables are never replaced, so the history grows across rebuilds."""
+    today = pd.Timestamp.now().strftime("%Y-%m-%d")
+    con.execute("CREATE TABLE IF NOT EXISTS listing_history(key TEXT, field TEXT, old TEXT, new TEXT, changed_on TEXT, "
+                "source TEXT)")
+    con.execute("CREATE INDEX IF NOT EXISTS listing_history_key ON listing_history(key)")
+    con.execute("CREATE TABLE IF NOT EXISTS listing_seen(key TEXT PRIMARY KEY, first_seen TEXT, last_seen TEXT)")
+    live = df[df.is_duplicate.fillna(0) == 0]
+    df["history_key"] = None
+    keys = [history_key(n, s, w, p, c) for n, s, w, p, c in zip(live.name, live.street_key, live.website, live.phone, live.city)]
+    seen = {}
+    for j, k in enumerate(keys):  # true twins (same name, place and phone): number them in a fixed order
+        seen[k] = seen.get(k, 0) + 1
+        if seen[k] > 1:
+            keys[j] = f"{k}#{seen[k]}"
+    df.loc[live.index, "history_key"] = keys
+    prev = {}
+    if has(con, "services"):
+        cols = {r[1] for r in con.execute("pragma table_info(services)")}
+        if "history_key" in cols:
+            sel = ", ".join(f for f in HISTORY_FIELDS if f in cols)
+            for row in con.execute(f"select history_key, {sel} from services where coalesce(is_duplicate,0)=0 "
+                                   "and history_key is not null"):
+                prev[row[0]] = dict(zip([f for f in HISTORY_FIELDS if f in cols], row[1:]))
+    src_col = {"hours": "hours_source", "description": "description_source", "application": "application_source"}
+    norm = lambda v: None if not filled(str(v) if v is not None else None) or str(v) in ("nan", "None") else str(v).strip()
+    changes = []
+    if prev:  # the first build with history only takes the starting point
+        for i in live.index:
+            k = df.at[i, "history_key"]
+            old = prev.get(k)
+            if old is None:
+                changes.append((k, "listing", None, "added", today, df.at[i, "source_id"]))
+                continue
+            for f in HISTORY_FIELDS:
+                a, b = norm(old.get(f)), norm(df.at[i, f] if f in df else None)
+                if f == "record_current":
+                    a, b = (str(int(float(a))) if a else None), (str(int(float(b))) if b else None)
+                if a != b:
+                    src = df.at[i, src_col[f]] if f in src_col and src_col[f] in df else df.at[i, "source_id"]
+                    changes.append((k, f, a, b, today, None if src is None else str(src)))
+        gone = set(prev) - set(df.loc[live.index, "history_key"])
+        changes += [(k, "listing", None, "removed", today, None) for k in gone]
+    con.executemany("INSERT INTO listing_history VALUES(?,?,?,?,?,?)", changes)
+    con.executemany("INSERT INTO listing_seen VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET last_seen=excluded.last_seen",
+                    [(k, today, today) for k in df.loc[live.index, "history_key"]])
+    con.commit()
+    print(f"history: {len(changes)} changes recorded" + ("" if prev else " (first build with history: starting point only)"))
+    return df
+
+
+def _hours_sig(h):
+    """the weekly times a piece of hours text means, so 'Mon-Fri 9-5' and 'Monday to Friday 9am-5pm' compare equal"""
+    try:
+        from hours import parse_hours
+    except ImportError:
+        sys.path.insert(0, str(ROOT / "portal"))
+        from hours import parse_hours
+    p = parse_hours(h)
+    return json.dumps(p["week"], sort_keys=True) if p["kind"] in ("weekly", "always") else None
+
+
+def source_conflicts(group, kept):
+    """where the sources merged into one listing disagree (phone, website, email, hours): which source said what,
+    and which value the listing shows. JSON text, or None when they agree."""
+    alias = {"torontopubliclibrary.ca": "tpl.ca"}
+    directory = re.compile(r"(?:^|\.)(?:211central\.ca|211toronto\.ca|navigi\.ca|toronto\.ca|ontario\.ca|canada\.ca|google\.|"
+                           r"facebook\.com|instagram\.com|linktr\.ee)")
+    site = lambda v: (lambda d: None if not d or directory.search(d) else alias.get(d, d))(reg_domain(v))
+    norm = {"phone": lambda v: re.sub(r"\D", "", str(v))[-10:] or None,
+            "website": site,  # the agency's own domain; links to directories and portals are not a disagreement
+            "email": lambda v: str(v).strip().lower() or None,
+            "hours": _hours_sig}
+    out = []
+    for field, f in norm.items():
+        seen = {}
+        for r in group:
+            v = r.get(field)
+            if not filled(v):
+                continue
+            key = f(v)
+            if key is None:
+                continue
+            e = seen.setdefault(key, {"value": str(v), "sources": []})
+            if r["source_id"] not in e["sources"]:
+                e["sources"].append(r["source_id"])
+        if len(seen) > 1:
+            shown = f(kept.get(field)) if filled(kept.get(field)) else None
+            out.append({"field": field, "shown": shown, "values": list(seen.values())})
+    return json.dumps(out) if out else None
+
+
 def dedupe(df):
     """Find the same organization or place listed more than once, by any source, and merge it into one listing.
 
@@ -411,6 +518,7 @@ def dedupe(df):
         k["last_updated"] = max((str(recs[i]["last_updated"]) for i in rs if filled(str(recs[i].get("last_updated") or ""))), default=k.get("last_updated"))
         k["is_toronto"] = max(int(recs[i].get("is_toronto") or 0) for i in rs)
         k["merged_sources"] = ",".join(dict.fromkeys(recs[i]["source_id"] for i in rs))
+        k["conflicts"] = source_conflicts([recs[i] for i in rs], k)
         recs[keep] = k
         for i in rest:
             recs[i]["dup_group"] = keep
@@ -570,7 +678,7 @@ def navigi_who(who):
     focus = [x.replace("_", " ").lower() for x in d.get("POPULATION_FOCUS") or [] if x not in (d.get("LIFE_STAGE") or [])]
     parts = []
     if stages and len(set(stages)) < 4:
-        parts.append("For " + plain_list(sorted(set(stages), key=lambda x: STAGE_ORDER.index(x) if x in STAGE_ORDER else 99)))
+        parts.append("For " + plain_list(sorted(set(stages), key=lambda x: (STAGE_ORDER.index(x) if x in STAGE_ORDER else 99, x))))
     if focus:
         parts.append("Especially for " + plain_list(sorted(set(focus))))
     return ". ".join(parts) or None
@@ -1368,6 +1476,10 @@ def build_services(con, src):
     df = osm_hours_fill(con, df)
     df = match_charities(con, df)
     df = apply_agency_updates(con, df)
+    df = record_history(con, df)
+    if "conflicts" not in df:
+        df["conflicts"] = None
+    print(f"listings where sources disagree: {int(df.conflicts.notna().sum())}")
     df.to_sql("services", con, if_exists="replace", index_label="service_id")
     return df
 
