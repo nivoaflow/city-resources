@@ -113,12 +113,49 @@ def run_pass(urls, n, workers=8):
     return out
 
 
+JS_APPS = ("activecommunities.com",)  # single-page apps answer 200 for every address; checking them proves nothing
+
+
+def check_opportunity_links(con, now, gap):
+    urls = sorted({u if u.startswith("http") else "https://" + u for (u,) in con.execute(
+        "select distinct url from opportunities where is_toronto=1 and url is not null and url!='' "
+        "and (kind like 'job posting%' or date is null or date not like '20%' or substr(date,1,10) >= date('now')) "
+        "and kind not like 'job posting%'") if u and not any(j in u for j in JS_APPS)})
+    print(f"checking {len(urls)} program and event links")
+    p1 = run_pass(urls, 1)
+    failed = [u for u, (o, k, d) in p1.items() if k not in ("ok", "moved")]
+    if failed:
+        print(f"{len(failed)} failed; re-checking in {gap} min")
+        time.sleep(gap * 60)
+    p2 = run_pass(failed, 2, workers=4) if failed else {}
+    counts = {}
+    for u in urls:
+        o, k, d = p2.get(u, p1[u])
+        if k == "ok" or p1[u][1] == "ok":
+            status = "ok"
+        elif "moved" in (k, p1[u][1]):
+            status, d = "page moved", d or p1[u][2]
+        elif k == "hard" and p1[u][1] == "hard":
+            status = "dead"
+        else:
+            status = "unreachable"
+        counts[status] = counts.get(status, 0) + 1
+        con.execute("INSERT INTO link_checks VALUES(?,?,?,?,?,?)", (u, now, 1, o, k, d))
+        con.execute("INSERT INTO link_status(website, status, last_outcome, last_detail, last_checked_at) VALUES(?,?,?,?,?) "
+                    "ON CONFLICT(website) DO UPDATE SET status=excluded.status, last_outcome=excluded.last_outcome, "
+                    "last_detail=excluded.last_detail, last_checked_at=excluded.last_checked_at", (u, status, o, d, now))
+    con.commit()
+    print(f"done: {counts}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--gap", type=float, default=10, help="minutes between pass 1 and the re-check of failures")
     ap.add_argument("--soft-runs", type=int, default=3, help="separate days of soft failure before a site counts as dead")
     ap.add_argument("--toronto-only", action="store_true")
     ap.add_argument("--restore", help="remove a website from the suppression list")
+    ap.add_argument("--opportunities", action="store_true",
+                    help="check links of upcoming programs, events and mentoring (the portal hides dead ones and sends moved pages to the homepage)")
     ap.add_argument("--recheck-404", action="store_true",
                     help="re-check sites marked dead for 404/410 against their homepage; lift wrong suppressions")
     a = ap.parse_args()
@@ -148,6 +185,9 @@ def main():
                     con.execute("DELETE FROM suppressions WHERE match_type='website' AND match_value=? AND added_by='check_links.py'", (u,))
         con.commit()
         print(f"done: {moved} reclassified as page moved / ok and un-suppressed; {len(rows) - moved} stay dead")
+        return
+    if a.opportunities:
+        check_opportunity_links(con, now, a.gap)
         return
     where = "and is_toronto=1" if a.toronto_only else ""
     urls = sorted({u for (u,) in con.execute(f"select distinct website from services where website like 'http%' {where}")})

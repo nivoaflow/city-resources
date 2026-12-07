@@ -674,6 +674,145 @@ def load_adzuna():
                                         f"Toronto, newest first, up to ADZUNA_MAX_PAGES x 50; {note}")
 
 
+def load_on_child_care():
+    """Ontario's monthly list of licensed child care centres and home child care agencies (all of Ontario)."""
+    meta = http_json(f"{ONT}/api/3/action/package_show?id=licensed-child-care-facilities-in-ontario")["result"]
+    files = [r for r in meta["resources"] if "child_care_facilities_open_data" in (r.get("url") or "")]
+    if not files:
+        raise SkipSource("no data file found on the dataset page")
+    r = max(files, key=lambda r: r.get("created") or "")
+    b = http_bytes(r["url"])
+    save_raw("on_child_care", Path(urllib.parse.urlparse(r["url"]).path).name, b)
+    df = pd.read_excel(io.BytesIO(b), dtype=str)
+    return df, {"landing_url": f"{ONT}/dataset/licensed-child-care-facilities-in-ontario", "download_url": r["url"],
+                "licence": meta.get("license_title"), "update_frequency": meta.get("update_frequency") or "Monthly",
+                "publisher_last_updated": (r.get("created") or "")[:10], "publisher": "Ontario Ministry of Education",
+                "retired": False}
+
+
+# Agencies whose own location pages carry schema.org details (name, address, phone, email, hours).
+# Only sites whose robots.txt allows it; one page every ~0.7 s. Not open data: credit and ask before reuse.
+ORG_SITES = {
+    "org_ymca": dict(org="YMCA of Greater Toronto", base="https://www.ymcagta.org",
+                     sitemap="https://www.ymcagta.org/sitemap.xml", include=r"/find-a-y/[^/?#]+$",
+                     licence="Public web pages (YMCA of Greater Toronto); credit and link; ask before reuse"),
+}
+
+
+def _jsonld_places(html_text):
+    out = []
+    for block in re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', html_text, re.S | re.I):
+        try:
+            data = json.loads(block.strip())
+        except ValueError:
+            continue
+        nodes = data.get("@graph", [data]) if isinstance(data, dict) else data
+        for n in nodes if isinstance(nodes, list) else [nodes]:
+            if isinstance(n, dict) and isinstance(n.get("address"), dict):
+                out.append(n)
+    return out
+
+
+def _hours_text(spec):
+    days = {"Monday": "Mon", "Tuesday": "Tue", "Wednesday": "Wed", "Thursday": "Thu", "Friday": "Fri", "Saturday": "Sat", "Sunday": "Sun"}
+    parts = []
+    for h in spec if isinstance(spec, list) else [spec]:
+        if not isinstance(h, dict) or not h.get("opens"):
+            continue
+        for d in h.get("dayOfWeek") if isinstance(h.get("dayOfWeek"), list) else [h.get("dayOfWeek")]:
+            d = str(d or "").rsplit("/", 1)[-1]
+            if d in days:
+                parts.append(f"{days[d]} {h['opens'][:5]}-{h['closes'][:5]}")
+    return "; ".join(parts) or None
+
+
+def load_org_site(source_id):
+    import urllib.robotparser
+    site = ORG_SITES[source_id]
+    rp = urllib.robotparser.RobotFileParser(site["base"] + "/robots.txt")
+    rp.read()
+    ua = UA["User-Agent"]
+    sm = http_bytes(site["sitemap"]).decode("utf-8", "replace")
+    urls = re.findall(r"<loc>([^<]+)</loc>", sm)
+    for sub in [u for u in urls if u.endswith(".xml")][:20]:
+        urls += re.findall(r"<loc>([^<]+)</loc>", http_bytes(sub).decode("utf-8", "replace"))
+    pages = sorted({u for u in urls if re.search(site["include"], u) and rp.can_fetch(ua, u)})
+    rows, failed = [], 0
+    for i, u in enumerate(pages, 1):
+        time.sleep(0.7)
+        try:
+            h = http_bytes(u, 60).decode("utf-8", "replace")
+        except Exception:
+            failed += 1
+            continue
+        desc = re.search(r'<meta\s+name="description"\s+content="([^"]*)"', h, re.I)
+        for n in _jsonld_places(h)[:1]:
+            a = n["address"]
+            rows.append(dict(url=u, name=html.unescape(n.get("name") or ""), type=n.get("@type"),
+                             street=a.get("streetAddress"), city=a.get("addressLocality"), postal_code=a.get("postalCode"),
+                             province=a.get("addressRegion"), phone=n.get("telephone"), email=n.get("email"),
+                             hours=_hours_text(n.get("openingHoursSpecification")),
+                             latitude=(n.get("geo") or {}).get("latitude"), longitude=(n.get("geo") or {}).get("longitude"),
+                             description=html.unescape(desc.group(1)).strip() if desc else None))
+        if i % 100 == 0:
+            print(f"   {source_id}: {i}/{len(pages)} pages", flush=True)
+    if not rows:
+        raise SkipSource(f"no location details found on {len(pages)} pages")
+    return pd.DataFrame(rows), info_for(site["base"], site["sitemap"], site["licence"], "Weekly crawl of location pages",
+                                        site["org"], f"{len(pages)} location pages read, {failed} failed; robots.txt respected")
+
+
+ADZUNA_MARKET = {  # one call each, cached for good: Toronto salary and vacancy figures
+    "histogram": ("histogram", {"where": "Toronto, Ontario"}),
+    "history": ("history", {"location0": "Canada", "location1": "Ontario", "location2": "Toronto", "months": 12}),
+    "geodata": ("geodata", {"location0": "Canada", "location1": "Ontario"}),
+    "top_companies": ("top_companies", {"where": "Toronto, Ontario"}),
+}
+
+
+def load_adzuna_market():
+    aid, akey = env("ADZUNA_APP_ID"), env("ADZUNA_APP_KEY")
+    if not (aid and akey):
+        raise SkipSource("no key: set ADZUNA_APP_ID and ADZUNA_APP_KEY in .env")
+    rows, calls = [], 0
+    for name, (endpoint, params) in ADZUNA_MARKET.items():
+        cache = RAW / "adzuna_market" / f"{name}.json"
+        if cache.exists() and env("ADZUNA_REFRESH") != "1":
+            data = json.loads(cache.read_text(encoding="utf-8"))
+        else:
+            q = urllib.parse.urlencode({"app_id": aid, "app_key": akey, "content-type": "application/json", **params})
+            try:
+                calls += 1
+                raw = http_bytes(f"https://api.adzuna.com/v1/api/jobs/ca/{endpoint}?{q}")
+            except Exception as e:  # never retry: every call counts against the 25-call testing plan
+                print(f"   adzuna {endpoint}: failed ({type(e).__name__}); not retried", flush=True)
+                continue
+            save_raw("adzuna_market", f"{name}.json", raw)
+            data = json.loads(raw)
+            time.sleep(1.5)
+        fetched = dt.datetime.fromtimestamp(cache.stat().st_mtime).isoformat(timespec="seconds") if cache.exists() else None
+        if name == "histogram":
+            for k, v in (data.get("histogram") or {}).items():
+                rows.append(dict(measure="salary_histogram", key=int(float(k)), value=v, fetched=fetched))
+        elif name == "history":
+            for k, v in (data.get("month") or {}).items():
+                rows.append(dict(measure="average_salary_by_month", key=k, value=v, fetched=fetched))
+        elif name == "geodata":
+            for loc in data.get("locations") or []:
+                rows.append(dict(measure="vacancies_by_region", key=(loc.get("location") or {}).get("display_name"),
+                                 value=loc.get("count"), fetched=fetched))
+        elif name == "top_companies":
+            for c in data.get("leaderboard") or []:
+                rows.append(dict(measure="vacancies_by_company", key=c.get("canonical_name"), value=c.get("count"),
+                                 average_salary=c.get("average_salary"), fetched=fetched))
+    if not rows:
+        raise SkipSource("no Adzuna market data returned")
+    return pd.DataFrame(rows), info_for("https://developer.adzuna.com/", "api.adzuna.com/v1/api/jobs/ca/{histogram,history,geodata,top_companies}",
+                                        "Adzuna API terms (attribution 'Jobs by Adzuna'; commercial use needs licence)",
+                                        "Cached; refresh with ADZUNA_REFRESH=1", "Adzuna",
+                                        f"Toronto salary distribution, 12-month average salary, vacancies by Ontario region and by company; {calls} API calls this run")
+
+
 def load_jooble():
     key = env("JOOBLE_API_KEY")
     if not key:
@@ -957,7 +1096,7 @@ def load_freehire_postings():
             off += 100
     return pd.DataFrame(list(rows.values())), info_for(
         "https://freehire.me/docs/api", f"{base}/search?cities=Toronto (per category)",
-        "freehire data licence: keyless use is personal / non-commercial only - RESEARCH ONLY, do not show in a product without an API plan",
+        "freehire data licence: keyless use is personal / non-commercial; shown on the free, non-commercial portal by the owner's decision (2026-12-06)",
         "Live (on each run)", "freehire.me", f"{calls} requests; {dropped} rows from LinkedIn/Indeed/Glassdoor/ZipRecruiter left out")
 
 
@@ -1194,7 +1333,10 @@ SOURCES = [
      "Aggregator of 8.2M postings from 486 sources incl. ATS boards and LinkedIn."),
     ("city_jobs", "City of Toronto job postings",
      "opportunity", "employment", load_city_jobs, ""),
+    ("on_child_care", "Licensed child care centres and home child care agencies (Ontario)", "directory", "child_family", load_on_child_care, "Monthly"),
+    ("org_ymca", "YMCA of Greater Toronto locations (ymcagta.org)", "directory", "child_family", lambda: load_org_site("org_ymca"), "Location pages; ask before reuse"),
     ("adzuna_toronto", "Adzuna job postings (Toronto)", "opportunity", "employment", load_adzuna, "Needs ADZUNA_APP_ID/ADZUNA_APP_KEY"),
+    ("adzuna_market", "Adzuna salary and vacancy figures (Toronto)", "labour market", "employment", load_adzuna_market, "Needs ADZUNA_APP_ID/ADZUNA_APP_KEY; 4 calls, cached"),
     ("jooble_toronto", "Jooble job postings (Toronto)", "opportunity", "employment", load_jooble, "Needs JOOBLE_API_KEY"),
     ("careerjet_toronto", "Careerjet job postings (Toronto)", "opportunity", "employment", load_careerjet, "Needs CAREERJET_AFFID/CAREERJET_USER_IP"),
     # programs
@@ -1223,7 +1365,7 @@ SOURCES = [
     ("dis_sa_offices", "Social assistance offices (ODSP, Ontario Works, ACSD)", "directory", "disability", load_sa_offices, ""),
     ("ind_tor_orgs", "Indigenous service organizations (City of Toronto)", "directory", "indigenous", load_tor_indigenous_orgs, ""),
     ("emp_eoworks", "Employment Ontario service providers (WCG, eoworks.ca)", "directory", "employment", load_eoworks, ""),
-    ("freehire_postings", "freehire Toronto job postings (research only)", "opportunity", "employment", load_freehire_postings, ""),
+    ("freehire_postings", "freehire Toronto job postings", "opportunity", "employment", load_freehire_postings, ""),
     ("tor_events", "City of Toronto festivals & events", "opportunity", "community_hub", load_tor_events, ""),
     ("tor_earlyon", "EarlyON Child and Family Centres (Toronto)", "directory", "child_family",
      lambda: load_toronto("tor_earlyon", "earlyon-child-and-family-centres"), "Daily refresh; includes hours where published"),
@@ -1277,7 +1419,7 @@ EXTERNAL_SOURCES = [
     ("freehire (strelov1/freehire)", "open-source aggregator + API", "https://github.com/strelov1/freehire",
      "Code MIT; data licence: keyless = personal/non-commercial; API plan $39/mo, Data plan $129/mo (from Dec 2026)",
      "keyless (non-commercial) / paid key", "31,200+ Toronto postings (Dec 2026)", "paid plan only",
-     "Loaded (freehire_postings): Toronto postings for research only; LinkedIn/Indeed/Glassdoor/ZipRecruiter rows left out",
+     "Loaded (freehire_postings): Toronto postings, shown on the portal; LinkedIn/Indeed/Glassdoor/ZipRecruiter rows left out",
      "USE FOR RESEARCH - product use needs the API plan; or self-host the MIT code with your own sources"),
     ("openroles (datascry/openroles)", "open-source aggregator + dataset", "https://github.com/datascry/openroles",
      "Code MIT; data CC BY-SA 4.0 (share-alike)", "static JSON.gz (robots disallow /data/)", "Global ATS postings; Canadian share unknown",
@@ -1360,6 +1502,9 @@ PROVENANCE = {
     "ats_boards": ("Employers' own applicant tracking systems", "Read live from each employer's public job board API", "Employer-published", "Live", "no", "https://github.com/gilmetdinov/ats-job-boards"),
     "city_jobs": ("City of Toronto careers site (SAP SuccessFactors)", "City HR postings", "City HR", "Live", "no", "https://jobs.toronto.ca/jobsatcity/"),
     "adzuna_toronto": ("Adzuna aggregation of job boards and employer sites", "Crawled and partner-fed by Adzuna", "Adzuna dedupe", "Live (cached)", "no", "https://developer.adzuna.com/"),
+    "on_child_care": ("Ontario Ministry of Education licensing records", "Ministry licensing system (CCLS), monthly snapshot", "Ministry", "Monthly", "no", "https://data.ontario.ca/dataset/licensed-child-care-facilities-in-ontario"),
+    "org_ymca": ("YMCA of Greater Toronto's own website", "Read from schema.org details on each location page", "YMCA GTA", "Weekly crawl", "no", "https://www.ymcagta.org/find-a-y"),
+    "adzuna_market": ("Adzuna statistics computed from its job ads", "Computed by Adzuna from advertised salaries and ad counts", "Adzuna", "Snapshot (cached)", "no", "https://developer.adzuna.com/docs/salary"),
     "jooble_toronto": ("Jooble aggregation (sources shown per posting, e.g. grabjobs, SuccessFactors, Workable)", "Crawled and partner-fed by Jooble", "Jooble", "Live (cached)", "no", "https://jooble.org/api/about"),
     "careerjet_toronto": ("Careerjet aggregation", "Crawled by Careerjet", "Careerjet", "Live", "no", "https://www.careerjet.com/partners/"),
     "freehire_toronto": ("freehire aggregation: 486 adapters over ATS platforms, aggregators, Telegram channels, LinkedIn", "Crawled by freehire", "Dedupe on stable key", "Live", "no", "https://github.com/strelov1/freehire"),

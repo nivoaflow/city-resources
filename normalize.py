@@ -18,6 +18,7 @@ import datetime as dt
 import json
 import re
 import sqlite3
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -142,6 +143,7 @@ def street_key(addr):
     if not isinstance(addr, str):
         return None
     a = addr.lower().replace(".", " ")
+    a = re.sub(r"^\s*(?:suite|unit|ste|apt|room|floor|fl|#)\s*[\w-]+\s*,?\s*", "", a)  # "Suite 106, 245 Fairview Mall Dr"
     a = re.split(r",|\b(?:suite|unit|ste|floor|fl|room|rm|apt|po box)\b|#", a)[0]
     m = re.match(r"\s*(?:\d+[a-z]?\s*-\s*)?(\d+)[a-z]?\s+(.+)", a)
     if not m:
@@ -184,6 +186,29 @@ STOP = {"the", "inc", "of", "and", "toronto", "centre", "center", "services", "s
 
 def name_tokens(n):
     return {w for w in re.findall(r"[a-z0-9]+", str(n).lower()) if w not in STOP and len(w) > 1}
+
+
+def fill_contacts(df):
+    """Borrow a missing phone, website or email from another listing for the same organization: same address and
+    same first word of the name, or exactly the same name. Records where it came from in contact_source."""
+    df = df.copy()
+    df["contact_source"] = None
+    first = df["name"].fillna("").str.lower().str.extract(r"([a-z0-9]+)", expand=False).fillna("").str[:4]
+    same_place = df["street_key"].fillna("") + "|" + first
+    same_name = df["name"].fillna("").str.lower().str.replace(r"[^a-z0-9]+", " ", regex=True).str.strip()
+    n = 0
+    for field in ("phone", "website", "email"):
+        have = df[field].notna() & (df[field].astype(str).str.strip() != "")
+        for strict, key in ((False, same_place.where(df["street_key"].notna())), (True, same_name.where(same_name.str.len() > 6))):
+            grp = df[have & key.notna()].groupby(key[have & key.notna()])[field]
+            # by name alone, borrow only when every listing with that name agrees (an organization-wide line, not a branch's)
+            lookup = grp.agg(lambda v: v.iloc[0] if v.nunique() == 1 else None).dropna() if strict else grp.first()
+            missing = ~have & key.notna() & key.isin(lookup.index)
+            df.loc[missing, field] = key[missing].map(lookup)
+            df.loc[missing, "contact_source"] = "matched from another listing for the same organization"
+            n += int(missing.sum())
+            have = df[field].notna() & (df[field].astype(str).str.strip() != "")
+    return df, n
 
 
 def dedupe(df):
@@ -242,13 +267,96 @@ def apply_suppressions(con, df):
     return df[~archive].copy(), arch
 
 
+NAME_NEED = [(r"dementia|long.term care|care home|nursing home|hospice|hospital|clinic|health|medical|dental|pharmacy", "health"),
+             (r"\bdeaf|\bblind|disabilit|autism|accessib", "disability"),
+             (r"food bank|meal|pantry|kitchen", "food"), (r"shelter|housing|hostel|residence", "housing_shelter"),
+             (r"legal|law\b|tenant", "legal"), (r"newcomer|immigra|settlement|refugee", "settlement_newcomer"),
+             (r"employment|career|\bjobs?\b", "employment"), (r"child ?care|daycare|parent|early ?on|nursery", "child_family"),
+             (r"counsell|mental|addiction|crisis|distress", "mental_health_addictions"),
+             (r"school|college|universit|literacy|tutor|learning", "education_training")]
+
+
+REC_KIND = {"crc": ("community_hub", "Community recreation centre"),
+            "school": ("education_training", "School (City recreation programs are held here)"),
+            "church": ("community_hub", "Church hall (City recreation programs are held here)"),
+            "camp": ("community_hub", "City camp site")}
+SHELTER_SECTOR = {"Mixed Adult": "adults of any gender", "Men": "men", "Women": "women", "Youth": "youth (16 to 24)",
+                  "Families": "families with children"}
+
+
+def shelter_who(sector, model, service_type):
+    who = SHELTER_SECTOR.get(str(sector), str(sector).lower() if filled(sector) else "")
+    kind = {"Emergency": "Emergency shelter", "Transitional": "Transitional housing program"}.get(str(model), "Shelter")
+    plain = {"Motel/Hotel Shelter": "in a hotel", "Top Bunk Contingency Space": "overflow space",
+             "Alternative Space Protocol": "overflow space", "Temporary contingency spaces": "overflow space",
+             "Surge site": "overflow space", "Warming Centre": "warming centre", "24-Hour Respite Site": "24-hour respite site",
+             "24-Hour Women's Drop-in": "24-hour drop-in", "Isolation/Recovery Site": "recovery site"}
+    extra = f" ({plain.get(str(service_type), str(service_type).lower())})" if filled(service_type) and str(service_type) != "Shelter" else ""
+    return f"{kind}{extra} for {who}" if who else kind + extra
+
+
+def child_care_programs(opt):
+    if not filled(opt):
+        return None
+    parts = [re.sub(r"\(.*?\)", "", x).strip().lower() for x in str(opt).split(",")]
+    parts = [x for x in parts if x]
+    return ("Offers " + ", ".join(parts) + " care") if parts else None
+
+
+NAVIGI_CAT = {"education-training": "Education and training", "mental-health-addictions": "Mental health and addictions",
+              "information-referrals-navigation": "Information and referral", "health-care-medical": "Health care",
+              "advocacy-care-coordination": "Advocacy and support", "childcare-parenting": "Child care and parenting",
+              "wellness-recreation": "Wellness and recreation", "emergency-crisis": "Crisis support",
+              "culture-spirituality": "Culture and spirituality", "housing-homelessness": "Housing and homelessness",
+              "income-financials": "Money and benefits", "food-nutrition": "Food", "employment-work": "Employment",
+              "justice-legal": "Legal help", "mobility-accessibility": "Accessibility", "hygiene-personal-care": "Hygiene",
+              "other-services": "Other services", "environment-nature": "Environment", "language-translation": "Language and translation",
+              "goods-clothing": "Clothing and goods", "technology-communication": "Technology", "transportation": "Transportation",
+              "pets-animals": "Pets"}
+
+
+NAVIGI_STAGE = {"INFANCY": "babies", "EARLY_CHILDHOOD": "young children", "CHILDHOOD": "children", "YOUTH": "youth",
+                "ADULTHOOD": "adults", "OLDER_ADULTHOOD": "older adults", "SENIORS": "seniors"}
+STAGE_ORDER = list(NAVIGI_STAGE.values())
+
+
+def plain_list(words):
+    words = list(dict.fromkeys(words))
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def navigi_who(who):
+    """{"LIFE_STAGE": ["ADULTHOOD", "YOUTH"], "POPULATION_FOCUS": ["NEWCOMERS"]} -> 'For youth and adults; newcomers'"""
+    try:
+        d = json.loads(who) if isinstance(who, str) else who
+    except ValueError:
+        return None
+    if not isinstance(d, dict):
+        return None
+    stages = [NAVIGI_STAGE.get(x, x.replace("_", " ").lower()) for x in d.get("LIFE_STAGE") or []]
+    focus = [x.replace("_", " ").lower() for x in d.get("POPULATION_FOCUS") or [] if x not in (d.get("LIFE_STAGE") or [])]
+    parts = []
+    if stages and len(set(stages)) < 4:
+        parts.append("For " + plain_list(sorted(set(stages), key=lambda x: STAGE_ORDER.index(x) if x in STAGE_ORDER else 99)))
+    if focus:
+        parts.append("Especially for " + plain_list(sorted(set(focus))))
+    return ". ".join(parts) or None
+
+
+def navigi_tags(cats):
+    if not filled(cats):
+        return None
+    return "; ".join(NAVIGI_CAT.get(c.strip(), c.strip().replace("-", " ").capitalize()) for c in str(cats).split(";") if c.strip())
+
+
 def build_services(con, src):
     rows = []
 
     def add(**k):
         base = dict(source_id=None, name=None, program=None, need=None, address=None,
                     city=None, postal_code=None, latitude=None, longitude=None, phone=None,
-                    website=None, eligibility=None, application=None, hours=None,
+                    website=None, email=None, eligibility=None, application=None, hours=None,
+                    description=None, languages=None, cost=None, tags=None,
                     has_availability=0, available_units=None, last_updated=None, is_toronto=0,
                     record_current=None, extra_needs="")
         base.update(k)
@@ -263,6 +371,8 @@ def build_services(con, src):
                 website=strip_html(r.website), eligibility=r.eligibility, application=r.application,
                 hours=r.hours, last_updated=str(r.date_updated)[:10], is_toronto=1)
 
+    CENTRAL_INTAKE = ("Beds in the City of Toronto shelter system are given out by Central Intake, open 24 hours a day: "
+                      "call 416-338-4766. The phone number shown is Central Intake, not the shelter.")
     if has(con, "raw_tor_shelter_occupancy"):
         sh = q(con, "select * from raw_tor_shelter_occupancy")
         latest = sh["occupancy_date"].max()
@@ -271,7 +381,8 @@ def build_services(con, src):
             add(source_id="tor_shelter_occupancy", name=r.organization_name, program=r.program_name,
                 need="housing_shelter", address=r.location_address, city=r.location_city,
                 postal_code=r.location_postal_code, has_availability=1, available_units=free,
-                eligibility=f"{r.sector} - {r.program_model}", hours="Overnight", last_updated=latest,
+                eligibility=shelter_who(r.sector, r.program_model, r.overnight_service_type), hours="Overnight", last_updated=latest,
+                phone="416-338-4766", application=CENTRAL_INTAKE,
                 is_toronto=1)  # every program is in the City of Toronto shelter system
 
     if has(con, "raw_tor_community_centres"):
@@ -279,7 +390,7 @@ def build_services(con, src):
             lat, lon = point(r.geometry)
             add(source_id="tor_community_centres", name=r.association_of_community_centre_name,
                 need="community_hub", address=r.address, city="Toronto", postal_code=r.postal_code,
-                latitude=lat, longitude=lon, phone=r.phone, website=strip_html(r.website),
+                latitude=lat, longitude=lon, phone=r.phone, website=strip_html(r.website), email=r.email if filled(r.email) else None,
                 hours=r.hours, last_updated=r.currency, is_toronto=1)
 
     if has(con, "raw_tor_libraries"):
@@ -292,8 +403,15 @@ def build_services(con, src):
     if has(con, "raw_tor_rec_locations"):
         for r in q(con, "select * from raw_tor_rec_locations").itertuples():
             addr = " ".join(str(x) for x in [r.street_no, r.street_no_suffix, r.street_name, r.street_type, r.street_direction] if filled(x))
-            add(source_id="tor_rec_locations", name=r.location_name, program=r.location_type, need="community_hub",
-                address=addr, city="Toronto", postal_code=r.postal_code, eligibility=r.accessibility,
+            kind = str(r.location_type or "").strip().lower()
+            if kind in ("park", "garden", "stadium", "outdoor ice rink"):
+                continue  # parks and fields are places, not services people look up for help
+            need, label = REC_KIND.get(kind, ("community_hub", "City recreation facility"))
+            add(source_id="tor_rec_locations", name=r.location_name, program=label, need=need,
+                tags="City of Toronto recreation" + ("; School" if kind == "school" else ""),
+                address=addr, city="Toronto", postal_code=r.postal_code,
+                eligibility=f"Accessibility: {str(r.accessibility).lower()}" if filled(r.accessibility) else None,
+                website=f"https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/parks-and-recreation-facilities/location/?id={r.location_id}" if filled(r.location_id) else None,
                 last_updated=src.get("tor_rec_locations"), is_toronto=1)
 
     if has(con, "raw_tor_child_care"):
@@ -337,6 +455,7 @@ def build_services(con, src):
             add(source_id="food_feedontario", name=r.name, program="Food bank (Feed Ontario member)", need="food",
                 address=", ".join(x for x in [r.address, r.address2] if filled(x)), city=r.city, postal_code=r.zip,
                 latitude=num(r.lat), longitude=num(r.lng), phone=r.phone, website=r.url, hours=r.hours or None,
+                email=r.email if filled(r.email) else None,
                 last_updated=src.get("food_feedontario"), is_toronto=int(is_toronto(r.city) or toronto_postal(r.zip)))
 
     if has(con, "raw_food_nyh_agencies"):
@@ -421,7 +540,7 @@ def build_services(con, src):
             add(source_id="dis_sa_offices", name=r.name, program={"ODSP": "Ontario Disability Support Program office",
                 "ACSD": "Assistance for Children with Severe Disabilities office", "OW": "Ontario Works office"}.get(r.program, r.program),
                 need=need_of.get(r.program, "income_financial"), address=r.address, phone=r.phone, hours=r.hours,
-                website=("mailto:" + r.email) if filled(r.email) else None, eligibility=f"Serves postal areas {r.fsas}",
+                email=r.email if filled(r.email) else None, eligibility=f"Serves postal areas {r.fsas}",
                 last_updated=src.get("dis_sa_offices"), is_toronto=1)
 
     if has(con, "raw_ind_tor_orgs"):
@@ -434,7 +553,7 @@ def build_services(con, src):
         for r in q(con, "select * from raw_emp_eoworks").itertuples():
             add(source_id="emp_eoworks", name=r.name, program=f"Employment Ontario provider ({r.service_types or 'General'})",
                 need="employment", address=r.address, city=r.region, postal_code=r.postal_code,
-                latitude=num(r.latitude), longitude=num(r.longitude), phone=r.phone, website=r.website or (("mailto:" + r.email) if filled(r.email) else None),
+                latitude=num(r.latitude), longitude=num(r.longitude), phone=r.phone, website=r.website or None, email=r.email if filled(r.email) else None,
                 hours=r.hours, eligibility=r.service_types, last_updated=src.get("emp_eoworks"), is_toronto=int(r.region == "Toronto"))
 
     if has(con, "raw_tor_earlyon"):
@@ -442,6 +561,7 @@ def build_services(con, src):
             hrs = "; ".join(f"{k}: {v.strip()}" for k, v in [("Drop-in", r.dropinhours), ("Registered", r.registeredhours), ("Virtual", r.virtualhours)] if filled(v))
             add(source_id="tor_earlyon", name=r.program_name, program=f"EarlyON ({r.agency})", need="child_family",
                 address=r.full_address, city="Toronto", latitude=num(r.lat), longitude=num(r.lng), phone=r.phone, website=r.website,
+                email=next((e for e in (r.email, r.contact_email) if filled(e)), None),
                 hours=hrs or None, eligibility="; ".join(x for x in [f"Languages: {r.languages}" if filled(r.languages) else "",
                 "French program" if filled(r.french_language_program) else "", "Indigenous program" if filled(r.indigenous_program) else ""] if x) or None,
                 last_updated=src.get("tor_earlyon"), is_toronto=1)
@@ -482,18 +602,78 @@ def build_services(con, src):
         for r in q(con, "select * from raw_on_physio").itertuples():
             add(source_id="on_physio", name=r.operating_name, program=r.type_of_facility, need="health", address=r.clinic_address,
                 city=r.city, postal_code=r.postal_code, phone=r.clinic_phone,
-                website=("mailto:" + r.clinic_email) if filled(r.clinic_email) else None, eligibility="Publicly funded (OHIP) physiotherapy",
+                email=r.clinic_email if filled(r.clinic_email) else None, eligibility="Publicly funded (OHIP) physiotherapy",
                 last_updated=src.get("on_physio"), is_toronto=int(is_toronto(r.city) or toronto_postal(r.postal_code)))
 
     if has(con, "raw_on_cymh"):
         cy = q(con, "select publicname, physicaladdress1, physicalcity, physicalpostalcode, latitude, longitude, phonenumberbusinessline, "
-                    "websiteaddress, hours, eligibility, applicationprocess, taxonomyterms, updatedon from raw_on_cymh")
+                    "websiteaddress, emailaddressmain, hours, eligibility, applicationprocess, taxonomyterms, updatedon, "
+                    "agencydescription, languagesoffered, feestructuresource from raw_on_cymh")
+        # this provincial list also carries employment, housing, settlement and other services run by the same
+        # agencies; file those under what they are, not under mental health
+        reclass = [(r"employment|job|career|work\b", "employment", "Employment service"),
+                   (r"housing|shelter|homeless", "housing_shelter", "Housing service"),
+                   (r"food|meal|nutrition", "food", "Food program"),
+                   (r"legal|law\b", "legal", "Legal service"),
+                   (r"newcomer|settlement|immigra|refugee", "settlement_newcomer", "Newcomer service"),
+                   (r"early ?on|child ?care|parent", "child_family", "Child and family program")]
         for r in cy.itertuples():
-            add(source_id="on_cymh", name=r.publicname, program="Child & youth mental health service", need="mental_health_addictions",
+            if not filled(r.publicname):  # French copies of the English rows, without a name
+                continue
+            need, program = "mental_health_addictions", "Child and youth mental health service"
+            # "Agency - Employment Services at Agency - Location": judge by the service part, not the agency's name
+            parts = str(r.publicname).split(" - ")
+            service = parts[1].split(" at ")[0] if len(parts) > 1 else parts[0]
+            for pat, n, label in reclass:
+                if re.search(pat, service, re.I) and not re.search(r"mental|counsell|therap|crisis", service, re.I):
+                    need, program = n, label
+                    break
+            add(source_id="on_cymh", name=r.publicname, program=program, need=need,
                 address=r.physicaladdress1, city=r.physicalcity, postal_code=r.physicalpostalcode, latitude=num(r.latitude),
                 longitude=num(r.longitude), phone=r.phonenumberbusinessline, website=r.websiteaddress, hours=r.hours,
+                email=r.emailaddressmain if filled(r.emailaddressmain) else None,
+                description=r.agencydescription if filled(r.agencydescription) else None,
+                languages=r.languagesoffered if filled(r.languagesoffered) else None,
+                cost=r.feestructuresource if filled(r.feestructuresource) else None,
+                tags="; ".join([t.strip() for t in str(r.taxonomyterms).split(";") if t.strip()][:4]) if filled(r.taxonomyterms) else None,
                 eligibility=r.eligibility, application=r.applicationprocess, last_updated=str(r.updatedon)[:10] if filled(r.updatedon) else src.get("on_cymh"),
                 is_toronto=int(is_toronto(r.physicalcity) or toronto_postal(r.physicalpostalcode)))
+
+    if has(con, "raw_on_child_care"):
+        cc = q(con, "select * from raw_on_child_care")
+        cc.columns = [c.lower().replace(" ", "_") for c in cc.columns]
+        for r in cc[cc["licence_status"].fillna("").str.lower() == "active"].itertuples():
+            addr = " ".join(str(x) for x in (r.street_number, r.street_name, r.street_type) if filled(x))
+            kind = str(r.program_type_desc or "Child care")
+            add(source_id="on_child_care", name=str(r.child_care_site_name or r.licensee_name).strip(),
+                program=f"Licensed {kind.lower()}" + (f" (operated by {str(r.licensee_name).strip()})" if filled(r.licensee_name)
+                                                       and str(r.licensee_name).strip() != str(r.child_care_site_name).strip() else ""),
+                need="child_family", address=addr or None, city=r.city, postal_code=r.postal_code,
+                eligibility=child_care_programs(r.program_option),
+                languages=r.language_of_service_desc if filled(r.language_of_service_desc) else None,
+                tags=f"Licensed child care; {kind}",
+                last_updated=str(r.report_snapshot_date)[:10] if filled(r.report_snapshot_date) else src.get("on_child_care"),
+                is_toronto=int(str(r.cmsm_dssab_name) == "City of Toronto" or toronto_postal(r.postal_code)))
+
+    if has(con, "raw_org_ymca"):
+        def ymca_need(url, name):
+            t = f"{url} {name}".lower()
+            if re.search(r"employment|immigrant|newcomer", t):
+                return "employment", "Employment and newcomer services", "settlement_newcomer"
+            if re.search(r"child-care|childcare|before-and-after|early-learning|family-development|home-child", t):
+                return "child_family", "Licensed child care", ""
+            if re.search(r"camp|outdoor", t):
+                return "community_hub", "Camp and outdoor education", "child_family"
+            if re.search(r"youth", t):
+                return "community_hub", "Youth programs", ""
+            return "community_hub", "YMCA centre: health, fitness and community programs", "child_family"
+        for r in q(con, "select * from raw_org_ymca").itertuples():
+            need, prog, extra = ymca_need(r.url, r.name)
+            add(source_id="org_ymca", name=r.name, program=prog, need=need, address=r.street, city=r.city,
+                postal_code=r.postal_code, latitude=num(r.latitude), longitude=num(r.longitude), phone=r.phone,
+                website=r.url, email=r.email if filled(r.email) else None, hours=r.hours, description=r.description,
+                tags="YMCA; " + prog, last_updated=src.get("org_ymca"), extra_needs=extra,
+                is_toronto=int(is_toronto(r.city) or toronto_postal(r.postal_code)))
 
     if has(con, "raw_on_ihbhc"):
         for r in q(con, "select * from raw_on_ihbhc").itertuples():
@@ -508,21 +688,26 @@ def build_services(con, src):
                     "education-training": "education_training", "mobility-accessibility": "disability",
                     "childcare-parenting": "child_family", "language-translation": "settlement_newcomer",
                     "wellness-recreation": "community_hub", "culture-spirituality": "community_hub",
-                    "information-referrals-navigation": "community_hub", "advocacy-care-coordination": "community_hub",
-                    "technology-communication": "community_hub", "hygiene-personal-care": "housing_shelter",
+                    "hygiene-personal-care": "housing_shelter",
                     "goods-clothing": "housing_shelter", "transportation": "community_hub"}
         order = [n for n, _ in NEEDS]
         nv = q(con, "select name, org, url, cats, lat, lng, verified, stale, tel, website, address, hours, community, "
-                    "confidence, inactive, free, no_referral from raw_navigi_on where coalesce(inactive,'False') not in ('True','1')")
+                    "confidence, inactive, free, no_referral, who, cost from raw_navigi_on where coalesce(inactive,'False') not in ('True','1')")
         for r in nv.itertuples():
             needs = sorted({nav_need[c] for c in str(r.cats or "").split("; ") if c in nav_need}, key=order.index)
+            if not needs or needs == ["community_hub"]:  # generic categories only: judge by the name
+                kw = next((n for pat, n in NAME_NEED if re.search(pat, str(r.name), re.I)), None)
+                if kw:
+                    needs = [kw] + [n for n in needs if n != kw]
             prog = "; ".join(x for x in [r.org if filled(r.org) and r.org != r.name else "", "free" if str(r.free) in ("True", "1") else "",
                                          "no referral needed" if str(r.no_referral) in ("True", "1") else ""] if x)
             add(source_id="navigi_on", name=r.name, program=prog or None, need=needs[0] if needs else "community_hub",
                 address=r.address if filled(r.address) and r.address != r.community else None, city=r.community,
                 latitude=num(r.lat), longitude=num(r.lng), phone=r.tel if filled(r.tel) else None,
                 website=r.website if filled(r.website) else r.url, hours=r.hours if filled(r.hours) else None,
-                eligibility=f"{r.confidence}; verified {r.verified}" + ("; over two years since verified" if str(r.stale) in ("True", "1") else ""),
+                eligibility=navigi_who(r.who), tags=navigi_tags(r.cats),
+                cost="Free" if str(r.free) in ("True", "1") else (r.cost if filled(r.cost) else None),
+                application="No referral needed" if str(r.no_referral) in ("True", "1") else None,
                 last_updated=r.verified, is_toronto=int(str(r.community) == "Toronto"),
                 record_current=int(str(r.stale) not in ("True", "1")), extra_needs=",".join(needs[1:]))
 
@@ -530,7 +715,7 @@ def build_services(con, src):
         for r in q(con, "select * from raw_legal_cleo_specialty").itertuples():
             add(source_id="legal_cleo_specialty", name=r.name, program="Specialty community legal clinic", need="legal",
                 address=r.address, postal_code=r.postal_code, phone=r.phone, website=("https://" + r.website) if filled(r.website) else None,
-                eligibility=r.description, last_updated=src.get("legal_cleo_specialty"), is_toronto=int(toronto_postal(r.postal_code)))
+                description=r.description, last_updated=src.get("legal_cleo_specialty"), is_toronto=int(toronto_postal(r.postal_code)))
 
     if has(con, "raw_ind_tassc"):
         for r in q(con, "select * from raw_ind_tassc").itertuples():
@@ -584,6 +769,8 @@ def build_services(con, src):
     print(f"geocoded {hits} Toronto services from City address points")
     df = dedupe(df)
     print(f"duplicate records grouped: {int(df.is_duplicate.sum())}")
+    df, filled_n = fill_contacts(df)
+    print(f"contact details filled from matching listings: {filled_n}")
     df.to_sql("services", con, if_exists="replace", index_label="service_id")
     return df
 
@@ -651,7 +838,7 @@ def build_opportunities(con, src):
     if has(con, "raw_freehire_postings"):
         fh = q(con, "select * from raw_freehire_postings")
         if len(fh):
-            frame("freehire_postings", "job posting (freehire, research only)", fh.title, fh.category, fh.location,
+            frame("freehire_postings", "job posting (freehire)", fh.title, fh.category, fh.location,
                   fh.posted_at.str[:10], fh.company, 1, fh.apply_url)
 
     if has(con, "raw_tor_events"):
@@ -680,7 +867,7 @@ def build_opportunities(con, src):
         txt = (sv.name.fillna("") + " " + sv.program.fillna("")).str.lower()
         mentor = sv[txt.str.contains(r"mentor", regex=True)]
         frame("services", "mentoring program", mentor.name, mentor.need, mentor.address, None, mentor.source_id, mentor.is_toronto, mentor.website)
-        vol = sv[txt.str.contains(r"volunteer", regex=True)]
+        vol = sv[txt.str.contains(r"\bvolunteer", regex=True)]
         frame("services", "volunteer opportunity (organization)", vol.name, vol.need, vol.address, None, vol.source_id, vol.is_toronto, vol.website)
 
     if has(con, "raw_tor_youth_employment"):
@@ -851,6 +1038,10 @@ def main():
     src = dict(con.execute("select source_id, publisher_last_updated from sources").fetchall())
     services = build_services(con, src)
     opps = build_opportunities(con, src)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script folder off the path
+    import build_jobs
+    jobs = build_jobs.build(con)
+    print(f"jobs table: {len(jobs)} postings")
     fresh = build_freshness(con)
     cov = build_need_coverage(con, services, fresh, opps)
     claims = build_gap_claims(con, services, opps, cov, fresh)
