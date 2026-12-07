@@ -341,8 +341,15 @@ def listings():
             r["_needs"] = {r["need"]} | {x for x in str(r.get("also_needs") or "").split(",") if x}
             # Navigi's topic tags are its broad categories ("Education and training"), not what the place offers: leave them out
             keys = ("name", "program", "eligibility", "description") + (() if r["source_id"] == "navigi_on" else ("tags",))
+            # a description read from the agency's website describes the whole agency: it shows on the page, but
+            # topic matching uses only what the sources say, so one broad "About us" does not put a place in every topic
+            if str(r.get("description_source") or "").startswith("agency website"):
+                keys = tuple(k for k in keys if k != "description")
             r["_text"] = " ".join(str(r.get(k) or "") for k in keys).lower()
+            r["_who"] = " ".join(str(r.get(k) or "") for k in ("name", "program", "eligibility")).lower()
             r["_where"] = (str(r.get("address") or "") + " " + str(r.get("city") or "")).lower()
+            # unconfirmed for years and no phone or website to check it: found by name only
+            r["_hidden"] = r.get("record_current") == 0 and not r.get("phone") and not r.get("website")
             r["_name"] = fold(str(r.get("name") or "") + " | " + str(r.get("program") or ""))
             r["_tor"] = int(r.get("is_toronto") or 0) == 1
             rows.append(r)
@@ -390,7 +397,7 @@ def api_services(q):
     idx = listings()
     gta = q.get("area") == "gta"
     tests, label = topic_filter(q)
-    base = [r for r in idx["rows"] if gta or r["_tor"] or q.get("name")]  # a name search looks across the whole region
+    base = [r for r in idx["rows"] if (gta or r["_tor"] or q.get("name")) and (q.get("name") or not r["_hidden"])]
     rows = [r for r in base if all(t(r) for t in tests)]
     if q.get("hours") == "1":
         rows = [r for r in rows if r.get("hours")]
@@ -429,13 +436,17 @@ def api_services(q):
 
         found = T.find(q.get("topic")) if q.get("topic") else None
         tneeds = list(found[1] or []) if found else ([q["need"]] if q.get("need") else [])
+        tw = (found[2] or "") if found and "." in q.get("topic", "") else ""
+        name_rx = re.compile(tw.removeprefix("@who:").split(" @not:")[0], re.I) if tw else None
 
         def about(r):  # 0: the place's own listing is the topic's main kind of help; 1: another of its kinds; 2: other
             loc = r["location_id"]
             if loc not in main_hit:
                 m = idx["main"][loc]
-                main_hit[loc] = (0 if tneeds and m["need"] == tneeds[0] else 1 if m["need"] in tneeds else
-                                 1 if not tneeds and all(t(m) for t in tests) else 2)
+                own = all(t(m) for t in tests)  # the place itself, not just one of its programs, is what was asked
+                named = bool(name_rx and name_rx.search(str(m.get("name") or "")))  # "Youth Centre" for youth programs
+                main_hit[loc] = (0 if own and named else 1 if own and tneeds and m["need"] == tneeds[0] else 2 if own else
+                                 3 if m["need"] in tneeds else 4)
             return main_hit[loc]
         rows.sort(key=lambda r: (relevance(r), about(r), r["record_current"] == 0,
                                  -(r["has_availability"] or 0) if housing else 0,
@@ -491,7 +502,7 @@ def api_topics(_q):
     idx = listings()
     if idx.get("topics"):
         return idx["topics"]
-    rows = [r for r in idx["rows"] if r["_tor"]]
+    rows = [r for r in idx["rows"] if r["_tor"] and not r["_hidden"]]
     places = lambda f: len({r["location_id"] for r in rows if f(r)})
     out = {"places": len({r["location_id"] for r in rows}), "listings": len(rows), "situations": [], "people": []}
     for sid, label, desc, needs, words, subs in T.SITUATIONS:

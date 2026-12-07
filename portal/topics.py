@@ -34,7 +34,8 @@ SITUATIONS = [
         ("counselling", "Counselling", "Free or low-cost counselling and therapy.", None, r"counsel|therap|psycho"),
         ("crisis", "Crisis support", "Someone to talk to right now, by phone, text or in person.", None, r"crisis|distress|suicid|helpline|support line"),
         ("substance", "Substance use and addiction", "Addiction treatment, rapid access clinics and harm reduction.", ["mental_health_addictions", "health"], r"addict|substance|alcohol|\bdrugs?\b|opioid|harm reduction|rapid access|withdrawal"),
-        ("youth", "For children and youth", "Mental health services for young people and families.", None, r"child|youth|kids|teen|young"),
+        ("youth", "For children and youth", "Mental health services for young people and families.", None,
+         r"@who:\bchild|\byouth|\bkids?\b|\bteens?\b|young (?:people|adults?)|adolescen|\b(?:under|age[sd]?) ?1[0-9]\b"),
         ("peer", "Peer support and groups", "Groups and peer support with people who've been there.", None, r"\bpeer|support group|group counsel"),
     ]),
     ("money", "Money and benefits", "Income support, tax clinics and ID", ["income_financial", "government_services"], None, [
@@ -66,7 +67,10 @@ SITUATIONS = [
         ("childcare", "Child care", "Licensed child care centres, including fee-reduced spaces.", None, r"child ?care|daycare|nursery|montessori|before and after|preschool|toddler"),
         ("earlyon", "EarlyON and drop-ins", "Free drop-in play and learning for children up to 6.", None, r"earlyon|early years|drop-?in|playgroup"),
         ("parenting", "Parenting support", "Parenting programs and family support.", ["child_family", "mental_health_addictions"], r"parent|family support|prenatal|postpartum"),
-        ("youth", "Youth programs", "After-school, clubs and programs for teens.", ["child_family", "community_hub", "education_training"], r"youth|teen|boys and girls|after.school"),
+        ("youth", "Youth programs", "After-school, clubs and programs for teens.", ["child_family", "community_hub", "education_training"],
+         r"@who:\byouth|\bteens?\b|teenage|boys and girls club|\b1[2-9] ?(?:to|-) ?(?:1[5-9]|2[0-9])\b|young (?:people|adults?)"
+         r" @not:child ?care|daycare|day care|before and after|before & after|early learning|nursery|montessori|earlyon|"
+         r"kindergarten|preschool|school age program|elementary|public school|catholic school|\bschool\b.*\(|private school"),
         ("camps", "Camps", "Day camps and summer programs.", ["child_family", "community_hub"], r"\bcamps?\b"),
     ]),
     ("safety", "Safety, crisis and abuse", "Crisis lines and help after violence", [], r"crisis|abuse|violen|assault|distress|helpline|harm reduction|supervised consumption|trafficking|survivor", [
@@ -125,13 +129,22 @@ def find(path):
 
 
 def matcher(needs, words):
-    """returns f(row) -> bool for one topic"""
-    ns, w = set(needs or []), rx(words) if words else None
+    """returns f(row) -> bool for one topic.
+    words may start with '@who:' to look only at who a place is for (its name, program and eligibility), not at every
+    word of its description, and end with ' @not:...' for places to leave out."""
+    field, nots = "_text", None
+    if words and words.startswith("@who:"):
+        field, words = "_who", words[5:]
+    if words and " @not:" in words:
+        words, nots = words.split(" @not:", 1)
+    ns, w, x = set(needs or []), rx(words) if words else None, rx(nots) if nots else None
 
     def f(r):
         if ns and not (r["_needs"] & ns):
             return False
-        return bool(w.search(r["_text"])) if w else True
+        if x and x.search(r["_who"]):
+            return False
+        return bool(w.search(r[field])) if w else True
     return f
 
 
@@ -139,5 +152,5 @@ def people_matcher(pid):
     for xid, _l, needs, words in PEOPLE:
         if xid == pid:
             ns, w = set(needs), rx(words)
-            return lambda r: bool(r["_needs"] & ns) or bool(w.search(r["_text"]))
+            return lambda r: bool(r["_needs"] & ns) or bool(w.search(r["_who"]))  # who it's for, not every mention
     return None

@@ -1075,6 +1075,13 @@ def build_services(con, src):
     print(f"archived (dead website or suppressed): {len(arch)}; kept but flagged broken: {int((df.website_status.fillna('').str.startswith('website broken')).sum())}")
     df = df.reset_index(drop=True)
     df = tidy_frame(df)
+    # lists the publisher has not updated in over three years: their records count as unconfirmed, unless a current
+    # source lists the same place (dedupe keeps the newest status of a merged group)
+    cutoff = (pd.Timestamp.now() - pd.DateOffset(years=3)).strftime("%Y-%m-%d")
+    old_lists = {s for s, d in src.items() if d and str(d)[:10] < cutoff}
+    old_rows = df.source_id.isin(old_lists) & df.record_current.isna()
+    df.loc[old_rows, "record_current"] = 0
+    print(f"records from lists not updated since {cutoff}: {int(old_rows.sum())} ({', '.join(sorted(old_lists))})")
     df["geo_source"] = df.latitude.notna().map({True: "source", False: None})
     df, hits = geocode_toronto(con, df)
     print(f"geocoded {hits} Toronto services from City address points")

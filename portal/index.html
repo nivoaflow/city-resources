@@ -26,6 +26,8 @@ a{color:var(--brand)} a:hover{color:var(--brand-hover)}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:none;box-shadow:var(--focus);border-radius:6px}
+.skip{position:absolute;left:12px;top:-60px;z-index:100;background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;text-decoration:none} .skip:focus{top:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 .wrap{width:min(1440px,calc(100% - 2*var(--gut)));margin:0 auto}
 .num{font-variant-numeric:tabular-nums}
 .ico{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
@@ -86,8 +88,9 @@ input::placeholder{color:var(--ink-5)}
 .sentence.compact{padding:12px 14px 12px 24px;border-radius:14px}
 .sentence.compact .w,.sentence.compact select,.sentence.compact input{font-size:clamp(19px,1.5vw,23px)}
 .sentence.compact .go .btn{padding:11px 22px;font-size:16px}
+.sentence .slot{max-width:100%;min-width:0} .sentence .slot select,.sentence .slot input{max-width:calc(100vw - 110px)}
 .alts{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:14px;font-size:15px}
-.alts button,.alts a{border:0;background:none;padding:0;color:var(--brand);font-weight:500;text-decoration:none}
+.alts button,.alts a{border:0;background:none;padding:6px 0;color:var(--brand);font-weight:500;text-decoration:none}
 .alts button:hover,.alts a:hover{text-decoration:underline}
 
 /* ---- home ---- */
@@ -99,7 +102,7 @@ section.blk{padding-top:clamp(40px,4.5vw,72px)}
 .browse{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:32px;align-items:start}
 .sitlist{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:8px;display:flex;flex-direction:column}
 .sitlist button{position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;text-align:left;border:0;background:none;border-radius:12px;padding:12px 16px 12px 20px;color:var(--ink)}
-.sitlist button b{font-size:16.5px;font-weight:700} .sitlist button small{grid-column:1;font-size:13.5px;color:var(--ink-4);line-height:1.35}
+.sitlist button b{font-size:16.5px;font-weight:700} .sitlist button small{grid-column:1;font-size:13.5px;color:var(--ink-3);line-height:1.35}
 .sitlist button .c{grid-row:1/3;grid-column:2;font-size:13px;font-weight:700;color:var(--ink-3);background:var(--sand);border-radius:999px;padding:3px 10px;font-variant-numeric:tabular-nums}
 .sitlist button:hover{background:var(--sand)}
 .sitlist button.on{background:var(--brand-wash)} .sitlist button.on b{color:var(--brand)}
@@ -125,7 +128,7 @@ section.blk{padding-top:clamp(40px,4.5vw,72px)}
 .season a:hover h3{color:var(--brand)} .season p{margin:6px 0 0;color:var(--ink-3);font-size:15px}
 .steps{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:24px 40px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:30px 36px}
 .step{display:flex;gap:16px;align-items:flex-start}
-.step .n{font-family:var(--display);font-weight:800;font-size:44px;line-height:1;color:var(--mari)}
+.step .n{font-family:var(--display);font-weight:800;font-size:44px;line-height:1;color:var(--brand);text-decoration:underline 5px var(--mari);text-underline-offset:8px}
 .step b{display:block;font-size:16px} .step span{color:var(--ink-3);font-size:15px}
 .also{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .also a{display:block;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:26px 30px;text-decoration:none;color:var(--ink)}
@@ -137,7 +140,7 @@ section.blk{padding-top:clamp(40px,4.5vw,72px)}
 .start .lede{color:var(--ink-4);font-size:17px;margin:8px 0 28px}
 .qblock{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px 32px;margin-bottom:18px}
 .qblock h2{display:flex;gap:14px;align-items:baseline;font-size:19px;margin-bottom:16px}
-.qblock h2 .n{font-family:var(--display);font-weight:800;font-size:30px;color:var(--mari)}
+.qblock h2 .n{font-family:var(--display);font-weight:800;font-size:30px;color:var(--brand);text-decoration:underline 4px var(--mari);text-underline-offset:6px}
 .picks{display:flex;flex-wrap:wrap;gap:10px}
 .pick{border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;padding:9px 18px;font-size:15.5px;font-weight:500}
 .pick:hover{border-color:var(--brand)} .pick.on{background:var(--brand);border-color:var(--brand);color:#fff}
@@ -145,15 +148,15 @@ section.blk{padding-top:clamp(40px,4.5vw,72px)}
 
 /* ---- results ---- */
 .results-top{padding:24px 0 8px}
-.crumbs{font-size:14px;color:var(--ink-4);margin-bottom:14px} .crumbs a{color:var(--ink-3);text-decoration:none} .crumbs a:hover{color:var(--brand)}
+.crumbs{font-size:14px;color:var(--ink-4);margin-bottom:14px} .crumbs a{color:var(--ink-3);text-decoration:none;display:inline-block;padding:4px 0} .crumbs a:hover{color:var(--brand)}
 .res{display:grid;grid-template-columns:300px minmax(0,1fr) minmax(360px,460px);gap:32px;align-items:start;padding-top:22px}
 .fpanel{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;background:var(--surface);border:1px solid var(--line);border-radius:18px}
 .fpanel>summary{display:none}
 .fp-head{display:flex;justify-content:space-between;align-items:center;padding:18px 20px 14px}
 .fp-head b{font-size:17px;font-weight:800}
-.reset{border:0;background:none;color:var(--brand);font-weight:600;font-size:14px;padding:0} .reset:hover{text-decoration:underline}
+.reset{border:0;background:none;color:var(--brand);font-weight:600;font-size:14px;padding:5px 0} .reset:hover{text-decoration:underline}
 .fp-active{display:flex;flex-wrap:wrap;gap:6px;padding:0 20px 14px} .fp-active:empty{display:none}
-.fp-active button{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--brand);color:#fff;border-radius:999px;padding:5px 10px 5px 12px;font-size:13px;font-weight:600}
+.fp-active button{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--brand);color:#fff;border-radius:999px;padding:7px 12px 7px 14px;font-size:13px;font-weight:600}
 .fp-active button::after{content:"×";font-size:16px;line-height:1;opacity:.8}
 .fp-sec{padding:16px 20px 18px;border-top:1px solid var(--line-soft)}
 .fp-sec h3{font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-4);margin-bottom:10px}
@@ -169,7 +172,7 @@ section.blk{padding-top:clamp(40px,4.5vw,72px)}
 .radios button::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid var(--line-strong);box-sizing:border-box}
 .radios button:hover{background:var(--sand)}
 .radios button.on{color:var(--brand);font-weight:700} .radios button.on::before{border:4px solid var(--brand);background:var(--mari)}
-.radios .c{color:var(--ink-5);font-size:13px;font-variant-numeric:tabular-nums}
+.radios .c{color:var(--ink-4);font-size:13px;font-variant-numeric:tabular-nums}
 .hint{font-size:13.5px;color:var(--ink-4);margin:8px 0 0} .hint.ask{color:var(--brand);font-weight:600}
 .res-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:16px}
 .res-head h1{font-family:var(--display);font-weight:800;font-size:clamp(21px,1.6vw,26px);letter-spacing:-.01em}
@@ -191,8 +194,8 @@ section.blk{padding-top:clamp(40px,4.5vw,72px)}
 .card .progs .m{color:var(--brand);font-weight:600}
 .card .note{margin-top:8px;font-size:14px;color:var(--amber)} .card .note .ok{color:var(--brand);font-weight:700} .card .note .full{color:var(--red);font-weight:700}
 .card .acts{display:flex;flex-wrap:wrap;gap:4px 26px;border-top:1px solid var(--line-soft);margin-top:16px;padding:13px 0 15px}
-.card .acts a,.card .acts span{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:15px;text-decoration:none;color:var(--brand)}
-.card .acts span{color:var(--ink-5);font-weight:500}
+.card .acts a,.card .acts span{display:inline-flex;align-items:center;gap:7px;min-height:32px;font-weight:600;font-size:15px;text-decoration:none;color:var(--brand)}
+.card .acts span{color:var(--ink-4);font-weight:500}
 .card .acts .more{margin-left:auto;color:var(--ink)}
 .empty{background:var(--surface);border:1px dashed var(--line-strong);border-radius:var(--r);padding:36px;text-align:center;color:var(--ink-3)}
 .loadmore{display:block;margin:22px auto 0}
@@ -257,9 +260,9 @@ details.suggest label{display:flex;flex-direction:column;gap:4px;font-size:13.5p
 .panelled{position:sticky;top:16px}
 .fgroup{padding:16px 0;border-top:1px solid var(--line)} .fgroup:first-child{border-top:0;padding-top:0} .fgroup h3{font-size:14px;margin:0 0 8px}
 .opt{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:4px 0;font-size:15px;color:var(--ink-3);cursor:pointer}
-.opt input{accent-color:var(--brand);margin:0 9px 0 0} .opt span:first-child{display:flex;align-items:center} .opt .c{color:var(--ink-5);font-size:13.5px}
+.opt input{accent-color:var(--brand);margin:0 9px 0 0} .opt span:first-child{display:flex;align-items:center} .opt .c{color:var(--ink-4);font-size:13.5px}
 .summary{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;color:var(--ink-3);font-size:15px} .summary b{color:var(--ink)}
-.linkbtn{border:0;background:none;color:var(--brand);font-weight:600;padding:0;font-size:14.5px}
+.linkbtn{border:0;background:none;color:var(--brand);font-weight:600;padding:5px 0;font-size:14.5px}
 .job{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 24px;display:grid;grid-template-columns:1fr auto;gap:6px 24px;align-items:start}
 .job h3{font-size:18px;line-height:1.3} .job .who{margin-top:3px;color:var(--ink-3)}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -269,7 +272,7 @@ details.suggest label{display:flex;flex-direction:column;gap:4px;font-size:13.5p
 .facts{display:flex;flex-wrap:wrap;gap:8px 26px;margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line-soft);font-size:14.5px}
 .facts dt{color:var(--ink-4);font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em} .facts dd{margin:2px 0 0;color:var(--ink-2)}
 .job .side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right}
-.job .when{color:var(--ink-4);font-size:14px} .job .src{color:var(--ink-5);font-size:13px}
+.job .when{color:var(--ink-4);font-size:14px} .job .src{color:var(--ink-4);font-size:13px}
 .credit{color:var(--ink-4);font-size:14px;margin-top:16px}
 .bar{display:flex;gap:12px;align-items:end;margin-bottom:16px} .bar .field{flex:1}
 .kinds{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
@@ -277,7 +280,7 @@ details.suggest label{display:flex;flex-direction:column;gap:4px;font-size:13.5p
 .kinds button.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .rows{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
 .prow{display:grid;grid-template-columns:1fr 240px 160px;gap:16px;padding:16px 22px;border-top:1px solid var(--line-soft);align-items:center}
-.prow:first-child{border-top:0} .prow .t{font-weight:600;font-size:16.5px;color:var(--ink);text-decoration:none} a.t:hover{color:var(--brand)}
+.prow:first-child{border-top:0} .prow .t{font-weight:600;font-size:16.5px;color:var(--ink);text-decoration:none;display:inline-block;padding:3px 0} a.t:hover{color:var(--brand)}
 .prow .s{color:var(--ink-4);font-size:14.5px} .prow .w{color:var(--ink-3);font-size:15px} .prow .d{color:var(--ink-4);font-size:14.5px;text-align:right}
 .ledger{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin:8px 0 24px}
 .ledger>div{padding:20px 22px;border-left:1px solid var(--line-soft)} .ledger>div:first-child{border-left:0}
@@ -292,7 +295,7 @@ table{border-collapse:collapse;width:100%;font-size:14.5px}
 th{text-align:left;color:var(--ink-4);font-weight:600;border-bottom:1px solid var(--line-strong);padding:8px 10px}
 td{border-bottom:1px solid var(--line-soft);padding:8px 10px;color:var(--ink-3)} td.n{text-align:right;font-variant-numeric:tabular-nums}
 .scroll{max-height:440px;overflow:auto}
-details.tbl summary{cursor:pointer;color:var(--brand);font-size:14.5px;font-weight:600;margin-top:10px}
+details.tbl summary{cursor:pointer;color:var(--brand);font-size:14.5px;font-weight:600;margin-top:10px;padding:4px 0}
 #tip{position:fixed;pointer-events:none;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;font-size:13.5px;display:none;z-index:900;box-shadow:0 4px 16px rgba(30,29,26,.12)}
 svg text{font-family:var(--sans)}
 
@@ -329,6 +332,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
 </style>
 </head>
 <body>
+<a class="skip" href="#" id="skipLink">Skip to main content</a>
 <div class="safety" role="note"><div class="wrap">
   <span><b>In danger now?</b> Call <a href="tel:911">911</a></span>
   <span><b>Thinking about suicide?</b> Call or text <a href="tel:988">988</a>, any time</span>
@@ -346,7 +350,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   <button class="exit" id="quickExit" title="Leave this site quickly (Shift+Esc)">Quick exit</button>
 </div></header>
 
-<main>
+<main id="main" tabindex="-1">
 <div class="page" id="p-home">
   <div class="wrap hero">
     <div class="eyebrow" id="heroCount">Free and low-cost help in Toronto</div>
@@ -379,7 +383,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   <h1>Let's find the right help</h1><p class="lede">Three quick questions. Choose as many as fit in the first one.</p>
   <div class="qblock"><h2><span class="n">1</span>What's happening?</h2><div class="picks" id="q1"></div></div>
   <div class="qblock"><h2><span class="n">2</span>Who needs help?</h2><div class="picks" id="q2"></div></div>
-  <div class="qblock"><h2><span class="n">3</span>Where are you?</h2><div class="locrow"><input type="text" id="q3" placeholder="Postal code or street address"><button type="button" class="btn btn-line" data-locate>Use my location</button></div>
+  <div class="qblock"><h2><span class="n">3</span>Where are you?</h2><div class="locrow"><input type="text" id="q3" placeholder="Postal code or street address" aria-label="Postal code or street address"><button type="button" class="btn btn-line" data-locate>Use my location</button></div>
     <p class="hint">Optional. We use it only to sort places by distance.</p></div>
   <button class="btn btn-green" id="startGo">Show my list →</button>
 </div></div></div>
@@ -444,7 +448,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   <div class="simple-head"><h1>About this information</h1><p id="aboutLede">Loading…</p></div>
   <div class="ledger" id="ledger"></div>
   <div class="panels">
-    <div class="panel"><h3>Places by type of help</h3><p class="sub">Toronto places, and how many list their opening hours.</p>
+    <h2 class="sr">Charts and tables</h2><div class="panel"><h3>Places by type of help</h3><p class="sub">Toronto places, and how many list their opening hours.</p>
       <div class="legend"><span><i style="background:var(--series-1)"></i>Hours listed</span><span><i style="background:var(--series-2)"></i>Hours not listed yet</span></div>
       <div id="covChart"></div><details class="tbl"><summary>Show as a table</summary><div id="covTable"></div></details></div>
     <div class="panel"><h3>Shelter occupancy</h3><p class="sub">Share of shelter capacity in use each night, City of Toronto.</p>
@@ -525,6 +529,9 @@ function route(){const {path,q}=parse();const page=['home','start','search','ser
   if(page==='jobs')loadJobs(q); if(page==='programs')loadPrograms(); if(page==='about')loadAbout();}
 window.addEventListener('hashchange',route);
 
+/* skip link: the address bar holds the page (#/...), so move focus instead of following #main */
+$('#skipLink').onclick=e=>{e.preventDefault();const m=$('.page.on h1')||$('#main');if(!m.hasAttribute('tabindex'))m.setAttribute('tabindex','-1');m.focus()};
+
 /* ---------- find a place by name (header, every page) ---------- */
 (function(){const f=$('#nameFind'),inp=$('#nf'),list=$('#nfList');let items=[],on=-1,timer=0,seq=0;
   const close=()=>{list.hidden=true;inp.setAttribute('aria-expanded','false');on=-1};
@@ -586,6 +593,9 @@ function home(){if(!TOPICS)return;
   bindSentence($('#p-home [data-sentence]'),{});
   $('#sitlist').innerHTML=TOPICS.situations.map(s=>`<button role="tab" data-s="${s.id}" class="${s.id===curSit?'on':''}" aria-selected="${s.id===curSit}"><b>${esc(s.label)}</b><small>${esc(s.desc)}</small><span class="c">${fmt(s.n)}</span></button>`).join('');
   $$('#sitlist button').forEach(b=>b.onclick=()=>{curSit=b.dataset.s;home();if(innerWidth<1000)$('#subpanel').scrollIntoView({behavior:'smooth',block:'start'})});
+  $$('#sitlist button').forEach((b,i,all)=>{b.tabIndex=b.dataset.s===curSit?0:-1;b.onkeydown=e=>{  // tabs: arrows move between situations
+    const k={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(!k&&e.key!=='Home'&&e.key!=='End')return;e.preventDefault();
+    const j=e.key==='Home'?0:e.key==='End'?all.length-1:(i+k+all.length)%all.length;curSit=all[j].dataset.s;home();$(`#sitlist button[data-s="${curSit}"]`).focus()}});
   const s=SIT[curSit];
   $('#subpanel').innerHTML=`<div class="subpanel-head"><div><h3>${esc(s.label)}</h3><p>${esc(s.desc)}</p></div><a class="btn btn-line btn-sm" href="#/search?topic=${s.id}">See all ${fmt(s.n)} places →</a></div>
     <div class="subs">${s.subs.map(x=>`<a class="sub" href="#/search?topic=${x.id}"><b>${esc(x.label)}<span>${fmt(x.n)}</span></b><p>${esc(x.desc)}</p></a>`).join('')}
@@ -795,7 +805,7 @@ function loadJobs(q,more){jstate=q;joff=more?joff+30:0;
     const fc=d.facets;
     $('#cityList').innerHTML=(fc.city||[]).map(c=>`<option value="${esc(c.v)}">`).join('');
     const sel=k=>(q[k]||'').split('|').filter(Boolean);
-    let html=`<div class="fgroup"><h3>Pay</h3><label class="opt"><span><input type="checkbox" id="jPay" ${q.pay==='1'?'checked':''}>Lists the pay</span><span class="c">${fmt(fc.pay||0)}</span></label></div>
+    let html=`<h2 class="sr">Filters</h2><div class="fgroup"><h3>Pay</h3><label class="opt"><span><input type="checkbox" id="jPay" ${q.pay==='1'?'checked':''}>Lists the pay</span><span class="c">${fmt(fc.pay||0)}</span></label></div>
       <div class="fgroup"><h3>Sort by</h3>${[['','Closest to Toronto, newest'],['pay','Highest pay first']].map(([v,l])=>`<label class="opt"><span><input type="radio" name="jsort" value="${v}" ${(q.sort||'')===v?'checked':''}>${l}</span></label>`).join('')}</div>`;
     for(const [k,label,order] of JOB_GROUPS){let opts=fc[k]||[];if(order)opts=order.map(v=>opts.find(o=>o.v===v)||{v,n:0}).filter(o=>o.n||sel(k).includes(o.v));
       html+=`<div class="fgroup"><h3>${label}</h3>${opts.map(o=>`<label class="opt"><span><input type="checkbox" data-k="${k}" value="${esc(o.v)}" ${sel(k).includes(o.v)?'checked':''}>${esc(k==='province'?(PROV[o.v]||o.v):o.v)}</span><span class="c">${fmt(o.n)}</span></label>`).join('')}</div>`}
