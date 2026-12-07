@@ -10,6 +10,7 @@ verified. Jobs, new programs and corrections all follow the same rule.
     python -I review_submissions.py approve R-1A2B3C --verified "how you checked it"
     python -I review_submissions.py reject R-1A2B3C "reason"
     python -I review_submissions.py revert R-1A2B3C "reason"   take back an approval; the next rebuild restores the sources
+    python -I review_submissions.py purge                   apply the retention rules in the privacy notice (run weekly)
 
 Then rebuild (python -I normalize.py) for approvals and reverts to show on the site.
 """
@@ -99,6 +100,36 @@ def show(x, con):
         print(f"\n  review: {x['review']}")
 
 
+def purge(items, now=None):
+    """the retention promised in the privacy notice: contact details of decided submissions are removed after 180 days,
+    rejected and reverted submissions are deleted after 180 days, 'Suggest an update' notes after 365 days"""
+    import json
+    now = now or dt.datetime.now()
+    def decided(x):  # "approved 2026-12-07T14:00:00" / "rejected 2026-12-07T14:00:00: reason"
+        parts = str(x.get("review") or "").split(" ", 2)
+        return dt.datetime.fromisoformat(parts[1].rstrip(":")) if len(parts) > 1 else None
+    keep, scrubbed, dropped = [], 0, 0
+    for x in items:
+        when = decided(x) if x["status"] != "pending" else None
+        old = when is not None and (now - when).days > 180
+        if old and x["status"] in ("rejected", "reverted"):
+            dropped += 1
+            continue
+        if old and any(k.startswith("contact_") for k in x["fields"]):
+            x["fields"] = {k: v for k, v in x["fields"].items() if not k.startswith("contact_")}
+            scrubbed += 1
+        keep.append(x)
+    SUB.save_all(keep)
+    sfile = ROOT / "data" / "suggestions.jsonl"
+    n_s = 0
+    if sfile.exists():
+        rows = [json.loads(l) for l in sfile.read_text(encoding="utf-8").splitlines() if l.strip()]
+        fresh = [r for r in rows if (now - dt.datetime.fromisoformat(r.get("at", now.isoformat()))).days <= 365]
+        n_s = len(rows) - len(fresh)
+        sfile.write_text("".join(json.dumps(r) + chr(10) for r in fresh), encoding="utf-8")
+    print(f"purge: contact details removed from {scrubbed}, {dropped} rejected/reverted deleted, {n_s} old suggestions deleted")
+
+
 def main(argv):
     sys.stdout.reconfigure(encoding="utf-8")
     items = SUB.load()
@@ -113,6 +144,8 @@ def main(argv):
             print(f"{x['ref']}  {x['status']:8}  {x['kind']:7}  {f.get('title') or f.get('listing_name') or ''} — "
                   f"{f.get('organization', '')}  {'(' + str(len(x['warnings'])) + ' warnings)' if x.get('warnings') else ''}")
         return
+    if cmd == "purge":
+        return purge(items)
     x = find(items, argv[1])
     if cmd == "show":
         show(x, con)

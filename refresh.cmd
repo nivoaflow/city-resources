@@ -38,6 +38,7 @@ if /i "%1"=="daily" goto daily
 %PY% -I normalize.py >> %LOG% 2>&1
 
 %PY% -I build_dashboard.py >> %LOG% 2>&1
+%PY% -I review_submissions.py purge >> %LOG% 2>&1
 
 goto end
 
