@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script folder off the path
+sys.path.insert(1, str(Path(__file__).resolve().parent.parent))  # submissions.py
 from hours import DAYS, parse_hours  # noqa: E402
 import topics as T  # noqa: E402
 
@@ -26,7 +27,7 @@ SERVICE_COLS = ("service_id, name, program, need, also_needs, address, city, pos
                 "website, email, contact_source, description, languages, cost, tags, hours, hours_source, eligibility, application, source_id, last_updated, record_current, "
                 "website_status, has_availability, available_units, location_id, merged_sources, street_key, is_toronto, "
                 "description_source, application_source, neighbourhood, ward, near_station, near_stop, "
-                "charity_bn, charity_name, charity_category, charity_programs, charity_year")
+                "charity_bn, charity_name, charity_category, charity_programs, charity_year, forms")
 _local = threading.local()
 _addr_index = None
 _addr_lock = threading.Lock()
@@ -161,7 +162,7 @@ def fix_link(url):
     return u
 
 
-SOURCE_LABEL = {
+SOURCE_LABEL = {"submitted": "the organization itself (sent through this site and checked by a person)",
     "navigi_on": "Navigi, a community services directory", "emp_eoworks": "Employment Ontario (WCG Services)",
     "mh_raam": "META:PHI addiction medicine clinics", "tor_libraries": "Toronto Public Library",
     "on_cymh": "the Government of Ontario's mental health services list", "on_child_care": "the Government of Ontario's licensed child care list",
@@ -753,11 +754,18 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if urllib.parse.urlparse(self.path).path != "/api/suggest":
+        path = urllib.parse.urlparse(self.path).path
+        if path not in ("/api/suggest", "/api/submit"):
             return self.send(404, b"not found", "text/plain")
         try:
-            n = min(int(self.headers.get("Content-Length") or 0), 20000)
-            self.send(200, json.dumps(save_suggestion(json.loads(self.rfile.read(n) or b"{}"))).encode(), "application/json")
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 40000:
+                return self.send(413, b'{"ok": false, "errors": ["That is too long."]}', "application/json")
+            body = json.loads(self.rfile.read(n) or b"{}")
+            if path == "/api/submit":  # jobs and programs from employers and agencies: kept for a person to review
+                import submissions as SUB
+                return self.send(200, json.dumps(SUB.submit(body, self.client_address[0])).encode(), "application/json")
+            self.send(200, json.dumps(save_suggestion(body)).encode(), "application/json")
         except Exception as e:  # noqa: BLE001
             self.send(400, json.dumps({"error": type(e).__name__}).encode(), "application/json")
 

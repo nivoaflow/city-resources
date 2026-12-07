@@ -275,6 +275,23 @@ def build(con, write: bool = True) -> pd.DataFrame:
                              url_kind="posting", benefits=", ".join(dict.fromkeys(perks)) or None,
                              experience=(f"{yrs:g}+ years" if yrs else None) or g("seniority"),
                              education=g("education_level")))
+    if has(con, "submitted_jobs"):  # posted by employers through the site and approved by a person
+        today = pd.Timestamp.now().strftime("%Y-%m-%d")
+        for r in pd.read_sql("select * from submitted_jobs", con).itertuples():
+            posted = str(r.approved_at or "")[:10]
+            closes = str(r.closing_date or "")[:10]
+            if (closes and closes < today) or (not closes and posted < (pd.Timestamp.now() - pd.Timedelta(days=60)).strftime("%Y-%m-%d")):
+                continue
+            sal, yearly = pay_fields(r.pay_min, r.pay_max, r.pay_period)
+            apply = str(r.how_to_apply or "").strip()
+            url = apply if re.match(r"(?i)https?://", apply) else (f"mailto:{apply}" if "@" in apply and " " not in apply else
+                                                                    (r.org_website if str(r.org_website or "").startswith("http")
+                                                                     else f"https://{r.org_website}" if r.org_website else None))
+            rows.append(dict(blank, source="Posted by employer", title=r.title, employer=r.organization,
+                             city=(r.city or "Toronto").strip(), province="ON",
+                             mode={"remote": "Remote", "hybrid": "Hybrid"}.get(str(r.work_mode or "").lower(), "In person"),
+                             type=job_type(r.job_type, r.title), salary=sal, pay_year=yearly, posted=posted,
+                             category=None, url=url, url_kind="posting", hours=r.hours or None, starts=None))
     df = pd.DataFrame(rows)
     if df.empty:
         return df
@@ -283,7 +300,7 @@ def build(con, write: bool = True) -> pd.DataFrame:
     # the same job often appears on several boards: keep the first (most direct) copy, with any pay another copy states
     df["_k"] = (df["title"].str.lower().str.replace(r"\W+", " ", regex=True).str.strip() + "|" +
                 df["employer"].fillna("").str.lower() + "|" + df["city"].fillna("").str.lower())
-    order = {"City of Toronto": 0, "Employer career site": 1, "Adzuna": 2, "Jooble": 3, "freehire": 4, "Job Bank": 5}
+    order = {"Posted by employer": -1, "City of Toronto": 0, "Employer career site": 1, "Adzuna": 2, "Jooble": 3, "freehire": 4, "Job Bank": 5}
     df = df.assign(_o=df["source"].map(order)).sort_values("_o")
     named = df["employer"].notna()
     for c in ("salary", "pay_year", "benefits", "experience", "education"):
@@ -291,6 +308,14 @@ def build(con, write: bool = True) -> pd.DataFrame:
         df.loc[named, c] = v[named].groupby(df.loc[named, "_k"]).transform("first").reindex(df[named].index)
     df = df[~(df.duplicated("_k") & named)].drop(columns=["_k", "_o"])
     df["salary"] = df["salary"].fillna("")
+    # old postings: an aggregator's copy over 6 months old is probably closed; an employer board lists only open jobs,
+    # but one first posted over 2 years ago is a standing "always hiring" ad, not a vacancy
+    age = {"freehire": 180, "Adzuna": 180, "Jooble": 180, "Employer career site": 730}
+    cut = df["source"].map(lambda s: (pd.Timestamp.now() - pd.Timedelta(days=age[s])).strftime("%Y-%m-%d") if s in age else "")
+    old = (cut != "") & df["posted"].fillna("").ne("") & (df["posted"].fillna("") < cut)
+    if old.any():
+        print(f"left out {int(old.sum())} old postings")
+    df = df[~old]
     toronto = df["city"].fillna("").str.lower().isin(TORONTO_PARTS) & (df["province"].fillna("ON") == "ON")
     df.loc[toronto, ["city", "province"]] = ["Toronto", "ON"]
     df["city"] = df["city"].replace({"Montréal": "Montreal", "Québec": "Quebec City", "Quebec": "Quebec City"})

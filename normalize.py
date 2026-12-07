@@ -730,6 +730,43 @@ def charity_text(s, org_name=""):
     return re.sub(r"\b([A-Za-z]{2,6})\b", lambda m: m.group(1).upper() if m.group(1).lower() in caps else m.group(1), s)
 
 
+def apply_agency_updates(con, df):
+    """corrections an organization sent in for its own listing (approved by a person) replace what the sources said.
+    The listing is found by its name and street address as they were when the update was sent (ids change per build)."""
+    if not has(con, "submitted_programs"):
+        return df
+    ups = q(con, "select * from submitted_programs where kind='update' order by approved_at")
+    if not len(ups):
+        return df
+    for c in ("hours_source", "description_source", "application_source"):
+        if c not in df:
+            df[c] = None
+    n = 0
+    live = df.is_duplicate.fillna(0) == 0 if "is_duplicate" in df else pd.Series(True, index=df.index)
+    for r in ups.itertuples():
+        hit = live & (df.name.fillna("").str.lower() == str(r.listing_name or "").lower())
+        if r.listing_address:
+            hit &= df.address.map(lambda a: street_key(a)) == street_key(r.listing_address)
+        if not hit.any():
+            print(f"agency update {r.ref}: listing '{r.listing_name}' not found")
+            continue
+        when = str(r.approved_at or "")[:10]
+        note = f"confirmed by the organization ({when})"
+        for col, val in (("description", r.description), ("application", r.how_to_get_in), ("eligibility", r.who_for),
+                         ("hours", r.hours), ("phone", r.phone), ("email", r.email), ("website", r.website),
+                         ("cost", r.cost), ("languages", r.languages)):
+            if filled(val):
+                df.loc[hit, col] = val
+                src_col = {"description": "description_source", "application": "application_source", "hours": "hours_source"}.get(col)
+                if src_col:
+                    df.loc[hit, src_col] = note
+        df.loc[hit, "record_current"] = 1
+        df.loc[hit, "last_updated"] = when
+        n += int(hit.sum())
+    print(f"agency updates applied to {n} listings")
+    return df
+
+
 def match_charities(con, df):
     """the registered charity behind a listing (CRA List of charities): by its website, or by its name and postal code.
     Adds the charity's number, category and its own description of its programs."""
@@ -1205,6 +1242,16 @@ def build_services(con, src):
                 need="community_hub", city=r.city_of_organization, eligibility="Older adults", last_updated=src.get("on_salc"),
                 is_toronto=int(is_toronto(r.city_of_organization)))
 
+    if has(con, "submitted_programs"):  # new programs sent in by agencies through the site, approved by a person
+        needs = dict(NEEDS)
+        for r in q(con, "select * from submitted_programs where kind='program'").itertuples():
+            city = (r.city or "Toronto").strip()
+            add(source_id="submitted", name=f"{r.organization} - {r.title}" if r.title and r.title != r.organization else r.organization,
+                program=r.title, need=r.need if r.need in needs else "community_hub", address=r.address, city=city,
+                phone=r.phone, email=r.email, website=r.website, description=r.description, eligibility=r.who_for,
+                application=r.how_to_get_in, hours=r.hours, cost=r.cost, languages=r.languages,
+                last_updated=str(r.approved_at or "")[:10], record_current=1, is_toronto=int(is_toronto(city)))
+
     df = pd.DataFrame(rows)
     for c in ("name", "program", "hours", "description", "eligibility", "application", "address"):
         # an en dash some sources lost in transit (shown as a replacement character)
@@ -1243,6 +1290,14 @@ def build_services(con, src):
                 df.at[i, "application"], df.at[i, "application_source"] = a, f"agency website (auto-read, verify): {aon}"
                 n_a += 1
         print(f"from agency websites: {n_d} descriptions, {n_a} how-to-get-in notes")
+    df["forms"] = None
+    if has(con, "web_forms"):  # referral, intake and registration forms linked from the agency's own site
+        forms = {}
+        for w, u, lab, kind in con.execute("select website, url, label, kind from web_forms order by kind, label"):
+            forms.setdefault(w, []).append({"url": u, "label": lab, "kind": kind})
+        hit = df.website.isin(forms.keys())
+        df.loc[hit, "forms"] = df.loc[hit, "website"].map(lambda w: json.dumps(forms[w][:4]))
+        print(f"forms linked: {int(hit.sum())} listings")
     df, arch = apply_suppressions(con, df)
     if len(arch):
         arch.to_sql("services_archived", con, if_exists="replace", index=False)
@@ -1275,6 +1330,7 @@ def build_services(con, src):
     print(f"contact details filled from matching listings: {filled_n}")
     df = place_context(con, df)
     df = match_charities(con, df)
+    df = apply_agency_updates(con, df)
     df.to_sql("services", con, if_exists="replace", index_label="service_id")
     return df
 
