@@ -492,7 +492,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
 </div></div>
 
 <div class="page" id="p-submit"><div class="wrap">
-  <div class="simple-head"><h1>For employers and organizations</h1><p>Post a job, list a program, or correct your organization's listing. It's free. A person checks every submission before it appears, usually within a few days.</p></div>
+  <div class="simple-head"><h1>For employers and organizations</h1><p>Post a job, list a program, or correct your organization's listing. It's free. Nothing appears until our team has verified it and approved it: we check that the organization is real and that you work there, usually by calling the number on its website.</p></div>
   <div class="choose" id="chooseKind" role="radiogroup" aria-label="What are you sending?">
     <button type="button" data-k="job" role="radio"><b>Post a job</b><span>An open position in Toronto or the GTA.</span></button>
     <button type="button" data-k="program" role="radio"><b>List a program or service</b><span>Something people can sign up for or drop in to.</span></button>
@@ -899,7 +899,7 @@ async function submitPage(q){const kind=['job','program','update'].includes(q.ki
     <fieldset><legend>Please confirm</legend>
     ${kind==='job'?`<label class="check"><input type="checkbox" name="no_fees"> Applicants are never asked to pay anything, buy anything, or send ID or banking details before they are hired.</label>`:''}
     <label class="check"><input type="checkbox" name="authorized"> I work for this ${kind==='job'?'employer':'organization'} and can ${kind==='job'?'post jobs':'speak'} for it.</label></fieldset>
-    <p class="small">We use your name and email only to check this submission and contact you about it. They are never published.${kind==='job'?' Ontario requires job postings to include the pay.':''}</p>
+    <p class="small">We use your name and email only to verify this submission and contact you about it. They are never published.${kind==='job'?' Ontario requires job postings to include the pay.':''}${kind==='update'?' Changes to a phone number, email or website, or news that a place has closed or moved, are confirmed by calling the number already listed before they go live.':''}</p>
     <button class="btn btn-green" type="submit">Send for review</button></form>`;
   const f=$('#sform');
   f.onsubmit=async e=>{e.preventDefault();const body={kind};new FormData(f).forEach((v,k)=>{if(String(v).trim())body[k]=String(v).trim()});
@@ -907,7 +907,7 @@ async function submitPage(q){const kind=['job','program','update'].includes(q.ki
     if(kind==='update'){body.service_id=String(q.id);body.listing_name=pre._name;body.listing_address=pre._addr}
     const b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Sending…';
     try{const r=await fetch('/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(x=>x.json());
-      if(r.ok){$('#submitBody').innerHTML=`<div class="done-box" role="status" tabindex="-1" id="sfDone"><h2>Thank you. We have it.</h2><p>Your reference is <b>${esc(r.ref)}</b>. A person will check it, usually within a few days, and may contact you to confirm. It will appear on the site once it is approved.</p><p><a href="#/">Back to the directory</a></p></div>`;$('#sfDone').focus()}
+      if(r.ok){$('#submitBody').innerHTML=`<div class="done-box" role="status" tabindex="-1" id="sfDone"><h2>Thank you. We have it.</h2><p>Your reference is <b>${esc(r.ref)}</b>. Our team will verify it before anything changes on the site, usually within a few days. We may call the organization's listed number or email you to confirm. It appears only once it is approved.</p><p><a href="#/">Back to the directory</a></p></div>`;$('#sfDone').focus()}
       else{$('#sfErr').innerHTML=`<div class="errs" role="alert" tabindex="-1"><b>Please fix these:</b><ul>${(r.errors||['Something went wrong.']).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;$('#sfErr .errs').focus();b.disabled=false;b.textContent='Send for review'}}
     catch(_){$('#sfErr').innerHTML='<div class="errs" role="alert">Could not send. Please try again.</div>';b.disabled=false;b.textContent='Send for review'}}}
 function bindSuggest(r){const f=$('#suggestForm');if(!f)return;f.onsubmit=e=>{e.preventDefault();

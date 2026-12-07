@@ -727,6 +727,16 @@ def api_service(q):
 SUGGEST_FILE = HERE.parent / "data" / "suggestions.jsonl"
 
 
+def listing_now(service_id):
+    """the listing as the directory has it now (for checking an organization's correction against)"""
+    try:
+        row = db().execute("select service_id, name, address, phone, email, website, description, application, hours, "
+                           "eligibility, cost, languages from services where service_id=?", (int(service_id),)).fetchone()
+    except (TypeError, ValueError):
+        return None
+    return dict(row) if row else None
+
+
 def save_suggestion(body):
     """'Suggest an update' notes go to a local file for a person to review; nothing is changed automatically."""
     import datetime as _dt
@@ -764,7 +774,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}")
             if path == "/api/submit":  # jobs and programs from employers and agencies: kept for a person to review
                 import submissions as SUB
-                return self.send(200, json.dumps(SUB.submit(body, self.client_address[0])).encode(), "application/json")
+                return self.send(200, json.dumps(SUB.submit(body, self.client_address[0], lookup=listing_now)).encode(),
+                                 "application/json")
             self.send(200, json.dumps(save_suggestion(body)).encode(), "application/json")
         except Exception as e:  # noqa: BLE001
             self.send(400, json.dumps({"error": type(e).__name__}).encode(), "application/json")

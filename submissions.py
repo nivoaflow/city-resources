@@ -110,8 +110,50 @@ def check(body: dict) -> tuple[dict, list[str], list[str]]:
 _recent: dict[str, list[float]] = {}
 
 
-def submit(body: dict, client: str) -> dict:
-    """check and keep a submission; at most 5 an hour from one sender"""
+CONTACT_FIELDS = ("phone", "email", "website")  # a wrong one sends people to the wrong place (or to a scammer)
+
+
+def _digits(p):
+    d = re.sub(r"\D", "", str(p or ""))
+    return d[-10:]
+
+
+def update_checks(rec: dict, listing: dict | None, items: list[dict]) -> tuple[list[str], list[str]]:
+    """for a correction to an existing listing: (warnings, fields whose change needs verifying by phone).
+    `listing` is what the directory has now, looked up by the server, not what the form sent."""
+    warn, risky = [], []
+    if not listing:
+        return ["the listing could not be found: check the name and address by hand"], ["listing"]
+    site = _domain(listing.get("website"))
+    mail = rec.get("contact_email", "").lower().split("@")[-1]
+    if not site:
+        warn.append("the listing has no website, so the sender's email cannot be matched to it")
+        risky.append("identity")
+    elif not (mail == site or mail.endswith("." + site) or site.endswith("." + mail)):
+        warn.append(f"sender's email ({mail}) is not on the organization's website domain ({site})")
+        risky.append("identity")
+    for k in CONTACT_FIELDS:
+        new, old = rec.get(k), listing.get(k)
+        if not new:
+            continue
+        same = _digits(new) == _digits(old) if k == "phone" else _domain(new) == _domain(old) if k == "website" else \
+            str(new).lower() == str(old or "").lower()
+        if not same:
+            warn.append(f"changes the {k}: {old or '(none)'} -> {new}")
+            risky.append(k)
+    if re.search(r"(?i)\b(closed|no longer|shut down|moved to|new address)\b", rec.get("changes", "")):
+        warn.append("says the place closed or moved")
+        risky.append("closed or moved")
+    pending = [x for x in items if x["kind"] == "update" and x["status"] == "pending"
+               and str(x["fields"].get("service_id")) == str(rec.get("service_id"))]
+    if pending:
+        warn.append(f"another update for this listing is already waiting: {', '.join(x['ref'] for x in pending)}")
+    return warn, risky
+
+
+def submit(body: dict, client: str, lookup=None) -> dict:
+    """check and keep a submission; at most 5 an hour from one sender.
+    lookup(service_id) returns the listing as the directory has it, for checking a correction against."""
     import time
     now = time.time()
     with _lock:
@@ -127,6 +169,14 @@ def submit(body: dict, client: str) -> dict:
     ref = "R-" + secrets.token_hex(3).upper()
     entry = {"ref": ref, "kind": body["kind"], "status": "pending", "received_at": dt.datetime.now().isoformat(timespec="seconds"),
              "warnings": warn, "fields": rec}
+    if body["kind"] == "update":
+        listing = lookup(rec.get("service_id")) if lookup else None
+        w2, risky = update_checks(rec, listing, load())
+        entry["warnings"] = warn + w2
+        entry["needs_verification"] = sorted(set(risky))
+        entry["listing_before"] = listing  # what the directory said, to compare and to put back
+        if listing:  # which listing it changes comes from the directory, never from the form
+            rec["listing_name"], rec["listing_address"] = listing.get("name"), listing.get("address")
     FILE.parent.mkdir(parents=True, exist_ok=True)
     with _lock, open(FILE, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")

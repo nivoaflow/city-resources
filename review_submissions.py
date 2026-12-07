@@ -1,14 +1,17 @@
-"""Review jobs, programs and listing updates sent in through the site. Nothing is published until approved here.
+"""Review jobs, programs and listing corrections sent in through the site.
 
-    python -I review_submissions.py                    list pending submissions
-    python -I review_submissions.py all                list everything
-    python -I review_submissions.py show R-1A2B3C      everything about one, with the automatic checks
-    python -I review_submissions.py approve R-1A2B3C   publish it on the next rebuild (python -I normalize.py)
+Nothing is published until a person has verified it and approved it here, and every approval records how it was
+verified. Jobs, new programs and corrections all follow the same rule.
+
+    python -I review_submissions.py                         list pending submissions
+    python -I review_submissions.py all                     list everything
+    python -I review_submissions.py show R-1A2B3C           everything about one: the automatic checks, what to verify,
+                                                            and for a correction, the listing now next to the change
+    python -I review_submissions.py approve R-1A2B3C --verified "how you checked it"
     python -I review_submissions.py reject R-1A2B3C "reason"
+    python -I review_submissions.py revert R-1A2B3C "reason"   take back an approval; the next rebuild restores the sources
 
-Before approving a job: check the employer is real (its own website, a phone number you can look up), the pay is
-stated, and nothing asks applicants for money, ID or banking details. Before approving a program or an update: check
-the person works there (email on the organization's domain, or call the number on its website).
+Then rebuild (python -I normalize.py) for approvals and reverts to show on the site.
 """
 from __future__ import annotations
 
@@ -52,6 +55,20 @@ def charity_check(con, f):
     return f"registered charity with this name: {r[1]} ({r[0]})" if r else "no registered charity with exactly this name"
 
 
+CHECKLIST = {
+    "job": ["The employer is real: find its own website and a phone number yourself (not from the submission).",
+            "The person works there: email on the employer's domain, or call the employer's main number and ask.",
+            "The job is real: it is on the employer's own careers page, or the employer confirms it by phone.",
+            "The pay is stated, and nothing asks applicants for money, ID or banking details before hiring."],
+    "program": ["The organization is real: its own website, a phone number you find yourself, or its CRA charity number.",
+                "The person works there: email on the organization's domain, or call its main number and ask.",
+                "The program exists as described: it is on the organization's website, or the organization confirms it."],
+    "update": ["The person works there: email on the organization's own domain, or call the number ALREADY in the listing.",
+               "Any new phone, email or website is confirmed by calling the number already in the listing, never the new one.",
+               "A place said to be closed or moved is confirmed the same way before approving."],
+}
+
+
 def show(x, con):
     print(f"\n{x['ref']}  {x['kind'].upper()}  {x['status']}  received {x['received_at']}")
     for w in x.get("warnings") or []:
@@ -59,10 +76,27 @@ def show(x, con):
     c = charity_check(con, x["fields"])
     if c:
         print(f"  · {c}")
-    for k, v in x["fields"].items():
-        print(f"  {k:16} {v}")
+    if x["kind"] == "update":
+        before = x.get("listing_before") or {}
+        print("\n  field            now in the directory  ->  proposed")
+        for k in ("name", "address", "phone", "email", "website", "description", "application", "hours", "eligibility",
+                  "cost", "languages"):
+            new = x["fields"].get({"application": "how_to_get_in", "eligibility": "who_for"}.get(k, k))
+            if new and str(new) != str(before.get(k) or ""):
+                print(f"  {k:16} {str(before.get(k) or '(none)')[:70]}\n  {'':16} -> {str(new)[:200]}")
+        print(f"  their note       {x['fields'].get('changes', '')}")
+        print(f"  sender           {x['fields'].get('contact_name')} <{x['fields'].get('contact_email')}> "
+              f"{x['fields'].get('contact_phone', '')} {x['fields'].get('contact_role', '')}")
+    else:
+        for k, v in x["fields"].items():
+            print(f"  {k:16} {v}")
+    print("\n  Before approving, check:")
+    for item in CHECKLIST[x["kind"]]:
+        print(f"   [ ] {item}")
+    if x.get("needs_verification"):
+        print(f"   [ ] Verify by phone, using the number already listed: {', '.join(x['needs_verification'])}")
     if x.get("review"):
-        print(f"  review: {x['review']}")
+        print(f"\n  review: {x['review']}")
 
 
 def main(argv):
@@ -85,6 +119,13 @@ def main(argv):
         return
     now = dt.datetime.now().isoformat(timespec="seconds")
     if cmd == "approve":
+        if x["status"] == "approved":
+            sys.exit(f"{x['ref']} is already approved")
+        note = argv[argv.index("--verified") + 1] if "--verified" in argv and argv.index("--verified") + 1 < len(argv) else ""
+        if len(note.strip()) < 10:
+            show(x, con)
+            sys.exit("\nNot approved: say how you verified it, e.g.\n  approve " + x["ref"] +
+                     ' --verified "called 416-555-0100 from their website, spoke to the program manager"')
         tables(con)
         f = dict(x["fields"], ref=x["ref"], kind=x["kind"], approved_at=now)
         if x["kind"] == "job":
@@ -94,16 +135,18 @@ def main(argv):
             con.execute(f"INSERT OR REPLACE INTO submitted_programs({','.join(PROG_COLS)}) VALUES({','.join('?' * len(PROG_COLS))})",
                         [None if f.get(c) is None else str(f.get(c)) for c in PROG_COLS])
         con.commit()
-        x["status"], x["review"] = "approved", f"approved {now}"
-        print(f"{x['ref']} approved: it appears after the next rebuild (python -I normalize.py)")
-    elif cmd == "reject":
-        x["status"], x["review"] = "rejected", f"rejected {now}: {' '.join(argv[2:]) or 'no reason given'}"
-        con.execute("DELETE FROM submitted_jobs WHERE ref=?", (x["ref"],)) if con.execute(
-            "select 1 from sqlite_master where name='submitted_jobs'").fetchone() else None
-        con.execute("DELETE FROM submitted_programs WHERE ref=?", (x["ref"],)) if con.execute(
-            "select 1 from sqlite_master where name='submitted_programs'").fetchone() else None
+        x["status"], x["review"], x["verified"] = "approved", f"approved {now}", note.strip()
+        print(f"{x['ref']} approved (verified: {note.strip()}). It appears after the next rebuild (python -I normalize.py)")
+    elif cmd in ("reject", "revert"):
+        if cmd == "revert" and x["status"] != "approved":
+            sys.exit(f"{x['ref']} is not approved, nothing to revert")
+        why = " ".join(a for a in argv[2:]) or "no reason given"
+        x["status"], x["review"] = ("rejected" if cmd == "reject" else "reverted"), f"{cmd}ed {now}: {why}"
+        for t in ("submitted_jobs", "submitted_programs"):
+            if con.execute("select 1 from sqlite_master where name=?", (t,)).fetchone():
+                con.execute(f"DELETE FROM {t} WHERE ref=?", (x["ref"],))
         con.commit()
-        print(f"{x['ref']} rejected")
+        print(f"{x['ref']} {x['status']}" + (": the listing goes back to its sources on the next rebuild" if cmd == "revert" else ""))
     else:
         sys.exit(__doc__)
     SUB.save_all(items)
