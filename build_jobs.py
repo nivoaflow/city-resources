@@ -308,6 +308,9 @@ def build(con, write: bool = True) -> pd.DataFrame:
         df.loc[named, c] = v[named].groupby(df.loc[named, "_k"]).transform("first").reindex(df[named].index)
     df = df[~(df.duplicated("_k") & named)].drop(columns=["_k", "_o"])
     df["salary"] = df["salary"].fillna("")
+    for c in ("experience", "education", "schedule", "hours", "benefits"):  # "Not applicable" says nothing
+        df[c] = df[c].where(~df[c].astype(str).str.strip().str.lower().isin(
+            ["not applicable", "not specified", "not stated", "n/a", "na", "none", "other", "unknown", "nan", ""]), None)
     # old postings: an aggregator's copy over 6 months old is probably closed; an employer board lists only open jobs,
     # but one first posted over 2 years ago is a standing "always hiring" ad, not a vacancy
     age = {"freehire": 180, "Adzuna": 180, "Jooble": 180, "Employer career site": 730}

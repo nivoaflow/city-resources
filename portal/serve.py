@@ -450,7 +450,7 @@ def api_services(q):
                 main_hit[loc] = (0 if own and named else 1 if own and tneeds and m["need"] == tneeds[0] else 2 if own else
                                  3 if m["need"] in tneeds else 4)
             return main_hit[loc]
-        rows.sort(key=lambda r: (relevance(r), about(r), r["record_current"] == 0,
+        rows.sort(key=lambda r: (relevance(r), r["record_current"] == 0, about(r),
                                  -(r["has_availability"] or 0) if housing else 0,
                                  -(1 if r["hours"] else 0), -len(idx["by_loc"][r["location_id"]]), r["name"] or ""))
     # one card per place: the organization's main listing, with the programs that matched and the rest
@@ -764,6 +764,34 @@ def listing_now(service_id):
     return dict(row) if row else None
 
 
+FEEDBACK_FILE = HERE.parent / "data" / "feedback.jsonl"
+_voted: dict = {}
+
+
+def save_feedback(body, client):
+    """'Was this right?' yes/no for a listing. Kept without any personal information; one answer per listing per
+    visitor per day (the visitor's address is only held in memory for that check)."""
+    import datetime as _dt
+    import time as _t
+    sid = str(body.get("service_id") or "")[:12]
+    ok = body.get("ok")
+    if not sid.isdigit() or ok not in (True, False):
+        return {"ok": False}
+    now = _t.time()
+    for k in [k for k, t in _voted.items() if now - t > 86400]:
+        _voted.pop(k, None)
+    if (client, sid) in _voted:
+        return {"ok": True, "counted": False}
+    _voted[(client, sid)] = now
+    row = listing_now(sid) or {}
+    key = db().execute("select history_key from services where service_id=?", (int(sid),)).fetchone()
+    rec = {"at": _dt.datetime.now().isoformat(timespec="seconds"), "service_id": int(sid), "key": key[0] if key else None,
+           "name": row.get("name"), "right": bool(ok)}
+    with open(FEEDBACK_FILE, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec) + chr(10))
+    return {"ok": True, "counted": True}
+
+
 def save_suggestion(body):
     """'Suggest an update' notes go to a local file for a person to review; nothing is changed automatically."""
     import datetime as _dt
@@ -792,13 +820,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
-        if path not in ("/api/suggest", "/api/submit"):
+        if path not in ("/api/suggest", "/api/submit", "/api/feedback"):
             return self.send(404, b"not found", "text/plain")
         try:
             n = int(self.headers.get("Content-Length") or 0)
             if n > 40000:
                 return self.send(413, b'{"ok": false, "errors": ["That is too long."]}', "application/json")
             body = json.loads(self.rfile.read(n) or b"{}")
+            if path == "/api/feedback":
+                return self.send(200, json.dumps(save_feedback(body, self.client_address[0])).encode(), "application/json")
             if path == "/api/submit":  # jobs and programs from employers and agencies: kept for a person to review
                 import submissions as SUB
                 return self.send(200, json.dumps(SUB.submit(body, self.client_address[0], lookup=listing_now)).encode(),

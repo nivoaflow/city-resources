@@ -812,6 +812,81 @@ def place_context(con, df):
     return df
 
 
+LANGS = ["Arabic", "Farsi", "Persian", "Dari", "Pashto", "Urdu", "Hindi", "Punjabi", "Gujarati", "Bengali", "Tamil",
+         "Sinhala", "Mandarin", "Cantonese", "Chinese", "Korean", "Japanese", "Vietnamese", "Tagalog", "Filipino", "Spanish",
+         "Portuguese", "French", "Italian", "Polish", "Russian", "Ukrainian", "Somali", "Amharic", "Tigrinya", "Oromo",
+         "Swahili", "Turkish", "Kurdish", "Hungarian", "Greek", "Hebrew", "Yiddish", "Romanian", "Serbian", "Croatian",
+         "Bosnian", "Albanian", "Armenian", "Nepali", "Tibetan", "Thai", "Khmer", "Lao", "Burmese", "Malayalam", "Telugu",
+         "Kannada", "Marathi", "Haitian Creole", "Twi", "Yoruba", "Igbo", "Hausa", "Lingala", "Kinyarwanda", "Ojibwe",
+         "Anishinaabemowin", "Cree", "Oji-Cree", "Mohawk", "Inuktitut", "ASL", "American Sign Language", "LSQ"]
+LANG_RX = re.compile(r"\b(" + "|".join(re.escape(x) for x in sorted(LANGS, key=len, reverse=True)) + r")\b")
+LANG_CONTEXT = re.compile(r"(?i)(?:languages?|speak|spoken|available in|offered in|provided in|services? in|support in|"
+                          r"counsell?ing in|staff (?:who )?speak|interpret\w*|multilingual|in your language)[^.;]{0,160}")
+LANG_SPEAKING = re.compile(r"\b(" + "|".join(re.escape(x) for x in LANGS) + r")[- ]speaking\b")
+COST_RX = [(re.compile(r"(?i)\b(?:free of charge|at no (?:cost|charge)|no (?:cost|fee|charge)s?\b(?! for parking)|"
+                       r"(?:services?|programs?|counsell?ing|clinics?|meals?|support|help|it) (?:are|is) (?:all )?free\b|"
+                       r"\bfree (?:and confidential|legal|counsell?ing|services?|programs?|meals?|clinics?|support|help|"
+                       r"tax|food|groceries|dental|eye|wi-?fi|internet)\b)"), "Free"),
+           (re.compile(r"(?i)sliding[- ]scale"), "Sliding scale (based on income)"),
+           (re.compile(r"(?i)\bfees? (?:apply|may apply|are charged)|fee[- ]for[- ]service|\bthere is a (?:small )?fee\b"),
+            "Fees apply")]
+INTAKE_RX = [(re.compile(r"(?i)\bno referral(?:s)? (?:is |are )?(?:needed|required|necessary)|without a referral|"
+                         r"self[- ]referrals? (?:are )?(?:welcome|accepted)|you can refer yourself|refer yourself"),
+              "No referral needed: you can contact them yourself."),
+             (re.compile(r"(?i)\b(?:referral (?:is |from a [a-z ]+ is )?required|requires? a referral|must be referred|"
+                         r"by referral only|referrals? from (?:a |your )?(?:doctor|physician|health care provider))"),
+              "A referral is needed (for example from a doctor or worker)."),
+             (re.compile(r"(?i)\bwalk-ins? (?:are )?welcome|\bwalk-in (?:clinic|service|counsell?ing|hours|basis)|"
+                         r"\bdrop in any ?time|\bno appointment (?:is )?(?:needed|necessary|required)"), "Walk in, no appointment needed."),
+             (re.compile(r"(?i)\bby appointment(?: only)?\b|\bappointments? (?:are |is )?(?:required|necessary|needed)|"
+                         r"\bbook an appointment\b"), "By appointment: call or book first.")]
+
+
+def text_facts(df):
+    """languages, cost and how to get in, read from what the listing's own text already says (description, who it's
+    for, program name, the charity's CRA text), for listings that have none of these. Marked as read from the text."""
+    df["text_facts"] = None
+    text = (df.description.fillna("") + ". " + df.eligibility.fillna("") + ". " + df.program.fillna("") + ". " +
+            df.get("charity_programs", pd.Series("", index=df.index)).fillna(""))
+    n = {"languages": 0, "cost": 0, "application": 0}
+    for i in df.index:
+        t = text[i]
+        if len(t) < 12:
+            continue
+        got = []
+        if not filled(df.at[i, "languages"]):
+            found = []
+            for span in LANG_CONTEXT.findall(t):
+                found += [m for m in LANG_RX.findall(span)]
+            found += LANG_SPEAKING.findall(t)
+            found = [("Farsi" if x == "Persian" else "Filipino (Tagalog)" if x in ("Tagalog", "Filipino") else
+                      "ASL" if x == "American Sign Language" else x) for x in found]
+            found = list(dict.fromkeys(found))
+            if found and not (found == ["French"] and not re.search(r"(?i)\bfrench|francophone|en français", t)):
+                df.at[i, "languages"] = ", ".join(["English"] + [x for x in found if x != "English"]) \
+                    if not re.search(r"(?i)\bonly in\b", t) else ", ".join(found)
+                got.append("languages")
+        if not filled(df.at[i, "cost"]):
+            for rx, label in COST_RX:
+                if rx.search(t) and not re.search(r"(?i)toll[- ]free|barrier[- ]free", rx.search(t).group(0)):
+                    df.at[i, "cost"] = label
+                    got.append("cost")
+                    break
+        if not filled(df.at[i, "application"]):
+            notes = [label for rx, label in INTAKE_RX if rx.search(t)]
+            if notes and not ("No referral needed: you can contact them yourself." in notes and
+                              "A referral is needed (for example from a doctor or worker)." in notes):
+                df.at[i, "application"] = " ".join(dict.fromkeys(notes))
+                df.at[i, "application_source"] = "read from the listing's own description (verify)"
+                got.append("application")
+        for g in got:
+            n[g] += 1
+        if got:
+            df.at[i, "text_facts"] = ",".join(got)
+    print("read from listing text: " + ", ".join(f"{k} {v}" for k, v in n.items()))
+    return df
+
+
 def osm_hours_fill(con, df):
     """opening hours from OpenStreetMap for listings that have none: the same place (within 120 m) with a matching name"""
     if not has(con, "raw_osm_hours"):
@@ -1386,6 +1461,86 @@ def build_services(con, src):
                 need="community_hub", city=r.city_of_organization, eligibility="Older adults", last_updated=src.get("on_salc"),
                 is_toronto=int(is_toronto(r.city_of_organization)))
 
+    if has(con, "raw_tor_heat_relief"):  # air-conditioned and cool spaces the City lists for hot days
+        days = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+        for r in q(con, "select * from raw_tor_heat_relief").itertuples():
+            hrs = "; ".join(f"{d.capitalize()} {getattr(r, d + 'open')}-{getattr(r, d + 'close')}" for d in days
+                            if filled(getattr(r, d + "open", None)) and filled(getattr(r, d + "close", None)))
+            lat, lon = point(r.geometry)
+            kind = str(r.locationtypedesc or "").strip()
+            add(source_id="tor_heat_relief", name=str(r.locationname or "").strip(), program=f"Cool space on hot days ({kind.lower()})" if kind else "Cool space on hot days",
+                need="community_hub", address=r.address, city="Toronto", latitude=lat, longitude=lon, phone=r.phone, website=r.url,
+                hours=hrs or None, eligibility=r.eligibility if filled(r.eligibility) else "Anyone, during heat warnings and hot weather",
+                description=("Part of the City's Heat Relief Network: an air-conditioned or cool place to go in hot weather. "
+                             + (str(r.notes) if filled(r.notes) else "")).strip(),
+                cost="Free", tags="Heat relief", last_updated=src.get("tor_heat_relief"), is_toronto=1)
+
+    if has(con, "raw_tor_ltc"):  # long-term care homes (admission is arranged by Ontario Health atHome)
+        for r in q(con, "select * from raw_tor_ltc").itertuples():
+            lat, lon = point(r.geometry)
+            extras = [x for x, on in (("respite stays", r.respite), ("convalescent care", r.convalesce),
+                                      ("an adult day program", r.adult_day_program)) if str(on).strip() in ("1", "Yes", "Y")]
+            add(source_id="tor_ltc", name=str(r.name or "").strip(), program="Long-term care home", need="health",
+                address=r.address_full, city="Toronto", postal_code=r.postal_code, latitude=lat, longitude=lon,
+                phone=r.telephone if filled(r.telephone) else None,
+                description=f"Long-term care home with {r.beds} beds" + (f", offering {plain_list(extras)}." if extras else "."),
+                eligibility="Adults who need care and help with daily living around the clock",
+                application="Admission to long-term care is arranged by Ontario Health atHome: call 310-2222 (no area code).",
+                last_updated=src.get("tor_ltc"), is_toronto=1)
+
+    if has(con, "raw_tor_sexual_health"):  # one clinic over several rows: hours and services on the rows below its name
+        cur = None
+        for r in q(con, "select * from raw_tor_sexual_health").itertuples():
+            if filled(r.clinic_name):
+                if cur:
+                    add(**cur)
+                cur = dict(source_id="tor_sexual_health", name=str(r.clinic_name).strip(), program="Sexual health clinic",
+                           need="health", address=r.address, city="Toronto", phone=r.contact_number, hours_list=[],
+                           services=[], last_updated=src.get("tor_sexual_health"), is_toronto=1)
+            if not cur:
+                continue
+            for h in (r.operational_hours, r.unnamed_5):
+                if filled(h) and re.search(r"\d", str(h)):
+                    cur["hours_list"].append(str(h).strip())
+            if filled(r.services):
+                cur["services"].append(str(r.services).strip())
+        if cur:
+            add(**cur)
+        for row in rows:
+            if row.get("source_id") == "tor_sexual_health" and "hours_list" in row:
+                hl, sv = row.pop("hours_list"), row.pop("services")
+                row["hours"] = "; ".join(hl) or None
+                row["description"] = ("Services: " + plain_list([s[0].lower() + s[1:] if s[1:2].islower() else s for s in sv]) + ".") if sv else None
+                row["cost"] = "Free" if any("free" in s.lower() for s in sv) else None
+                row["tags"] = "Sexual health"
+
+    if has(con, "raw_on_salc_locations"):  # Seniors Active Living Centres, with their address and phone
+        for d in q(con, "select * from raw_on_salc_locations").to_dict("records"):
+            r = pd.Series(d)
+            city = str(r.city_ville or "").strip()
+            line2 = str(d.get("2nd_address_line") or "")  # the street, when line 1 names a building
+            addr = r.address if re.search(r"\d", str(r.address or "")) or not filled(line2) else line2
+            add(source_id="on_salc_locations", name=str(r.organization_name or "").strip(), program="Seniors Active Living Centre",
+                need="community_hub", address=addr, city=city, postal_code=r.postal_code_code_postale,
+                latitude=num(r.latitude), longitude=num(r.longitude), phone=r.phone_number, website=r.url_english,
+                eligibility="Older adults (usually 55 and over)",
+                description="Social, recreational and wellness programs for older adults, funded by the Government of Ontario.",
+                last_updated=src.get("on_salc_locations"), is_toronto=int(is_toronto(city)))
+
+    if has(con, "raw_adp_vendors"):  # where people get government-funded mobility, hearing and communication aids
+        adp = q(con, "select * from raw_adp_vendors")
+        for (vendor, addr, city), g in adp.groupby(["vendor", "address", "city"], dropna=False):
+            kinds = sorted(set(g.program_kind.dropna()))
+            devices = sorted(set(g.device.dropna()))[:8]
+            add(source_id="adp_vendors", name=str(vendor).strip(), program="Assistive Devices Program vendor: " + plain_list([k.lower() for k in kinds]),
+                need="disability", address=addr, city=city, postal_code=g.postal_code.iloc[0], phone=g.telephone.iloc[0],
+                email=g.e_mail.iloc[0] if "e_mail" in g else None,
+                description=f"Registered with Ontario's Assistive Devices Program (ADP) for {plain_list([d.lower() for d in devices])}."
+                if devices else "Registered with Ontario's Assistive Devices Program (ADP).",
+                eligibility="Ontario residents with a valid health card and a long-term physical disability; ADP usually pays 75% of the cost",
+                application="You need an assessment by an ADP-registered assessor (often a doctor, audiologist or therapist) first.",
+                last_updated=src.get("adp_vendors"), is_toronto=int(is_toronto(city)))
+
     if has(con, "submitted_programs"):  # new programs sent in by agencies through the site, approved by a person
         needs = dict(NEEDS)
         for r in q(con, "select * from submitted_programs where kind='program'").itertuples():
@@ -1475,6 +1630,7 @@ def build_services(con, src):
     df = place_context(con, df)
     df = osm_hours_fill(con, df)
     df = match_charities(con, df)
+    df = text_facts(df)
     df = apply_agency_updates(con, df)
     df = record_history(con, df)
     if "conflicts" not in df:

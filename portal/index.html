@@ -90,6 +90,7 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .legal{max-width:860px;padding-bottom:48px} .legal section{margin:0 0 22px} .legal h2{font-size:20px;margin:0 0 8px} .legal ul{padding-left:22px} .legal li{margin:4px 0} .legal .notice{margin-top:24px}
 .disagree{background:var(--mari-wash);border-radius:12px;padding:12px 16px;margin:12px 0;font-size:14.5px} .disagree p{margin:6px 0 2px} .disagree ul{margin:0;padding-left:18px} .disagree li span{color:var(--ink-4)}
 .hist{margin:4px 0;padding-left:20px;font-size:14.5px}
+.wasright{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:26px 0 6px;padding:14px 18px;background:var(--sand);border-radius:12px} .wasright span{font-weight:600;margin-right:4px}
 .transit{list-style:none;margin:0 0 6px;padding:0} .transit li{padding:4px 0}
 details.more-text summary{cursor:pointer;color:var(--brand);font-weight:600;padding:4px 0;margin-top:6px} details.more-text p{margin-top:6px;color:var(--ink-2)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -133,7 +134,7 @@ input::placeholder{color:var(--ink-5)}
 section.blk{padding-top:clamp(40px,4.5vw,72px)}
 .blk-head{margin-bottom:22px} .blk-head h2{font-family:var(--display);font-weight:800;font-size:clamp(26px,2.2vw,34px);letter-spacing:-.015em}
 .blk-head p{margin:6px 0 0;color:var(--ink-4);font-size:17px}
-.browse{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:32px;align-items:start}
+.browse{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:32px;align-items:stretch}
 .sitlist{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:8px;display:flex;flex-direction:column}
 .sitlist button{position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;text-align:left;border:0;background:none;border-radius:12px;padding:12px 16px 12px 20px;color:var(--ink)}
 .sitlist button b{font-size:16.5px;font-weight:700} .sitlist button small{grid-column:1;font-size:13.5px;color:var(--ink-3);line-height:1.35}
@@ -142,7 +143,7 @@ section.blk{padding-top:clamp(40px,4.5vw,72px)}
 .sitlist button.on{background:var(--brand-wash)} .sitlist button.on b{color:var(--brand)}
 .sitlist button.on::before{content:"";position:absolute;left:6px;top:12px;bottom:12px;width:4px;border-radius:4px;background:var(--mari)}
 .sitlist button.on .c{background:var(--brand);color:#fff}
-.subpanel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:30px 34px 34px;position:sticky;top:16px}
+.subpanel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px 34px 34px}
 .subpanel-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:6px}
 .subpanel-head h3{font-family:var(--display);font-weight:800;font-size:30px;letter-spacing:-.02em} .subpanel-head p{margin:4px 0 0;color:var(--ink-4)}
 .subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:0 36px}
@@ -160,8 +161,8 @@ section.blk{padding-top:clamp(40px,4.5vw,72px)}
 .season-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:24px 48px;margin-top:16px}
 .season a{text-decoration:none;color:var(--ink)} .season a h3{font-family:var(--display);font-weight:800;font-size:22px}
 .season a:hover h3{color:var(--brand)} .season p{margin:6px 0 0;color:var(--ink-3);font-size:15px}
-.steps{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:24px 40px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:30px 36px}
-.step{display:flex;gap:16px;align-items:flex-start}
+.steps{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:24px 40px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:30px 36px}
+.step{display:flex;gap:16px;align-items:flex-start} .steps>.btn{align-self:center}
 .step .n{font-family:var(--display);font-weight:800;font-size:44px;line-height:1;color:var(--brand);text-decoration:underline 5px var(--mari);text-underline-offset:8px}
 .step b{display:block;font-size:16px} .step span{color:var(--ink-3);font-size:15px}
 .also{display:grid;grid-template-columns:1fr 1fr;gap:20px}
@@ -292,7 +293,7 @@ details.suggest label{display:flex;flex-direction:column;gap:4px;font-size:13.5p
 .field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--ink-3)}
 .layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:32px;padding-top:24px;align-items:start}
 .panelled{position:sticky;top:16px}
-.fgroup{padding:16px 0;border-top:1px solid var(--line)} .fgroup:first-child{border-top:0;padding-top:0} .fgroup h3{font-size:14px;margin:0 0 8px}
+.fgroup{padding:16px 0;border-top:1px solid var(--line)} .fgroup:first-child,.sr+.fgroup{border-top:0;padding-top:0} .fgroup h3{font-size:14px;margin:0 0 8px}
 .opt{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:4px 0;font-size:15px;color:var(--ink-3);cursor:pointer}
 .opt input{accent-color:var(--brand);margin:0 9px 0 0} .opt span:first-child{display:flex;align-items:center} .opt .c{color:var(--ink-4);font-size:13.5px}
 .summary{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;color:var(--ink-3);font-size:15px} .summary b{color:var(--ink)}
@@ -499,6 +500,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   <section><h2>The short version</h2><ul>
     <li>You can search and read everything here without giving us any personal information.</li>
     <li>We do not use cookies, advertising or tracking, and we do not keep a log of what you search for.</li>
+    <li>If you answer <b>Was this information right?</b>, we keep only the answer and the listing it was about, with nothing about you.</li>
     <li>We only keep personal information that you choose to send us: a note through <b>Suggest an update</b>, or a job, program or correction sent through <b>For employers and organizations</b>.</li>
     <li>We never sell or share it, and we delete it on the schedule below.</li></ul></section>
   <section><h2>When you search</h2>
@@ -703,7 +705,7 @@ function home(){if(!TOPICS)return;
   if([10,11,0,1,2].includes(m))items.push(['Warm places to go','During cold weather alerts the City opens warming centres; call 311 to find one. Drop-ins and 24-hour respite are open all winter.','topic=housing.dropins']);
   if([10,11].includes(m))items.push(['Holiday meals and food','Community meals and food banks, many with extra hours through the holidays.','topic=food.meals']);
   if([0,1,2,3].includes(m))items.push(['Free tax clinics','Volunteer clinics for people with a modest income and a simple tax situation, from February to April.','topic=money.tax']);
-  if([5,6,7].includes(m))items.push(['Cooling and splash pads','Libraries and community centres are open, air-conditioned places to cool down.','topic=community.libraries']);
+  if([5,6,7].includes(m))items.push(['Cool places on hot days','Air-conditioned libraries, community centres and pools in the City’s Heat Relief Network.','topic=community.cooling']);
   if([3,4,5].includes(m))items.push(['Summer jobs for youth','Summer jobs, first jobs and paid training for young people.','topic=work.youth']);
   if([3,4,5,6].includes(m))items.push(['Summer camps','Day camps and summer programs for kids.','topic=family.camps']);
   items.push(['Free Wi-Fi and computers','Libraries and public places with free internet.','topic=community.wifi']);
@@ -879,6 +881,7 @@ function servicePage(d){
     ${r.charity_bn?row('About the organization',`<p><b>${esc(r.charity_name||r.name)}</b> is a registered charity${r.charity_category?` (${esc(r.charity_category.toLowerCase())})`:''}. Charity number ${esc(r.charity_bn)}.</p>${r.charity_programs&&r.description_source&&!/^CRA/.test(r.description_source)||r.charity_programs&&!r.description_source?`<details class="more-text"><summary>What they told the Canada Revenue Agency they do</summary><p>${esc(r.charity_programs)}</p></details>`:''}<p class="small">From the CRA's ${esc(r.charity_year||'')} List of charities.</p>`):''}
     ${r.has_availability&&r.available_units!=null?row('Space last night',`<p>${r.available_units>0?`<b>${fmt(r.available_units)} beds or rooms were empty</b>`:'<b>Full</b>'} at the City's 4 a.m. count on ${esc(dateText(r.last_updated))}. Beds change through the day and are given out by Central Intake.</p>`):''}
     ${tags.length?row('Topics',`<p>${tags.map(esc).join(' · ')}</p>`):''}
+    <div class="wasright" id="wasRight"><span>Was this information right?</span><button type="button" class="btn btn-line btn-sm" data-right="1">Yes</button><button type="button" class="btn btn-line btn-sm" data-right="0">No</button></div>
     <p class="src">From ${esc(srcText)}${dateText(r.last_updated)?`. Last updated ${dateText(r.last_updated)}`:''}. Services change: please call before you go.</p>
   </div>
   <aside><div class="contact"><div class="ct-head">Contact${r.km!=null?`<span>${r.km} km away</span>`:''}</div><div class="ct-body">
@@ -960,6 +963,11 @@ async function submitPage(q){const kind=['job','program','update'].includes(q.ki
       else{$('#sfErr').innerHTML=`<div class="errs" role="alert" tabindex="-1"><b>Please fix these:</b><ul>${(r.errors||['Something went wrong.']).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;$('#sfErr .errs').focus();b.disabled=false;b.textContent='Send for review'}}
     catch(_){$('#sfErr').innerHTML='<div class="errs" role="alert">Could not send. Please try again.</div>';b.disabled=false;b.textContent='Send for review'}}}
 function bindSuggest(r){
+  $$('#wasRight [data-right]').forEach(b=>b.onclick=()=>{const ok=b.dataset.right==='1';
+    fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:r.service_id,ok})}).catch(()=>{});
+    $('#wasRight').innerHTML=ok?'<span role="status">Thank you. That helps us know which listings are right.</span>'
+      :'<span role="status">Thank you. If you can, tell us what was wrong below.</span>';
+    if(!ok){const d=$('details.suggest');if(d){d.open=true;d.scrollIntoView({block:'center'});const s=d.querySelector('select');if(s)s.focus()}}});
   $$('[data-open-suggest]').forEach(a=>a.onclick=e=>{e.preventDefault();const d=$('details.suggest');if(d){d.open=true;d.scrollIntoView({block:'center'});const s=d.querySelector('select');if(s)s.focus()}});
   const f=$('#suggestForm');if(!f)return;f.onsubmit=e=>{e.preventDefault();
   fetch('/api/suggest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:r.service_id,name:r.name,what:f.what.value,details:f.details.value,contact:f.contact.value})})

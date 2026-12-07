@@ -49,7 +49,7 @@ SITUATIONS = [
         ("training", "Training and certificates", "Free courses, licences and certificates for work.", ["education_training", "employment"], r"training|certific|apprentic|skills|trades|licen[cs]e"),
         ("newcomers", "Jobs for newcomers", "Bridging programs, mentoring and workplace English.", ["employment", "settlement_newcomer"], r"newcomer|bridging|internationally|immigra|mentor"),
         ("youth", "Youth employment", "Summer jobs, first jobs and paid training for young people.", ["employment"], r"youth|young|student|summer"),
-        ("disability", "Working with a disability", "Job coaching and ODSP employment supports.", ["employment", "disability"], r"disabilit|odsp|accessib|spinal|deaf|blind"),
+        ("disability", "Working with a disability", "Job coaching and ODSP employment supports.", ["employment", "disability"], r"disabilit|odsp|accessib|spinal|deaf|blind @not:assistive devices program|long-term care"),
     ]),
     ("legal", "Legal help", "Free legal clinics and advice", ["legal"], None, [
         ("clinics", "Community legal clinics", "Free legal help for people with low incomes.", None, r"legal (clinic|services)|community legal|legal aid"),
@@ -80,12 +80,14 @@ SITUATIONS = [
     ]),
     ("disability", "Disability support", "Services for people with disabilities", ["disability"], None, [
         ("services", "Disability services", "Programs and support for people with disabilities.", None, None),
-        ("work", "Employment supports", "Job coaching and ODSP employment supports.", ["disability", "employment"], r"disabilit|odsp|accessib|deaf|blind|autis|spinal"),
+        ("work", "Employment supports", "Job coaching and ODSP employment supports.", ["disability", "employment"], r"disabilit|odsp|accessib|deaf|blind|autis|spinal @not:assistive devices program|long-term care"),
         ("housing", "Accessible housing", "Wheelchair-accessible and modified units.", ["housing_shelter"], r"wheelchair|accessible units|modified unit"),
+        ("devices", "Mobility, hearing and communication aids", "Where to get wheelchairs, walkers, hearing aids and more through Ontario's Assistive Devices Program.", ["disability"], r"assistive devices program|mobility aid|hearing aid|communication aid|wheelchair"),
     ]),
     ("community", "Community, learning and recreation", "Community centres, libraries and classes", ["community_hub", "education_training"], None, [
         ("centres", "Community and recreation centres", "Programs, drop-ins and spaces for everyone.", ["community_hub"], r"recreation|community cent|neighbourhood|hub"),
         ("libraries", "Libraries", "Free computers, Wi-Fi, programs and help.", None, r"library"),
+        ("cooling", "Cool places on hot days", "Air-conditioned libraries, community centres and pools in the City's Heat Relief Network.", None, r"heat relief|cool space"),
         ("wifi", "Free Wi-Fi", "Public places with free internet.", None, r"wi-?fi"),
         ("seniors", "Seniors' centres", "Active living centres and programs for older adults.", None, r"senior|older adult|active living"),
         ("learning", "Adult learning", "Literacy, high school credits and adult education.", ["education_training"], r"literacy|adult (learning|education|high)|credit|tutor|learning centre"),

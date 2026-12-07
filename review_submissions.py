@@ -10,6 +10,7 @@ verified. Jobs, new programs and corrections all follow the same rule.
     python -I review_submissions.py approve R-1A2B3C --verified "how you checked it"
     python -I review_submissions.py reject R-1A2B3C "reason"
     python -I review_submissions.py revert R-1A2B3C "reason"   take back an approval; the next rebuild restores the sources
+    python -I review_submissions.py feedback                listings people said were wrong, most first (check these first)
     python -I review_submissions.py purge                   apply the retention rules in the privacy notice (run weekly)
 
 Then rebuild (python -I normalize.py) for approvals and reverts to show on the site.
@@ -100,6 +101,27 @@ def show(x, con):
         print(f"\n  review: {x['review']}")
 
 
+def feedback():
+    """'Was this right?' answers per listing: the ones most often marked wrong first"""
+    import json
+    f = ROOT / "data" / "feedback.jsonl"
+    if not f.exists():
+        print("no answers yet")
+        return
+    tally = {}
+    for line in f.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        x = json.loads(line)
+        t = tally.setdefault(x.get("key") or x["service_id"], {"name": x.get("name"), "id": x["service_id"], "yes": 0, "no": 0, "last": ""})
+        t["yes" if x["right"] else "no"] += 1
+        t["last"] = max(t["last"], x["at"])
+    rows = sorted(tally.values(), key=lambda t: (-t["no"], -(t["no"] / max(1, t["yes"] + t["no"]))))
+    print("  no  yes  listing (page #/service/<id>)")
+    for t in rows[:40]:
+        print(f"  {t['no']:3} {t['yes']:4}  {t['name']}  #/service/{t['id']}  last answer {t['last'][:10]}")
+
+
 def purge(items, now=None):
     """the retention promised in the privacy notice: contact details of decided submissions are removed after 180 days,
     rejected and reverted submissions are deleted after 180 days, 'Suggest an update' notes after 365 days"""
@@ -146,6 +168,8 @@ def main(argv):
         return
     if cmd == "purge":
         return purge(items)
+    if cmd == "feedback":
+        return feedback()
     x = find(items, argv[1])
     if cmd == "show":
         show(x, con)

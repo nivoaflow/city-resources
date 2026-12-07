@@ -186,6 +186,43 @@ def load_ontario(source_id: str, pkg: str, pick, header_row: int | None = 0):
     return df, info
 
 
+def load_tor_sexual_health():
+    """Toronto Public Health's list of sexual health clinics (a spreadsheet, one clinic over several rows).
+    Kept as published; normalize.py puts each clinic's rows together."""
+    meta = toronto_pkg("sexual-health-clinic-locations-hours-and-services")
+    r = next(x for x in meta["resources"] if (x.get("format") or "").upper() in ("CSV", "XLSX", "XLS"))
+    b = http_bytes(r["url"])
+    save_raw("tor_sexual_health", Path(urllib.parse.urlparse(r["url"]).path).name, b)
+    df = read_csv_bytes(b) if (r.get("format") or "").upper() == "CSV" else pd.read_excel(io.BytesIO(b), dtype=str)
+    df.columns = [re.sub(r"\W+", "_", str(c).strip().lower()).strip("_") or f"col{i}" for i, c in enumerate(df.columns)]
+    return df, {"landing_url": f"https://open.toronto.ca/dataset/sexual-health-clinic-locations-hours-and-services/",
+                "download_url": r["url"], "licence": meta.get("license_title"), "update_frequency": meta.get("refresh_rate"),
+                "publisher_last_updated": (meta.get("last_refreshed") or "")[:10], "publisher": "Toronto Public Health",
+                "retired": bool(meta.get("is_retired"))}
+
+
+def load_adp_vendors():
+    """Vendors registered with Ontario's Assistive Devices Program (ADP), where people can get government-funded
+    mobility aids, hearing aids and communication aids. One row per vendor location and kind of device."""
+    frames, last = [], ""
+    for pkg, kind in (("mobility-aid-vendors", "Mobility aids"), ("hearing-device-vendors", "Hearing aids"),
+                      ("communication-aid-vendors", "Communication aids")):
+        df, info = load_ontario("adp_vendors", pkg, lambda r: (r.get("format") or "").upper() == "CSV")
+        df = df.rename(columns=lambda c: str(c).strip().lower().replace(" ", "_").replace("-", "_"))
+        df["program_kind"] = kind
+        frames.append(df)
+        last = max(last, info.get("publisher_last_updated") or "")
+        time.sleep(0.5)
+    df = pd.concat(frames, ignore_index=True)
+    for c in ("telephone", "e_mail"):  # the published file wraps them in links
+        if c in df:
+            df[c] = df[c].astype(str).str.replace(r"<[^>]+>", "", regex=True).str.strip().replace({"nan": None})
+    return df, {"landing_url": f"{ONT}/dataset/mobility-aid-vendors", "download_url": "ADP vendor lists (mobility, hearing, communication)",
+                "licence": "Open Government Licence - Ontario", "update_frequency": "As published",
+                "publisher_last_updated": last, "publisher": "Ontario Ministry of Health (Assistive Devices Program)",
+                "retired": False}
+
+
 def load_jobbank():
     pkg = "ea639e28-c0fc-48bf-b5dd-b8899bd43072"
     meta = http_json(f"https://open.canada.ca/data/api/3/action/package_show?id={pkg}")["result"]
@@ -1723,6 +1760,16 @@ SOURCES = [
     ("opp_triec", "TRIEC Mentoring Partnership partners", "directory", "settlement_newcomer", load_triec_partners, ""),
     ("inc_cra_tax_clinics", "CRA free tax clinics (Toronto, seasonal)", "directory", "income_financial", load_cra_tax_clinics, ""),
     ("mh_city_lines", "Crisis and support lines (City of Toronto list)", "directory", "mental_health_addictions", load_city_mh_lines, ""),
+    ("on_salc_locations", "Seniors Active Living Centre locations (Ontario)", "directory", "community_hub",
+     lambda: load_ontario("on_salc_locations", "seniors-active-living-centre-locations", lambda r: (r.get("format") or "").upper() == "CSV"), ""),
+    ("adp_vendors", "Assistive Devices Program vendors: mobility, hearing and communication aids (Ontario)", "directory",
+     "disability", load_adp_vendors, ""),
+    ("tor_heat_relief", "Air-conditioned and cool spaces: Heat Relief Network (City of Toronto)", "directory", "community_hub",
+     lambda: load_toronto("tor_heat_relief", "air-conditioned-and-cool-spaces-heat-relief-network"), "seasonal"),
+    ("tor_ltc", "Long-term care homes (City of Toronto list)", "directory", "health",
+     lambda: load_toronto("tor_ltc", "long-term-care-locations-city-operated"), ""),
+    ("tor_sexual_health", "Sexual health clinics: locations, hours and services (Toronto Public Health)", "directory", "health",
+     load_tor_sexual_health, "published 2019"),
     ("on_salc", "Seniors Active Living Centre programs (Ontario)", "directory", "community_hub",
      lambda: load_ontario("on_salc", "seniors-active-living-centres-programs-in-ontario", lambda r: "salc_funding_opendata_english" in r.get("url", "")), ""),
 ]
