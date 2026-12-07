@@ -117,10 +117,33 @@ def _range(text: str):
     return [f"{h1:02d}:{m1:02d}", f"{h2:02d}:{m2:02d}"]
 
 
+OSM_DAY = {"Mo": "Mon", "Tu": "Tue", "We": "Wed", "Th": "Thu", "Fr": "Fri", "Sa": "Sat", "Su": "Sun"}
+
+
+def from_osm(text: str) -> str:
+    """OpenStreetMap / schema.org opening hours ('Mo-Fr 09:00-17:00; Sa 10:00-14:00; PH off') in the words this
+    parser reads ('Mon-Fri 09:00-17:00; Sat 10:00-14:00'). Public-holiday and school-holiday rules are dropped."""
+    segs = []
+    for seg in re.split(r"\s*;\s*", text.strip()):
+        if not seg or re.match(r"(?i)^(PH|SH)\b", seg):
+            continue
+        seg = re.sub(r"\b(Mo|Tu|We|Th|Fr|Sa|Su)\b", lambda m: OSM_DAY[m.group(1)], seg)
+        seg = re.sub(r"\b(off|closed)\b", "closed", seg, flags=re.I)
+        seg = re.sub(r",\s*PH\b.*$", "", seg)
+        segs.append(seg)
+    return "; ".join(segs)
+
+
+def looks_osm(text: str) -> bool:
+    return bool(re.search(r"\b(Mo|Tu|We|Th|Fr|Sa|Su)\b", text or "")) and bool(re.search(r"\b\d\d:\d\d-\d\d:\d\d\b", text or ""))
+
+
 @lru_cache(maxsize=20000)
 def parse_hours(text: str | None) -> dict:
     if not text or not text.strip():
         return {"kind": "none", "week": {}, "note": ""}
+    if looks_osm(text):
+        text = from_osm(text)
     segs = []
     for seg in re.split(r"\s*;\s*", " ".join(text.split())):  # the same hours are sometimes listed twice
         if seg and seg not in segs:

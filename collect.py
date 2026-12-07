@@ -1357,6 +1357,55 @@ def load_tor_address_points():
     return df[keep] if keep else df, info
 
 
+def load_osm_hours():
+    """Named places in Toronto with opening hours in OpenStreetMap (community-mapped, ODbL), from one Overpass query.
+    Shops, restaurants and similar are left out; normalize.py matches the rest to listings by place and name."""
+    q = ('[out:json][timeout:180];(nwr["opening_hours"]["name"][!"shop"]'
+         '["amenity"!~"^(restaurant|cafe|fast_food|bar|pub|ice_cream|fuel|bank|atm|parking|car_wash|pharmacy|nightclub)$"]'
+         '(43.58,-79.64,43.86,-79.11);nwr["opening_hours"]["name"]["shop"~"^(charity|second_hand)$"](43.58,-79.64,43.86,-79.11););'
+         'out center tags;')
+    b, last = None, None
+    for server in ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+                   "https://maps.mail.ru/osm/tools/overpass/api/interpreter"):
+        try:
+            req = urllib.request.Request(server, data=urllib.parse.urlencode({"data": q}).encode(),
+                                         headers={"User-Agent": "city-resources-research/0.2 (Toronto help directory; one query per refresh)"})
+            with urllib.request.urlopen(req, timeout=240) as r:
+                b = r.read()
+            if not b.lstrip().startswith(b"{"):  # an error page sent as a normal answer
+                raise ValueError(f"{server} answered with an error page")
+            break
+        except Exception as e:  # a busy public server: try the next one
+            b = None
+            last = e
+            time.sleep(5)
+    if b is None:
+        raise last
+    save_raw("osm_hours", "overpass.json", b)
+    skip_amenity = {"restaurant", "cafe", "bar", "pub", "fast_food", "ice_cream", "nightclub", "fuel", "car_wash",
+                    "car_rental", "bank", "atm", "parking", "bicycle_rental", "cinema", "theatre", "casino", "vending_machine",
+                    "post_box", "charging_station", "marketplace", "pharmacy", "veterinary", "bureau_de_change", "money_transfer"}
+    rows = []
+    for e in json.loads(b).get("elements", []):
+        t = e.get("tags") or {}
+        if t.get("shop") and t.get("shop") not in ("charity", "second_hand"):
+            continue
+        if t.get("amenity") in skip_amenity or t.get("tourism") or t.get("craft") or t.get("leisure") in ("fitness_centre", "sports_centre") and not t.get("operator"):
+            continue
+        lat = e.get("lat") or (e.get("center") or {}).get("lat")
+        lon = e.get("lon") or (e.get("center") or {}).get("lon")
+        if lat is None:
+            continue
+        rows.append(dict(osm_id=f"{e['type']}/{e['id']}", name=t.get("name"), latitude=lat, longitude=lon,
+                         opening_hours=t.get("opening_hours"), kind=t.get("amenity") or t.get("office") or t.get("healthcare")
+                         or t.get("social_facility") or t.get("leisure") or t.get("shop") or "",
+                         website=t.get("website") or t.get("contact:website"), phone=t.get("phone") or t.get("contact:phone"),
+                         street=" ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x) or None))
+    return pd.DataFrame(rows), info_for("https://www.openstreetmap.org/copyright", "Overpass API: named places with opening_hours, Toronto",
+                                        "Open Database Licence (ODbL) - (c) OpenStreetMap contributors", "Live (on each run)",
+                                        "OpenStreetMap contributors", "used only to add opening hours to listings")
+
+
 def load_tor_neighbourhoods():
     """City of Toronto's 158 social planning neighbourhoods (boundaries), to say which neighbourhood a place is in."""
     df, info = load_toronto("tor_neighbourhoods", "neighbourhoods", ["Neighbourhoods"])
@@ -1648,6 +1697,7 @@ SOURCES = [
      lambda: load_toronto("tor_washrooms", "corporate-real-estate-management-portfolio-washrooms", ["CREM Public Washrooms"]), ""),
     ("tor_address_points", "Address points (City of Toronto) - geocoding reference", "reference", "", load_tor_address_points, ""),
     ("tor_neighbourhoods", "Neighbourhoods (City of Toronto, 158) - boundaries", "reference", "", load_tor_neighbourhoods, ""),
+    ("osm_hours", "Opening hours from OpenStreetMap (Toronto)", "reference", "", load_osm_hours, "matched to listings by place and name"),
     ("tor_wards", "City wards (City of Toronto, 25) - boundaries", "reference", "", load_tor_wards, ""),
     ("ttc_stops", "TTC stops and stations (TTC GTFS)", "reference", "", load_ttc_stops, "nearest station and stop for each place"),
     ("on_hospitals", "General hospital locations (Ontario)", "directory", "health",

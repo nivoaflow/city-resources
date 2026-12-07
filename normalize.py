@@ -704,6 +704,42 @@ def place_context(con, df):
     return df
 
 
+def osm_hours_fill(con, df):
+    """opening hours from OpenStreetMap for listings that have none: the same place (within 120 m) with a matching name"""
+    if not has(con, "raw_osm_hours"):
+        return df
+    import math
+    osm = q(con, "select name, latitude, longitude, opening_hours from raw_osm_hours where opening_hours is not null")
+    stop = {"the", "of", "and", "for", "toronto", "centre", "center", "inc", "services", "service", "community", "&"}
+    words = lambda n: {w for w in re.findall(r"[a-z0-9']+", str(n or "").lower()) if w not in stop and len(w) > 1}
+    cell = {}
+    for k, (la, lo) in enumerate(zip(osm.latitude, osm.longitude)):
+        cell.setdefault((round(la * 200), round(lo * 200)), []).append(k)
+    n = 0
+    need = df.hours.map(lambda h: not filled(h)) & df.latitude.notna()
+    for i in df.index[need]:
+        lat, lon = float(df.at[i, "latitude"]), float(df.at[i, "longitude"])
+        mine = words(df.at[i, "name"]) | words(str(df.at[i, "name"]).split(" - ")[0])
+        if not mine:
+            continue
+        kx = math.cos(math.radians(lat)) * 111_320
+        best = None
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1):
+                for k in cell.get((round(lat * 200) + a, round(lon * 200) + b), []):
+                    m = math.hypot((osm.latitude[k] - lat) * 110_540, (osm.longitude[k] - lon) * kx)
+                    theirs = words(osm.name[k])
+                    overlap = len(mine & theirs) / max(1, min(len(mine), len(theirs)))
+                    if m <= 120 and theirs and overlap >= 0.6 and (best is None or (overlap, -m) > best[0]):
+                        best = ((overlap, -m), k)
+        if best:
+            df.at[i, "hours"] = osm.opening_hours[best[1]]
+            df.at[i, "hours_source"] = "OpenStreetMap (community-mapped, verify)"
+            n += 1
+    print(f"hours from OpenStreetMap: {n} listings")
+    return df
+
+
 def _sentence_case(s):
     """THE CHARITY'S TEXT IN CAPITALS -> 'The charity's text in capitals', keeping place names and acronyms"""
     s = re.sub(r"\s+", " ", str(s or "")).strip()
@@ -1329,6 +1365,7 @@ def build_services(con, src):
     df, filled_n = fill_contacts(df)
     print(f"contact details filled from matching listings: {filled_n}")
     df = place_context(con, df)
+    df = osm_hours_fill(con, df)
     df = match_charities(con, df)
     df = apply_agency_updates(con, df)
     df.to_sql("services", con, if_exists="replace", index_label="service_id")

@@ -572,7 +572,8 @@ function stateHTML(r){ // one line: open / closed / not published
   if(!r.hours)return'<span class="state none">Hours not published · call to ask</span>';
   if(!readable(r.schedule))return`<span class="state shut">${esc(String(r.hours).slice(0,70))}</span>`;
   const st=status(r.schedule);return`<span class="state ${st.open?'open':'shut'}"><span class="dot"></span>${st.open?'Open now':'Closed'}${st.text?' · '+esc(st.text):''}</span>`}
-const autoHours=r=>(r.hours_source||'').startsWith('agency website');
+const autoHours=r=>/^(agency website|OpenStreetMap)/.test(r.hours_source||'');
+const hoursFrom=r=>/^OpenStreetMap/.test(r.hours_source||'')?'Hours from OpenStreetMap, mapped by volunteers.':/^confirmed/.test(r.hours_source||'')?'':'Hours read from their website.';
 
 /* ---------- routing ---------- */
 function parse(){const h=location.hash.replace(/^#\/?/,'');const [path,qs]=h.split('?');const q=Object.fromEntries(new URLSearchParams(qs||''));
@@ -760,7 +761,7 @@ function card(r,n){
   const progLine=plist.length?`<div class="progs"><b>${plist.length+1} services here:</b> ${plist.slice(0,3).map(p=>hit.includes(p)?`<span class="m">${esc(p)}</span>`:esc(p)).join(' · ')}${plist.length>3?` · +${plist.length-3} more`:''}</div>`:'';
   const note=avail?`<div class="note">${r.available_units>0?`<span class="ok">${fmt(r.available_units)} beds or rooms empty</span>`:'<span class="full">Full</span>'} at the City's 4 a.m. count, ${esc(dateText(r.last_updated))}</div>`
     :old?`<div class="note">Last confirmed ${esc(dateText(r.last_updated)||'over two years ago')}. Please call before you go.</div>`
-    :autoHours(r)&&r.hours?'<div class="note">Hours read from their website. Please call to confirm.</div>':'';
+    :autoHours(r)&&r.hours?`<div class="note">${hoursFrom(r)} Please call to confirm.</div>`:'';
   const dir=dirURL(r);
   return `<article class="card" id="c${r.service_id}" data-id="${r.service_id}">
     <div class="eyebrow">${r.latitude?`<span class="pin">${n}</span>`:''}<span>${esc(kindOf(r))}${dist?' · '+dist:''}${r.neighbourhood?' · '+esc(r.neighbourhood):''}</span></div>
@@ -804,7 +805,7 @@ function servicePage(d){
   const tags=[...new Set((r.tags||'').split(';').map(t=>t.trim()).filter(Boolean))];
   const row=(h,b)=>b?`<section class="row"><h2>${h}</h2><div>${b}</div></section>`:'';
   const hrs=!r.hours?'<p class="muted">Not published. Please call to ask before you go.</p>'
-    :readable(s)?hoursTable(s)+(s.note?`<p class="small">As listed: ${esc(s.note)}</p>`:'')+(autoHours(r)?'<p class="small">Read from their website. Please call to confirm.</p>':'')
+    :readable(s)?hoursTable(s)+(s.note?`<p class="small">As listed: ${esc(s.note)}</p>`:'')+(autoHours(r)?`<p class="small">${hoursFrom(r)} Please call to confirm.</p>`:'')
     :`<p>${esc(r.hours)}</p>`;
   const craNote=src=>/^CRA/.test(src||'')?`<p class="small">From their charity return to the Canada Revenue Agency (${esc(src.match(/\d{4}/)?.[0]||'')}).</p>`:'';
   const webNote=(src,what)=>{if(craNote(src))return craNote(src);
