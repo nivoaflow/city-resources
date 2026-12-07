@@ -46,6 +46,17 @@ nav.main a{color:#E9DDED;text-decoration:none;font-weight:500;font-size:15px;pad
 nav.main a:hover{background:rgba(255,255,255,.12);color:#fff} nav.main a.on{color:var(--ink);background:var(--mari)}
 .exit{border:2px solid #fff;background:transparent;color:#fff;border-radius:999px;padding:9px 18px;font-weight:600;font-size:14px}
 .exit:hover{background:#fff;color:var(--brand)}
+/* find a place by name, in the header on every page */
+.namefind{position:relative;flex:0 1 380px;margin-left:8px}
+.namefind input{width:100%;height:42px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:15px;padding:0 16px 0 42px}
+.namefind input::placeholder{color:#E9DDED} .namefind input:focus{outline:none;background:#fff;color:var(--ink);border-color:#fff;box-shadow:0 0 0 3px var(--mari)}
+.namefind .ico{position:absolute;left:15px;top:12px;width:18px;height:18px;stroke:#E9DDED;pointer-events:none} .namefind input:focus+.ico,.namefind:focus-within .ico{stroke:var(--ink-4)}
+.nf-list{position:absolute;z-index:50;left:0;right:0;top:48px;background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:14px;box-shadow:0 14px 40px rgba(34,26,38,.18);padding:6px;list-style:none;margin:0;min-width:420px}
+.nf-list li{display:block;padding:10px 12px;border-radius:10px;cursor:pointer}
+.nf-list li b{display:block;font-weight:600;font-size:15px;line-height:1.3} .nf-list li small{display:block;color:var(--ink-4);font-size:13.5px;margin-top:2px}
+.nf-list li.on,.nf-list li:hover{background:var(--brand-wash)} .nf-list li.all{border-top:1px solid var(--line-soft);margin-top:4px;color:var(--brand);font-weight:600;font-size:14.5px}
+.nf-list li.none{color:var(--ink-4);cursor:default} .nf-list li.none:hover{background:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 main{min-height:60vh;padding-bottom:72px}
 .page{display:none} .page.on{display:block}
@@ -254,6 +265,9 @@ details.suggest label{display:flex;flex-direction:column;gap:4px;font-size:13.5p
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .tag{font-size:13px;font-weight:500;border-radius:999px;padding:2px 10px;background:var(--sand);color:var(--ink-3)}
 .tag.remote{background:var(--brand-wash);color:var(--brand)} .tag.pay{background:var(--amber-wash);color:var(--amber)}
+.job .pay{margin-top:10px;font-weight:700;font-size:17px;color:var(--ink)} .job .pay.none{font-weight:500;font-size:14.5px;color:var(--ink-4)}
+.facts{display:flex;flex-wrap:wrap;gap:8px 26px;margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line-soft);font-size:14.5px}
+.facts dt{color:var(--ink-4);font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em} .facts dd{margin:2px 0 0;color:var(--ink-2)}
 .job .side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right}
 .job .when{color:var(--ink-4);font-size:14px} .job .src{color:var(--ink-5);font-size:13px}
 .credit{color:var(--ink-4);font-size:14px;margin-top:16px}
@@ -302,6 +316,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
 @media (max-width:860px){
   header.top .wrap{flex-wrap:wrap;gap:8px 12px;padding:12px 0} .brand{font-size:18px} nav.main{order:3;width:100%;margin-left:-14px;overflow-x:auto}
   .exit{margin-left:auto;padding:7px 14px}
+  .namefind{order:4;flex:1 1 100%;margin:0 0 4px} .nf-list{min-width:0}
   .safety .wrap{gap:2px 16px;font-size:13px}
   .sentence{padding:18px} .sentence .go{width:100%} .sentence .go .btn{width:100%}
   .res,.layout{grid-template-columns:1fr} .fpanel,.panelled{position:static;max-height:none}
@@ -321,6 +336,10 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
 </div></div>
 <header class="top"><div class="wrap">
   <a class="brand" href="#/">Toronto Help Directory</a>
+  <form class="namefind" id="nameFind" role="search" autocomplete="off"><label class="sr" for="nf">Find a place by name</label>
+    <input id="nf" type="search" placeholder="Find a place by name" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nfList">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <ul class="nf-list" id="nfList" role="listbox" aria-label="Places" hidden></ul></form>
   <nav class="main" aria-label="Main">
     <a href="#/" data-r="home">Find help</a><a href="#/jobs" data-r="jobs">Jobs</a><a href="#/programs" data-r="programs">Programs</a><a href="#/about" data-r="about">About</a>
   </nav>
@@ -333,7 +352,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
     <div class="eyebrow" id="heroCount">Free and low-cost help in Toronto</div>
     <h1>Tell us what's going on. We'll find who can help nearby.</h1>
     <form class="sentence" data-sentence></form>
-    <div class="alts"><button type="button" data-locate>Use my location</button><a href="#/start">Not sure? Answer 3 quick questions</a></div>
+    <div class="alts"><button type="button" data-locate>Use my location</button><a href="#/start">Not sure? Answer 3 quick questions</a><button type="button" id="byName">Know the name? Find a place by name</button></div>
   </div>
   <div class="wrap">
     <section class="blk"><div class="blk-head"><h2>Start with what's happening</h2><p>Pick the closest match. Each one opens the kinds of help people usually look for.</p></div>
@@ -506,6 +525,30 @@ function route(){const {path,q}=parse();const page=['home','start','search','ser
   if(page==='jobs')loadJobs(q); if(page==='programs')loadPrograms(); if(page==='about')loadAbout();}
 window.addEventListener('hashchange',route);
 
+/* ---------- find a place by name (header, every page) ---------- */
+(function(){const f=$('#nameFind'),inp=$('#nf'),list=$('#nfList');let items=[],on=-1,timer=0,seq=0;
+  const close=()=>{list.hidden=true;inp.setAttribute('aria-expanded','false');on=-1};
+  const all=()=>{const v=inp.value.trim();if(!v)return;close();inp.blur();go('search',{name:v})};
+  const pick=i=>{const x=items[i];if(!x)return all();close();inp.value='';inp.blur();go('service/'+x.service_id)};
+  const mark=()=>[...list.children].forEach((li,i)=>{li.classList.toggle('on',i===on);li.setAttribute('aria-selected',i===on)});
+  const draw=(d,v)=>{items=d.items||[];on=-1;
+    list.innerHTML=(items.length?items.map((x,i)=>`<li role="option" id="nf${i}" data-i="${i}"><b>${esc(x.name)}</b><small>${esc([addrText(x),x.via&&x.via!==x.name?'Includes '+x.via:'',x.programs>1?x.programs+' services':''].filter(Boolean).join(' · '))}</small></li>`).join('')
+      :`<li class="none">No place called “${esc(v)}”. Try part of the name.</li>`)
+      +(d.total>items.length?`<li class="all" role="option" data-i="all">See all ${fmt(d.total)} places named “${esc(v)}” →</li>`:'');
+    list.hidden=false;inp.setAttribute('aria-expanded','true');
+    [...list.querySelectorAll('li[data-i]')].forEach(li=>li.onmousedown=e=>{e.preventDefault();li.dataset.i==='all'?all():pick(+li.dataset.i)})};
+  inp.oninput=()=>{clearTimeout(timer);const v=inp.value.trim();if(v.length<2)return close();
+    timer=setTimeout(()=>{const my=++seq;api('/api/names',{q:v}).then(d=>{if(my===seq&&inp.value.trim()===v)draw(d,v)}).catch(close)},140)};
+  inp.onkeydown=e=>{const n=list.children.length;
+    if(e.key==='ArrowDown'&&!list.hidden){e.preventDefault();on=(on+1)%n;mark()}
+    else if(e.key==='ArrowUp'&&!list.hidden){e.preventDefault();on=(on-1+n)%n;mark()}
+    else if(e.key==='Escape'){close()}
+    else if(e.key==='Enter'){e.preventDefault();const li=list.children[on];if(on>=0&&li&&li.dataset.i&&li.dataset.i!=='all')pick(+li.dataset.i);else all()}};
+  inp.onblur=()=>setTimeout(close,120); window.addEventListener('hashchange',close);
+  f.onsubmit=e=>{e.preventDefault();all()};
+  const by=$('#byName');if(by)by.onclick=()=>{inp.focus();inp.scrollIntoView({block:'nearest'})};
+})();
+
 /* ---------- the sentence search: "I need help with [topic] near [place]" ---------- */
 let coords=null;
 function sentenceHTML(q){
@@ -578,7 +621,7 @@ function runSearch(q,more){
   if(!TOPICS)return; lastQ=q; offset=more?offset+20:0;
   bindSentence($('#p-search [data-sentence]'),q);
   const t=q.topic?(SUB[q.topic]||SIT[q.topic]):null, sit=q.topic?SIT[q.topic.split('.')[0]]:null;
-  $('#crumbs').innerHTML=`<a href="#/">Find help</a>${sit?` / <a href="#/search?topic=${sit.id}">${esc(sit.label)}</a>`:''}${t&&t!==sit?` / ${esc(t.label)}`:''}`;
+  $('#crumbs').innerHTML=q.name?`<a href="#/">Find help</a> / Search by name`:`<a href="#/">Find help</a>${sit?` / <a href="#/search?topic=${sit.id}">${esc(sit.label)}</a>`:''}${t&&t!==sit?` / ${esc(t.label)}`:''}`;
   const hasLoc=!!(q.near||q.lat);
   const set=(k,v)=>{const n={...q};if(v)n[k]=v;else delete n[k];go('search',n)};
   [['#fOpen','open'],['#fHours','hours'],['#fFree','free']].forEach(([s,k])=>{$(s).checked=q[k]==='1';$(s).onchange=()=>set(k,$(s).checked?'1':'')});
@@ -587,12 +630,12 @@ function runSearch(q,more){
   $$('#sortSeg button').forEach(b=>{b.classList.toggle('on',b.dataset.v===curSort);b.onclick=()=>{if(b.dataset.v===''&&!hasLoc)return askLocation({...q,sort:''});set('sort',b.dataset.v)}});
   $$('#withinSeg button').forEach(b=>{b.classList.toggle('on',(q.within||'')===b.dataset.v);b.onclick=()=>{if(b.dataset.v&&!hasLoc)return askLocation({...q,within:b.dataset.v});set('within',b.dataset.v)}});
   $('#distHint').hidden=hasLoc;$('#distHint').className='hint';$('#distHint').textContent='Add a postal code or address to sort by distance.';
-  $('#resetFilters').onclick=()=>{const n={};['topic','sit','q','near','lat','lon'].forEach(k=>{if(q[k])n[k]=q[k]});go('search',n)};
+  $('#resetFilters').onclick=()=>{const n={};['topic','sit','q','name','near','lat','lon'].forEach(k=>{if(q[k])n[k]=q[k]});go('search',n)};
   $('#whoList').innerHTML=TOPICS.people.map(p=>`<button data-w="${p.id}" class="${q.who===p.id?'on':''}"><span>${esc(p.label)}</span></button>`).join('');
   $$('#whoList button').forEach(b=>b.onclick=()=>set('who',q.who===b.dataset.w?'':b.dataset.w));
   const act=[];
   if(t)act.push([t.label,'topic']); if(q.sit)act.push([q.sit.split(',').map(x=>SIT[x]?SIT[x].label:x).join(', '),'sit']);
-  if(q.q)act.push([`“${q.q}”`,'q']); if(q.who&&PEOPLE[q.who])act.push(['For '+PEOPLE[q.who].label.toLowerCase(),'who']);
+  if(q.q)act.push([`“${q.q}”`,'q']); if(q.name)act.push([`Named “${q.name}”`,'name']); if(q.who&&PEOPLE[q.who])act.push(['For '+PEOPLE[q.who].label.toLowerCase(),'who']);
   if(q.open)act.push(['Open now','open']); if(q.hours)act.push(['Lists hours','hours']); if(q.free)act.push(['Free','free']);
   if(q.area)act.push(['Nearby cities','area']); if(q.within)act.push(['Within '+q.within+' km','within']);
   $('#activeFilters').innerHTML=act.map(([l,k])=>`<button data-k="${k}" title="Remove">${esc(l)}</button>`).join('');
@@ -608,7 +651,8 @@ function runSearch(q,more){
     $$('#kindList button').forEach(b=>b.onclick=()=>{const n={...q,topic:b.dataset.t};delete n.sit;go('search',n)});
     const what=t?t.label.toLowerCase():q.sit?q.sit.split(',').map(x=>SIT[x]?SIT[x].label.toLowerCase():x).join(', '):q.q?`“${q.q}”`:'all kinds of help';
     const who=q.who&&PEOPLE[q.who]?` for ${PEOPLE[q.who].label.toLowerCase()}`:'';
-    $('#resTitle').innerHTML=`${fmt(d.total)} ${d.total===1?'place':'places'} for ${esc(what)}${esc(who)}`;
+    $('#resTitle').innerHTML=q.name&&!t&&!q.sit&&!q.q?`${fmt(d.total)} ${d.total===1?'place':'places'} named “${esc(q.name)}”${esc(who)}`
+      :`${fmt(d.total)} ${d.total===1?'place':'places'} for ${esc(what)}${esc(who)}${q.name?` named “${esc(q.name)}”`:''}`;
     $('#resSub').textContent=[d.origin?(q.lat?'Closest to you first':`Closest to ${q.near} first`):'',d.programs>d.total?`${fmt(d.programs)} services and programs at these places`:''].filter(Boolean).join(' · ');
     let notes='';
     if(d.near_found===false)notes+=`<div class="notice warn">We couldn't find “${esc(q.near||'that location')}”. Try a postal code like M5V 2T6 or a full street address.</div>`;
@@ -750,27 +794,38 @@ function loadJobs(q,more){jstate=q;joff=more?joff+30:0;
     const fc=d.facets;
     $('#cityList').innerHTML=(fc.city||[]).map(c=>`<option value="${esc(c.v)}">`).join('');
     const sel=k=>(q[k]||'').split('|').filter(Boolean);
-    let html='';
+    let html=`<div class="fgroup"><h3>Pay</h3><label class="opt"><span><input type="checkbox" id="jPay" ${q.pay==='1'?'checked':''}>Lists the pay</span><span class="c">${fmt(fc.pay||0)}</span></label></div>
+      <div class="fgroup"><h3>Sort by</h3>${[['','Closest to Toronto, newest'],['pay','Highest pay first']].map(([v,l])=>`<label class="opt"><span><input type="radio" name="jsort" value="${v}" ${(q.sort||'')===v?'checked':''}>${l}</span></label>`).join('')}</div>`;
     for(const [k,label,order] of JOB_GROUPS){let opts=fc[k]||[];if(order)opts=order.map(v=>opts.find(o=>o.v===v)||{v,n:0}).filter(o=>o.n||sel(k).includes(o.v));
       html+=`<div class="fgroup"><h3>${label}</h3>${opts.map(o=>`<label class="opt"><span><input type="checkbox" data-k="${k}" value="${esc(o.v)}" ${sel(k).includes(o.v)?'checked':''}>${esc(k==='province'?(PROV[o.v]||o.v):o.v)}</span><span class="c">${fmt(o.n)}</span></label>`).join('')}</div>`}
     html+=`<div class="fgroup"><h3>Posted</h3>${[['','Any time'],['3','Last 3 days'],['7','Last 7 days'],['30','Last 30 days']].map(([v,l])=>`<label class="opt"><span><input type="radio" name="days" value="${v}" ${(q.days||'')===v?'checked':''}>${l}</span></label>`).join('')}</div>`;
     if(!more){$('#jobFilters').innerHTML=html;
       $$('#jobFilters input[type=checkbox]').forEach(i=>i.onchange=()=>setJob(i.dataset.k,i.value,i.checked));
+      $('#jPay').onchange=e=>{const n={...jstate};if(e.target.checked)n.pay='1';else delete n.pay;go('jobs',n)};
+      $$('#jobFilters input[name=jsort]').forEach(i=>i.onchange=()=>{const n={...jstate};if(i.value)n.sort=i.value;else delete n.sort;if(i.value==='pay')n.pay='1';go('jobs',n)});
       $$('#jobFilters input[name=days]').forEach(i=>i.onchange=()=>{const n={...jstate};if(i.value)n.days=i.value;else delete n.days;go('jobs',n)})}
     const active=Object.keys(q).length;
     $('#jobSummary').innerHTML=`<span><b>${fmt(d.total)}</b> jobs${q.q?` for “${esc(q.q)}”`:''}${q.city?` in ${esc(q.city)}`:''}</span>`;
     $('#jobClear').innerHTML=active?'<button class="linkbtn" id="clearJobs">Clear all filters</button>':'';
     if(active)$('#clearJobs').onclick=()=>go('jobs',{});
     const out=d.items.map(r=>{const place=[r.city,r.province_name].filter(Boolean).join(', ')||(r.mode==='Remote'?'Remote':'Location not stated');
+      const facts=[['Hours',r.hours],['Schedule',r.schedule],['Experience',r.experience],['Education',r.education],
+        ['Openings',r.openings],['Starts',r.starts?dateText(r.starts):''],['Language',r.language],['Benefits',r.benefits]].filter(([,v])=>v);
       return `<article class="job"><div><h3>${esc(r.title)}</h3><div class="who">${esc([r.employer,place].filter(Boolean).join(' · '))}</div>
-        <div class="tags">${r.mode&&r.mode!=='Not stated'?`<span class="tag ${r.mode!=='In person'?'remote':''}">${esc(r.mode)}</span>`:''}${r.type&&r.type!=='Not stated'?`<span class="tag">${esc(r.type)}</span>`:''}${r.salary?`<span class="tag pay">${esc(r.salary)}</span>`:''}${r.category?`<span class="tag">${esc(r.category)}</span>`:''}</div></div>
+        ${r.salary?`<div class="pay"><span class="sr">Pay: </span>${esc(r.salary)}</div>`:'<div class="pay none">Pay not listed</div>'}
+        <div class="tags">${r.type&&r.type!=='Not stated'?`<span class="tag">${esc(r.type)}</span>`:''}${r.mode&&r.mode!=='Not stated'?`<span class="tag ${r.mode!=='In person'?'remote':''}">${esc(r.mode)}</span>`:''}${r.category?`<span class="tag">${esc(r.category)}</span>`:''}</div>
+        ${facts.length?`<dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>`:''}</div>
         <div class="side"><span class="when">${esc(ago(r.posted))}</span>${r.url?`<a class="btn ${r.url_kind==='search'?'btn-line':'btn-green'} btn-sm" href="${esc(r.url)}" target="_blank" rel="noopener">${r.url_kind==='search'?'Find on Job Bank':'View and apply'}</a>`:''}<span class="src">${esc(r.source)}</span></div></article>`}).join('');
     if(more)$('#jobList').insertAdjacentHTML('beforeend',out);else $('#jobList').innerHTML=out||'<div class="empty"><b>No jobs match.</b><br>Try fewer filters or a different word.</div>';
     $('#jobMore').hidden=joff+30>=d.total;
   }).catch(()=>{$('#jobSummary').textContent='';$('#jobList').innerHTML='<div class="empty">Something went wrong. Please try again.</div>'})}
 
 let poff=0,pq='',pkind='';
-const KIND_LABEL=k=>k.replace(/^./,c=>c.toUpperCase());
+const KINDS={'recreation drop-in':'Drop-in recreation','recreation course':'Recreation course','library program':'Library program',
+  'city event':'City event','college program':'College program','mentoring program':'Mentoring',
+  'volunteer opportunity (organization)':'Volunteering','certification training (Working at Heights)':'Working at Heights training',
+  'licence training (security guard)':'Security guard training','youth hiring program':'City youth hiring','Indigenous Institute program':'Indigenous Institute program'};
+const KIND_LABEL=k=>KINDS[k]||String(k||'').replace(/^./,c=>c.toUpperCase());
 $('#progForm').onsubmit=e=>{e.preventDefault();pq=$('#pq').value;loadPrograms(false,true)};
 $('#progMore').onclick=()=>loadPrograms(true,true);
 function loadPrograms(more,force){if(!force&&$('#progRows').innerHTML)return;poff=more?poff+40:0;
@@ -778,7 +833,7 @@ function loadPrograms(more,force){if(!force&&$('#progRows').innerHTML)return;pof
     if(!$('#kinds').innerHTML){$('#kinds').innerHTML=`<button class="on" data-k="">All</button>`+d.kinds.map(k=>`<button class="" data-k="${esc(k.k)}">${esc(KIND_LABEL(k.k))}</button>`).join('');
       $$('#kinds button').forEach(c=>c.onclick=()=>{$$('#kinds button').forEach(x=>x.classList.remove('on'));c.classList.add('on');pkind=c.dataset.k;loadPrograms(false,true)})}
     $('#progSummary').innerHTML=`<b>${fmt(d.total)}</b> programs and activities`;
-    const html=d.items.map(r=>`<div class="prow"><div>${r.url?`<a class="t" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:`<span class="t">${esc(r.title)}</span>`}<div class="s">${esc(KIND_LABEL(r.kind))}${r.category?' · '+esc(r.category):''}${r.sessions>1?' · '+fmt(r.sessions)+' sessions':''}</div></div><div class="w">${esc(r.location||'')}</div><div class="d">${dateText(r.date)?'Next: '+dateText(r.date):''}</div></div>`).join('');
+    const html=d.items.map(r=>`<div class="prow"><div>${r.service_id?`<a class="t" href="#/service/${r.service_id}">${esc(r.title)}</a>`:r.url?`<a class="t" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:`<span class="t">${esc(r.title)}</span>`}<div class="s">${esc(KIND_LABEL(r.kind))}${r.category?' · '+esc(r.category):''}${r.sessions>1?' · '+fmt(r.sessions)+' sessions':''}</div></div><div class="w">${esc(r.location||'')}</div><div class="d">${dateText(r.date)?'Next: '+dateText(r.date):''}</div></div>`).join('');
     if(more)$('#progRows').insertAdjacentHTML('beforeend',html);else $('#progRows').innerHTML=html||'<div class="empty">Nothing matches. Try a different word.</div>';
     $('#progMore').hidden=poff+40>=d.total;
   })}

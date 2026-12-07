@@ -259,6 +259,49 @@ def tidy_labels(r):
         r["eligibility"] = "Offers " + ", ".join(x for x in parts if x) + " care"
 
 
+def fold(s):
+    """for matching names however they are typed: 'St. Stephen's & Co' ~ 'saint stephens and co'"""
+    import unicodedata
+    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower()
+    s = s.replace("&", " and ").replace("'", "")
+    s = re.sub(r"[^a-z0-9|]+", " ", s)
+    s = re.sub(r"\bsaint\b", "st", s)
+    return " " + re.sub(r"\s+", " ", s).strip() + " "
+
+
+def name_tests(text):
+    """every typed word must start a word of the name: 'ymca nor' finds 'YMCA North York'"""
+    words = fold(text).split()
+    return [re.compile(r"[ |]" + re.escape(w)) for w in words[:8] if w != "|"]
+
+
+def api_names(q):
+    """places whose name (or their programs' names) match what is typed, for the name box"""
+    idx = listings()
+    tests = name_tests(q.get("q") or "")
+    if not tests or len((q.get("q") or "").strip()) < 2:
+        return {"items": []}
+    whole = fold(q.get("q"))
+    best = {}
+    for r in idx["rows"]:
+        if not all(t.search(r["_name"]) for t in tests):
+            continue
+        name_only = r["_name"].split("|")[0]
+        score = (0 if name_only.startswith(whole.rstrip()) else 1 if all(t.search(name_only) for t in tests) else 2,
+                 0 if r["_tor"] else 1)
+        loc = r["location_id"]
+        if loc not in best or score < best[loc][0]:
+            best[loc] = (score, r)
+    ranked = sorted(best.items(), key=lambda kv: (kv[1][0], (idx["main"][kv[0]]["name"] or "").lower()))
+    items = []
+    for loc, (score, r) in ranked[:8]:
+        m = idx["main"][loc]
+        items.append({"service_id": m["service_id"], "name": m["name"], "address": m.get("address"), "city": m.get("city"),
+                      "via": r["name"] if r is not m and r["name"] != m["name"] else None,
+                      "programs": len(idx["by_loc"][loc])})
+    return {"items": items, "total": len(best)}
+
+
 _index = {"key": None}
 _index_lock = threading.Lock()
 EXCLUDE_REC = ("park", "garden", "stadium", "outdoor ice rink")
@@ -299,6 +342,7 @@ def listings():
             keys = ("name", "program", "eligibility", "description") + (() if r["source_id"] == "navigi_on" else ("tags",))
             r["_text"] = " ".join(str(r.get(k) or "") for k in keys).lower()
             r["_where"] = (str(r.get("address") or "") + " " + str(r.get("city") or "")).lower()
+            r["_name"] = fold(str(r.get("name") or "") + " | " + str(r.get("program") or ""))
             r["_tor"] = int(r.get("is_toronto") or 0) == 1
             rows.append(r)
         by_loc = {}
@@ -331,6 +375,10 @@ def topic_filter(q):
             m = T.people_matcher(pid)
             if m:
                 tests.append(m)
+    if q.get("name"):
+        nt = name_tests(q["name"])
+        tests.append(lambda r, nt=nt: all(t.search(r["_name"]) for t in nt))
+        label = f"Places named “{q['name'].strip()}”"
     for tok in re.findall(r"\w{2,}", (q.get("q") or "").lower())[:6]:  # from the start of a word: "food" finds "foodbank", not "seafood"
         w = re.compile(r"\b" + re.escape(tok))
         tests.append(lambda r, w=w: bool(w.search(r["_text"]) or w.search(r["_where"])))
@@ -341,7 +389,7 @@ def api_services(q):
     idx = listings()
     gta = q.get("area") == "gta"
     tests, label = topic_filter(q)
-    base = [r for r in idx["rows"] if gta or r["_tor"]]
+    base = [r for r in idx["rows"] if gta or r["_tor"] or q.get("name")]  # a name search looks across the whole region
     rows = [r for r in base if all(t(r) for t in tests)]
     if q.get("hours") == "1":
         rows = [r for r in rows if r.get("hours")]
@@ -368,6 +416,10 @@ def api_services(q):
     if origin and q.get("sort") not in ("best", "az"):  # closest first; with typed words, places named for them come first
         rows.sort(key=lambda r: (relevance(r) if words else 0, r["service_id"] not in dist,
                                  round(dist.get(r["service_id"], 0), 1), r["record_current"] == 0))
+    elif q.get("name") and not origin and q.get("sort") != "az":  # Toronto first, then places whose own name matches
+        nt = name_tests(q["name"])
+        rows.sort(key=lambda r: (not r["_tor"], not all(t.search(r["_name"].split("|")[0]) for t in nt),
+                                 (idx["main"][r["location_id"]]["name"] or "").lower()))
     elif q.get("sort") == "az":
         rows.sort(key=lambda r: (idx["main"][r["location_id"]]["name"] or "").lower())
     else:
@@ -471,6 +523,9 @@ def api_opportunities(q):
         f"limit 40 offset ?", args + [off])]
     for r in items:
         r["url"] = fix_link(r["url"])
+        if r["source_id"] == "services" and str(r.get("detail") or "").isdigit():
+            r["service_id"] = int(r["detail"])
+        r.pop("detail", None)
     kinds = [dict(r) for r in db().execute(
         "select case when kind like 'job posting%' then 'job posting' else kind end k, count(*) n from opportunities "
         f"where is_toronto=1 and {SHOWABLE} and kind not like 'job posting%' group by 1 order by 2 desc")]
@@ -543,6 +598,9 @@ def api_jobs(q):
             conds[key] = (f"{col} in ({','.join('?' * len(vals))})", vals)
     if q.get("days"):
         conds["days"] = ("posted >= date('now', ?)", [f"-{int(q['days'])} day"])
+    jc = job_cols()
+    if q.get("pay") == "1":
+        conds["pay"] = ("salary is not null and salary!=''", [])
     words = re.findall(r"\w{2,}", (q.get("q") or "").lower())[:6]
     text = [("lower(title||' '||coalesce(employer,'')||' '||coalesce(category,'')) like ?", [f"%{w}%"]) for w in words]
 
@@ -554,17 +612,26 @@ def api_jobs(q):
     w, args = where()
     total = db().execute(f"select count(*) from jobs where {w}", args).fetchone()[0]
     off = int(q.get("offset") or 0)
+    extra = [c for c in ("hours", "schedule", "benefits", "education", "experience", "openings", "starts", "language", "pay_year") if c in jc]
+    near = "case when city='Toronto' then 0 when province='ON' then 1 when mode='Remote' then 2 else 3 end"
+    order = (f"(pay_year is null), pay_year desc, {near}" if q.get("sort") == "pay" and "pay_year" in jc else
+             f"{near}, (posted is null or posted=''), posted desc")
     items = [dict(r) for r in db().execute(
-        f"select title, employer, city, province, province_name, mode, type, salary, posted, category, source, url, url_kind "
-        f"from jobs where {w} order by case when city='Toronto' then 0 when province='ON' then 1 when mode='Remote' then 2 else 3 end, "
-        f"(posted is null or posted=''), posted desc limit 30 offset ?", args + [off])]
+        f"select title, employer, city, province, province_name, mode, type, salary, posted, category, source, url, url_kind"
+        f"{''.join(', ' + c for c in extra)} from jobs where {w} order by {order} limit 30 offset ?", args + [off])]
     facets = {}
     for key, col in list(JOB_FILTERS.items()) + [("city", "city")]:
         fw, fargs = where(key)
         lim = "limit 40" if key == "city" else ""
         facets[key] = [dict(v=r[0], n=r[1]) for r in db().execute(
             f"select {col}, count(*) from jobs where {fw} and {col} is not null and {col}!='' group by 1 order by 2 desc {lim}", fargs)]
+    pw, pargs = where("pay")
+    facets["pay"] = db().execute(f"select count(*) from jobs where {pw} and salary is not null and salary!=''", pargs).fetchone()[0]
     return {"total": total, "items": items, "facets": facets}
+
+
+def job_cols():
+    return {r[1] for r in db().execute("pragma table_info(jobs)")}
 
 
 def enrich(r):
@@ -643,7 +710,7 @@ def save_suggestion(body):
     return {"ok": True}
 
 
-ROUTES = {"/api/topics": api_topics, "/api/service": api_service, "/api/jobs": api_jobs, "/api/services": api_services, "/api/needs": api_needs, "/api/opportunities": api_opportunities, "/api/stats": api_stats}
+ROUTES = {"/api/names": api_names, "/api/topics": api_topics, "/api/service": api_service, "/api/jobs": api_jobs, "/api/services": api_services, "/api/needs": api_needs, "/api/opportunities": api_opportunities, "/api/stats": api_stats}
 STATIC = {"/": "index.html", "/index.html": "index.html"}
 
 

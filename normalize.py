@@ -24,11 +24,19 @@ from pathlib import Path
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))  # -I leaves the script folder off the path (tidy.py, pay.py, build_jobs.py)
 DB = ROOT / "data" / "city_resources.db"
 AS_OF = dt.date.today()
 TORONTO = {"toronto", "north york", "scarborough", "etobicoke", "east york", "york"}
 # Ontario college codes assumed to be Toronto-based (Centennial, George Brown, Humber, Seneca).
 TORONTO_COLLEGES = {"CENT", "GRBR", "HUMB", "SENE"}
+COLLEGES = {"ALGO": "Algonquin College", "BORE": "Collège Boréal", "CAMB": "Cambrian College", "CANA": "Canadore College",
+            "CENT": "Centennial College", "CONF": "Confederation College", "CONS": "Conestoga College",
+            "DURH": "Durham College", "FANS": "Fanshawe College", "GEOR": "Georgian College", "GRBR": "George Brown College",
+            "HUMB": "Humber Polytechnic", "LACI": "La Cité", "LAMB": "Lambton College", "LOYT": "Loyalist College",
+            "MOHA": "Mohawk College", "NIAG": "Niagara College", "NORT": "Northern College", "SAUL": "Sault College",
+            "SENE": "Seneca Polytechnic", "SHER": "Sheridan College", "SLAW": "St. Lawrence College",
+            "SSFL": "Fleming College", "STCL": "St. Clair College"}
 
 NEEDS = [
     ("housing_shelter", "Housing & shelter"),
@@ -612,6 +620,22 @@ def cymh_name(name):
     return f"{agency} ({place})" if generic else f"{agency} - {service}"
 
 
+def tidy_frame(df):
+    """one way of writing names, street addresses, postal codes, phone numbers and towns (see tidy.py)"""
+    import tidy as TD
+    before = df[["name", "address", "postal_code", "phone"]].astype(str).copy()
+    for c in ("name", "program"):
+        df[c] = df[c].map(TD.name_case)
+    df["city"] = df["city"].map(TD.city_case)
+    st = [TD.street(a, c, p) for a, c, p in zip(df.address, df.city, df.postal_code)]
+    df["address"] = [s[0] for s in st]
+    df["postal_code"] = [s[1] for s in st]
+    df["phone"] = df["phone"].map(TD.phone)
+    after = df[["name", "address", "postal_code", "phone"]].astype(str)
+    print("tidied: " + ", ".join(f"{c} {int((before[c] != after[c]).sum())}" for c in before.columns))
+    return df
+
+
 def build_services(con, src):
     rows = []
 
@@ -1030,6 +1054,7 @@ def build_services(con, src):
         arch.to_sql("services_archived", con, if_exists="replace", index=False)
     print(f"archived (dead website or suppressed): {len(arch)}; kept but flagged broken: {int((df.website_status.fillna('').str.startswith('website broken')).sum())}")
     df = df.reset_index(drop=True)
+    df = tidy_frame(df)
     df["geo_source"] = df.latitude.notna().map({True: "source", False: None})
     df, hits = geocode_toronto(con, df)
     print(f"geocoded {hits} Toronto services from City address points")
@@ -1079,7 +1104,7 @@ def build_opportunities(con, src):
 
     if has(con, "raw_on_college_programs"):
         cp = q(con, "select * from raw_on_college_programs")
-        frame("on_college_programs", "college program", cp.aps_title, cp.cip_title_english, cp.college,
+        frame("on_college_programs", "college program", cp.aps_title, cp.cip_title_english, cp.college.map(COLLEGES).fillna(cp.college),
               src.get("on_college_programs"), cp.credential_type_english, cp.college.isin(TORONTO_COLLEGES).astype(int))
 
     if has(con, "raw_tor_library_events"):
@@ -1129,12 +1154,18 @@ def build_opportunities(con, src):
               wh.approval_date, wh.language, city.isin(TORONTO).astype(int), wh.website)
 
     if has(con, "services"):
-        sv = q(con, "select source_id, name, program, need, address, website, is_toronto from services where coalesce(is_duplicate,0)=0")
+        sv = q(con, "select service_id, source_id, name, program, need, address, website, is_toronto from services "
+                    "where coalesce(is_duplicate,0)=0")
         txt = (sv.name.fillna("") + " " + sv.program.fillna("")).str.lower()
-        mentor = sv[txt.str.contains(r"mentor", regex=True)]
-        frame("services", "mentoring program", mentor.name, mentor.need, mentor.address, None, mentor.source_id, mentor.is_toronto, mentor.website)
+        label = dict(NEEDS)
+        # "mentoring", "mentorship", "peer mentor", "mentors": not "Mentor College" (a private school)
+        mentor = sv[txt.str.contains(r"mentor(?:ing|ship|s)\b|peer mentor|mentor program", regex=True)
+                    & ~txt.str.contains(r"mentor college|^school \(", regex=True)]
+        frame("services", "mentoring program", mentor.name, mentor.need.map(label), mentor.address, None,
+              mentor.service_id, mentor.is_toronto, mentor.website)
         vol = sv[txt.str.contains(r"\bvolunteer", regex=True)]
-        frame("services", "volunteer opportunity (organization)", vol.name, vol.need, vol.address, None, vol.source_id, vol.is_toronto, vol.website)
+        frame("services", "volunteer opportunity (organization)", vol.name, vol.need.map(label), vol.address, None,
+              vol.service_id, vol.is_toronto, vol.website)
 
     if has(con, "raw_tor_youth_employment"):
         ye = q(con, "select * from raw_tor_youth_employment")
@@ -1142,6 +1173,11 @@ def build_opportunities(con, src):
               ye.city_division_agency, ye.reporting_year, "youth employed: " + ye.total_youth_employed.astype(str), 1)
 
     df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    for c in ("title", "category", "location"):  # stray spaces; "Full-Time " and "Full-time" are one category
+        if c in df:
+            df[c] = df[c].map(lambda v: re.sub(r"\s+", " ", v).strip(" ,") or None if isinstance(v, str) else v)
+    if "category" in df:
+        df["category"] = df["category"].map(lambda v: v[0] + v[1:].lower() if isinstance(v, str) and re.fullmatch(r"[A-Z][a-z]+-[A-Z][a-z]+", v) else v)
     if len(df):  # the same event, course or posting listed more than once (e.g. one row per event category)
         key = [df[c].astype(str).str.lower().str.strip() for c in ("kind", "title", "location", "date")]
         before = len(df)

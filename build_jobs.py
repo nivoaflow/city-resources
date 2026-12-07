@@ -14,6 +14,11 @@ from pathlib import Path
 
 import pandas as pd
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script folder off the path
+import pay as P  # noqa: E402
+
 DB = Path(__file__).resolve().parent / "data" / "city_resources.db"
 
 PROVINCES = {
@@ -101,91 +106,180 @@ def job_type(*texts) -> str:
     return ""
 
 
-def money(v):
+EDUCATION = [  # Job Bank's wording -> plain words
+    (r"^No degree", "No diploma needed"), (r"^Secondary", "High school"), (r"apprenticeship|trades", "Trade certificate"),
+    (r"3 months to less than 1 year", "College certificate (under 1 year)"),
+    (r"1 year to 2 years", "College diploma (1 to 2 years)"), (r"more than 2 years", "College diploma (over 2 years)"),
+    (r"^College", "College"), (r"Bachelor", "Bachelor's degree"), (r"Master", "Master's degree"),
+    (r"(?i)doctor|ph\.?d", "Doctorate"), (r"(?i)university certificate", "University certificate")]
+EXPERIENCE = {"No experience": "No experience needed", "Experience an asset": "Experience an asset",
+              "1 to less than 7 months": "Up to 6 months", "7 months to less than 1 year": "7 months to 1 year",
+              "1 year to less than 2 years": "1 to 2 years", "2 years to less than 3 years": "2 to 3 years",
+              "3 years to less than 5 years": "3 to 5 years", "5 years or more": "5 years or more"}
+SCHEDULE = [("day", "Day"), ("morning", "Morning"), ("early", "Early morning"), ("evening", "Evening"),
+            ("night", "Night"), ("weekend", "Weekend"), ("shift", "Shifts"), ("oncall", "On call"),
+            ("flex", "Flexible hours"), ("overtime", "Overtime")]
+BENEFITS = [("salary_condition_medical", "Health"), ("salary_condition_dental", "Dental"), ("condition_vision_care", "Vision"),
+            ("salary_condition_group_insurance", "Group insurance"), ("salary_condition_life_insurance", "Life insurance"),
+            ("salary_condition_disability", "Disability insurance"), ("salary_condition_pension", "Pension"),
+            ("salary_condition_rrsp", "RRSP"), ("salary_condition_resp", "RESP"), ("salary_condition_bonus", "Bonus"),
+            ("salary_condition_commission", "Commission"), ("salary_condition_gratuity", "Tips"),
+            ("salary_condition_mileage", "Mileage paid"), ("salary_condition_other_benefits", "Other benefits")]
+PERKS = {"health insurance": "Health", "dental": "Dental", "vision": "Vision", "retirement": "Retirement savings",
+         "pension": "Pension", "rrsp": "RRSP", "parental leave": "Parental leave", "mental health": "Mental health support",
+         "equity": "Equity", "bonus": "Bonus", "learning budget": "Learning budget", "remote stipend": "Home office allowance",
+         "flexible hours": "Flexible hours", "unlimited pto": "Unlimited paid time off", "paid time off": "Paid time off",
+         "gym": "Fitness", "wellness": "Wellness", "commuter benefits": "Transit benefit"}
+
+
+def yes(v):
+    return str(v or "").strip().lower() in ("yes", "y", "true", "1")
+
+
+def education_words(v):
+    v = str(v or "").strip()
+    if not v or v.startswith("*"):
+        return None
+    return next((w for rx, w in EDUCATION if re.search(rx, v)), v)
+
+
+def hours_words(lo, hi, per):
+    lo, hi = pay_num(lo), pay_num(hi)
+    if not lo and not hi:
+        return None
+    per = {"Week": "a week", "Bi-weekly": "every two weeks", "Month": "a month", "Year": "a year"}.get(per or "Week", "a week")
+    f = lambda x: f"{x:g}"
+    return f"{f(lo)} to {f(hi)} hours {per}" if lo and hi and hi != lo else f"{f(hi or lo)} hours {per}"
+
+
+def pay_num(v):
     try:
-        return float(v)
+        x = float(v)
+        return None if x != x else x
     except (TypeError, ValueError):
         return None
 
 
-def salary_text(lo, hi, per="year"):
-    lo, hi = money(lo), money(hi)
-    if not lo and not hi:
-        return ""
-    unit = {"hour": "an hour", "year": "a year", "week": "a week", "month": "a month"}.get(per or "year", "")
-    f = (lambda x: f"${x:,.2f}") if per == "hour" else (lambda x: f"${x:,.0f}")
-    return f"{f(lo)} {unit}" if not hi or lo == hi or not lo else f"{f(lo)} to {f(hi)} {unit}"
+def pay_fields(lo, hi, period):
+    """salary text and a yearly figure for sorting, after checking the period fits the figures"""
+    lo, hi = pay_num(lo), pay_num(hi)
+    per = P.fix_period(lo, hi, period)
+    if not per:
+        return "", None
+    return P.pay_text(lo, hi, per), P.per_year(lo, hi, per)
 
 
 def has(con, t):
     return con.execute("select 1 from sqlite_master where name=?", (t,)).fetchone() is not None
 
 
+def cols(con, t):
+    return {r[1] for r in con.execute(f"pragma table_info({t})")}
+
+
 def build(con, write: bool = True) -> pd.DataFrame:
     rows = []
+    blank = dict(hours=None, schedule=None, benefits=None, education=None, experience=None, openings=None, starts=None,
+                 language=None)
     if has(con, "raw_fed_jobbank"):
         jb = pd.read_sql("select * from raw_fed_jobbank where is_latest=1", con).astype(object)
         jb = jb.where(jb.notna(), None)
         for r in jb.itertuples():
             prov = _LOOKUP.get(str(r.province_territory or "").lower())
             city = (r.city or "").strip() or None
-            per = {"Hour": "hour", "Year": "year", "Week": "week", "Month": "month"}.get(r.salary_per, "year")
+            per = {"Hour": "hour", "Year": "year", "Week": "week", "Month": "month", "Day": "day",
+                   "Bi-weekly": "two weeks"}.get(r.salary_per, "year")
+            sal, yearly = pay_fields(r.salary_minimum, r.salary_maximum, per)
             q = urllib.parse.urlencode({"searchstring": r.job_title or "", "locationstring": f"{city or ''}, {prov or ''}".strip(", ")})
+            sched = [w for k, w in SCHEDULE if yes(getattr(r, f"employment_term_{k}", None))]
+            bens = [w for k, w in BENEFITS if yes(getattr(r, k, None))]
+            n = pay_num(r.vacancy_count)
+            start = str(r.employment_term_start_date or "").replace("/", "-")[:10]
+            lang = str(r.official_language or "")
             rows.append(dict(source="Job Bank", title=(r.job_title or "").strip().capitalize(), employer=None,
                              city=city, province=prov, mode="Remote" if r.employment_term_telework == "Yes" else "In person",
-                             type=job_type(r.employment_type, r.employment_term), salary=salary_text(r.salary_minimum, r.salary_maximum, per),
+                             type=job_type(r.employment_type, r.employment_term), salary=sal, pay_year=yearly,
                              posted=str(r.first_posting_date or "").replace("/", "-")[:10], category=r.noc21_code_name,
-                             url=f"https://www.jobbank.gc.ca/jobsearch/jobsearch?{q}", url_kind="search"))
+                             url=f"https://www.jobbank.gc.ca/jobsearch/jobsearch?{q}", url_kind="search",
+                             hours=hours_words(r.hours_minimum, r.hours_maximum, r.hours_per),
+                             schedule=", ".join(sched) or None, benefits=", ".join(bens) or None,
+                             education=education_words(r.education_los),
+                             experience=EXPERIENCE.get(str(r.experience_level or ""), r.experience_level or None),
+                             openings=int(n) if n and n > 1 else None,
+                             starts=start if re.match(r"20\d\d-\d\d-\d\d", start) else None,
+                             language={"Bilingual": "English and French", "French": "French",
+                                       "English or French": "English or French"}.get(lang)))
     if has(con, "raw_ats_boards"):
         ats = pd.read_sql("select * from raw_ats_boards", con).astype(object)
+        have = cols(con, "raw_ats_boards")
         for r in ats.where(ats.notna(), None).itertuples():
             city, prov = parse_place(r.location)
             mode = work_mode(r.work_mode, r.location)
             if (r.work_mode or "").lower() in ("onsite",):
                 mode = "In person"
-            rows.append(dict(source="Employer career site", title=r.title, employer=str(r.company_token or "").replace("-", " ").title(),
-                             city=city, province=prov, mode=mode, type=job_type(r.title), salary="",
-                             posted=str(r.posted or "")[:10], category=None, url=r.url, url_kind="posting"))
+            g = (lambda k: getattr(r, k, None) if k in have else None)
+            sal, yearly = pay_fields(g("pay_min"), g("pay_max"), g("pay_period"))
+            rows.append(dict(blank, source="Employer career site", title=r.title,
+                             employer=str(r.company_token or "").replace("-", " ").title(),
+                             city=city, province=prov, mode=mode, type=job_type(g("job_type"), r.title), salary=sal,
+                             pay_year=yearly, posted=str(r.posted or "")[:10], category=None, url=r.url, url_kind="posting",
+                             experience=g("experience"), education=g("education")))
     if has(con, "raw_adzuna_toronto"):
         az = pd.read_sql("select * from raw_adzuna_toronto", con).astype(object)
         for r in az.where(az.notna(), None).itertuples():
             city, prov = parse_place(r.location)
-            rows.append(dict(source="Adzuna", title=r.title, employer=r.company, city=city or "Toronto", province=prov or "ON",
+            sal, yearly = pay_fields(r.salary_min, r.salary_max, "year")
+            rows.append(dict(blank, source="Adzuna", title=r.title, employer=r.company, city=city or "Toronto", province=prov or "ON",
                              mode=work_mode(r.title), type=job_type(r.contract_time, r.title),
-                             salary=salary_text(r.salary_min, r.salary_max), posted=str(r.created or "")[:10],
+                             salary=sal, pay_year=yearly, posted=str(r.created or "")[:10],
                              category=(r.category or "").replace(" Jobs", ""), url=r.url, url_kind="posting"))
     if has(con, "raw_jooble_toronto"):
         jo = pd.read_sql("select * from raw_jooble_toronto", con).astype(object)
         for r in jo.where(jo.notna(), None).itertuples():
             city, prov = parse_place(r.location)
-            rows.append(dict(source="Jooble", title=r.title, employer=r.company, city=city or "Toronto", province=prov or "ON",
-                             mode=work_mode(r.title, r.snippet), type=job_type(r.type), salary=r.salary or "",
+            got = P.pay_from_text("Pay " + str(r.salary)) if r.salary else None
+            sal, yearly = pay_fields(*got) if got else (r.salary or "", None)
+            rows.append(dict(blank, source="Jooble", title=r.title, employer=r.company, city=city or "Toronto", province=prov or "ON",
+                             mode=work_mode(r.title, r.snippet), type=job_type(r.type), salary=sal, pay_year=yearly,
                              posted=str(r.updated or "")[:10], category=None, url=r.url, url_kind="posting"))
     if has(con, "raw_city_jobs"):
         for r in pd.read_sql("select * from raw_city_jobs", con).itertuples():
             d = pd.to_datetime(r.date, errors="coerce")
-            rows.append(dict(source="City of Toronto", title=str(r.title or "").title(), employer="City of Toronto",
+            rows.append(dict(blank, source="City of Toronto", title=str(r.title or "").title(), employer="City of Toronto",
                              city="Toronto", province="ON", mode="In person", type=job_type(r.position_type),
-                             salary="", posted="" if pd.isna(d) else d.strftime("%Y-%m-%d"), category=r.job_stream,
+                             salary="", pay_year=None, posted="" if pd.isna(d) else d.strftime("%Y-%m-%d"), category=r.job_stream,
                              url=r.url, url_kind="posting"))
     if has(con, "raw_freehire_postings"):
         fh = pd.read_sql("select * from raw_freehire_postings", con).astype(object)
+        have = cols(con, "raw_freehire_postings")
         for r in fh.where(fh.notna(), None).itertuples():
             city, prov = parse_place(r.location)
-            rows.append(dict(source="freehire", title=r.title, employer=r.company, city=city or "Toronto", province=prov or "ON",
-                             mode=work_mode(r.work_mode, r.location), type=job_type(r.employment_type, r.title), salary="",
-                             posted=str(r.posted_at or "")[:10], category=r.category, url=r.apply_url, url_kind="posting"))
+            g = (lambda k: getattr(r, k, None) if k in have else None)
+            sal, yearly = pay_fields(g("pay_min"), g("pay_max"), g("pay_period"))
+            yrs = pay_num(g("experience_years"))
+            perks = [PERKS.get(p.strip().lower(), p.strip().capitalize()) for p in str(g("perks") or "").split(",") if p.strip()]
+            rows.append(dict(blank, source="freehire", title=r.title, employer=r.company, city=city or "Toronto", province=prov or "ON",
+                             mode=work_mode(r.work_mode, r.location), type=job_type(r.employment_type, r.title), salary=sal,
+                             pay_year=yearly, posted=str(r.posted_at or "")[:10], category=r.category, url=r.apply_url,
+                             url_kind="posting", benefits=", ".join(dict.fromkeys(perks)) or None,
+                             experience=(f"{yrs:g}+ years" if yrs else None) or g("seniority"),
+                             education=g("education_level")))
     df = pd.DataFrame(rows)
     if df.empty:
         return df
     df["title"] = df["title"].fillna("").str.strip()
     df = df[df["title"] != ""]
-    # the same job often appears on several boards: keep the first (most direct) copy
+    # the same job often appears on several boards: keep the first (most direct) copy, with any pay another copy states
     df["_k"] = (df["title"].str.lower().str.replace(r"\W+", " ", regex=True).str.strip() + "|" +
                 df["employer"].fillna("").str.lower() + "|" + df["city"].fillna("").str.lower())
     order = {"City of Toronto": 0, "Employer career site": 1, "Adzuna": 2, "Jooble": 3, "freehire": 4, "Job Bank": 5}
     df = df.assign(_o=df["source"].map(order)).sort_values("_o")
-    df = df[~(df.duplicated("_k") & df["employer"].notna())].drop(columns=["_k", "_o"])
+    named = df["employer"].notna()
+    for c in ("salary", "pay_year", "benefits", "experience", "education"):
+        v = df[c].where(df[c].notna() & (df[c].astype(str) != ""))
+        df.loc[named, c] = v[named].groupby(df.loc[named, "_k"]).transform("first").reindex(df[named].index)
+    df = df[~(df.duplicated("_k") & named)].drop(columns=["_k", "_o"])
+    df["salary"] = df["salary"].fillna("")
     toronto = df["city"].fillna("").str.lower().isin(TORONTO_PARTS) & (df["province"].fillna("ON") == "ON")
     df.loc[toronto, ["city", "province"]] = ["Toronto", "ON"]
     df["city"] = df["city"].replace({"Montréal": "Montreal", "Québec": "Quebec City", "Quebec": "Quebec City"})
@@ -210,3 +304,4 @@ if __name__ == "__main__":
     print(d["mode"].value_counts().to_string())
     print(d["type"].value_counts().to_string())
     print(d["city"].fillna("?").value_counts().head(12).to_string())
+    print("with pay:", (d["salary"] != "").groupby(d["source"]).mean().round(2).to_string())

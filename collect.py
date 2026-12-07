@@ -33,6 +33,8 @@ from pathlib import Path
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))  # -I leaves the script folder off the path
+import pay  # noqa: E402
 RAW = ROOT / "data" / "raw"
 DB = ROOT / "data" / "city_resources.db"
 UA = {"User-Agent": "city-resources-research/0.1 (open data collection)", "Accept": "*/*", "Connection": "close"}
@@ -226,14 +228,83 @@ CANADA_LOC = re.compile(r"toronto|ontario|canada|mississauga|markham|vaughan|"
                         r"brampton|scarborough|north york|etobicoke|richmond hill|oakville", re.I)
 
 
+RECRUITEE_WORDS = {"fulltime": "Full-time", "parttime": "Part-time", "contract": "Contract", "temporary": "Temporary",
+                   "internship": "Internship", "freelance": "Freelance", "student": "Student", "entry_level": "Entry level",
+                   "mid_level": "Mid level", "senior_level": "Senior level", "executive": "Executive", "manager": "Manager",
+                   "student_college": "Student", "high_school": "High school", "associate_degree": "College diploma",
+                   "bachelor_degree": "Bachelor's degree", "master_degree": "Master's degree", "doctorate_degree": "Doctorate",
+                   "professional": "Professional degree", "vocational": "Trade or vocational", "certification": "Certificate"}
+
+
+def _words(code):
+    """'fulltime_permanent' -> 'Full-time', 'entry_level' -> 'Entry level'"""
+    c = str(code or "").lower()
+    if not c or c in ("none", "unspecified", "not_specified", "other"):
+        return None
+    for k, v in RECRUITEE_WORDS.items():
+        if c == k or c.startswith(k + "_"):
+            return v
+    return c.replace("_", " ").replace("-", " ").capitalize()
+
+
+def _pay(lo, hi, period, currency="CAD"):
+    if str(currency or "CAD").upper() not in ("CAD", "C$", "CA$", ""):
+        return {}
+    try:
+        lo = float(lo) if lo not in (None, "") else None
+        hi = float(hi) if hi not in (None, "") else None
+    except (TypeError, ValueError):
+        return {}
+    if not lo and not hi:
+        return {}
+    per = str(period or "").lower()
+    per = ("hour" if "hour" in per else "year" if ("year" in per or "annual" in per or "salary" in per) else
+           "month" if "month" in per else "week" if "week" in per else "day" if "day" in per else None)
+    per = pay.fix_period(lo, hi, per)
+    return {"pay_min": lo, "pay_max": hi, "pay_period": per} if per else {}
+
+
+def _text_pay(*texts):
+    r = pay.pay_from_text("\n".join(str(t) for t in texts if t))
+    return {"pay_min": r[0], "pay_max": r[1], "pay_period": r[2]} if r else {}
+
+
+def _ats_detail(platform: str, token: str, job_id) -> dict:
+    """the one posting's own page in the board's API, for the pay it states (Greenhouse and SmartRecruiters
+    only give pay there). Canadian postings only, so a few thousand calls a run."""
+    try:
+        if platform == "greenhouse":
+            j = json.loads(http_bytes(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs/{job_id}?pay_transparency=true", 60))
+            for r in j.get("pay_input_ranges") or []:
+                if str(r.get("currency_type")).upper() == "CAD":
+                    lo, hi = (r.get("min_cents") or 0) / 100, (r.get("max_cents") or 0) / 100
+                    got = _pay(lo, hi, pay.guess_period(lo, hi, r.get("title") or ""))
+                    if got:
+                        return got
+            return _text_pay(j.get("content"))
+        if platform == "smartrecruiters":
+            j = json.loads(http_bytes(f"https://api.smartrecruiters.com/v1/companies/{token}/postings/{job_id}", 60))
+            c = j.get("compensation") or {}
+            got = _pay(c.get("min"), c.get("max"), c.get("period"), c.get("currency"))
+            if got:
+                return got
+            secs = ((j.get("jobAd") or {}).get("sections") or {})
+            return _text_pay(*[(s or {}).get("text") for s in secs.values()])
+    except Exception:
+        return {}
+    return {}
+
+
 def _ats_jobs(platform: str, token: str, api_url: str) -> list[dict]:
-    """Read one company's public job board (keyless ATS endpoint) and keep Canadian roles."""
+    """Read one company's public job board (keyless ATS endpoint) and keep Canadian roles,
+    with the pay, job type, experience and education the board states."""
     out = []
     if platform == "personio":
         root = ET.fromstring(http_bytes(api_url, 60))
         for p in root.iter("position"):
             offices = [p.findtext("office")] + [o.text for o in p.findall("additionalOffices/office")]
-            out.append((p.findtext("name"), "; ".join(o for o in offices if o), None, p.findtext("createdAt"), None))
+            out.append((p.findtext("name"), "; ".join(o for o in offices if o), None, p.findtext("createdAt"), None,
+                        {"job_type": _words(p.findtext("schedule"))}))
         data = {}
     elif platform == "smartrecruiters":
         data, offset = {"content": []}, 0
@@ -258,7 +329,9 @@ def _ats_jobs(platform: str, token: str, api_url: str) -> list[dict]:
         for j in data.get("jobs", []):
             loc = ", ".join(x for x in [j.get("city"), j.get("state"), j.get("country")] if x)
             out.append((j.get("title"), loc, j.get("url"), j.get("published_on"),
-                        "remote" if j.get("telecommuting") else None))
+                        "remote" if j.get("telecommuting") else None,
+                        {"job_type": j.get("employment_type") or None, "experience": j.get("experience") or None,
+                         "education": j.get("education") or None}))
     elif platform == "smartrecruiters":
         for j in data.get("content", []):
             l = j.get("location") or {}
@@ -266,31 +339,60 @@ def _ats_jobs(platform: str, token: str, api_url: str) -> list[dict]:
             if str(l.get("country")).lower() == "ca" and "canada" not in loc.lower():
                 loc += ", Canada"
             out.append((j.get("name"), loc, f"https://jobs.smartrecruiters.com/{token}/{j.get('id')}",
-                        j.get("releasedDate"), "remote" if l.get("remote") else ("hybrid" if l.get("hybrid") else None)))
+                        j.get("releasedDate"), "remote" if l.get("remote") else ("hybrid" if l.get("hybrid") else None),
+                        {"job_type": (j.get("typeOfEmployment") or {}).get("label"),
+                         "experience": (j.get("experienceLevel") or {}).get("label"), "_detail": j.get("id")}))
     elif platform == "greenhouse":
         for j in data.get("jobs", []):
             out.append((j.get("title"), (j.get("location") or {}).get("name"), j.get("absolute_url"),
-                        j.get("updated_at"), None))
+                        j.get("updated_at"), None, {"_detail": j.get("id")}))
     elif platform == "lever":
         for j in data if isinstance(data, list) else []:
             c = j.get("categories") or {}
+            s = j.get("salaryRange") or {}
+            got = _pay(s.get("min"), s.get("max"), s.get("interval"), s.get("currency")) if s else {}
+            if not got:
+                lists = " ".join(str(x.get("content") or "") for x in j.get("lists") or [])
+                got = _text_pay(j.get("descriptionPlain"), lists, j.get("additionalPlain"))
             out.append((j.get("text"), c.get("location"), j.get("hostedUrl"),
                         dt.datetime.fromtimestamp(j.get("createdAt", 0) / 1000).isoformat()[:10],
-                        j.get("workplaceType")))
+                        j.get("workplaceType"), {"job_type": c.get("commitment"), **got}))
     elif platform == "ashby":
         for j in data.get("jobs", []):
+            comp = j.get("compensation") or {}
+            got = {}
+            for part in comp.get("summaryComponents") or []:
+                if str(part.get("compensationType")).lower() in ("salary", "hourly", "base"):
+                    got = _pay(part.get("minValue"), part.get("maxValue"), part.get("interval"), part.get("currencyCode"))
+                    if got:
+                        break
+            if not got:
+                got = _text_pay("Salary " + str(comp.get("scrapeableCompensationSalarySummary") or "")) \
+                    if "US" not in str(comp.get("scrapeableCompensationSalarySummary") or "") else {}
             out.append((j.get("title"), j.get("location"), j.get("jobUrl"), j.get("publishedAt"),
-                        j.get("workplaceType")))
+                        j.get("workplaceType"), {"job_type": _words(j.get("employmentType")), **got}))
     elif platform == "recruitee":
         for j in data.get("offers", []):
+            s = j.get("salary") or {}
+            got = _pay(s.get("min"), s.get("max"), s.get("period"), s.get("currency")) or _text_pay(j.get("description"), j.get("requirements"))
             out.append((j.get("title"), j.get("location") or j.get("city"), j.get("careers_url"),
-                        j.get("published_at") or j.get("created_at"), "remote" if j.get("remote") else None))
+                        j.get("published_at") or j.get("created_at"), "remote" if j.get("remote") else None,
+                        {"job_type": _words(j.get("employment_type_code")), "experience": _words(j.get("experience_code")),
+                         "education": _words(j.get("education_code")), **got}))
     rows = []
-    for title, loc, url, posted, mode in out:
+    for title, loc, url, posted, mode, extra in out:
         if loc and (CANADA_LOC.search(str(loc)) or re.search(r"\bON\b", str(loc))):
+            extra = dict(extra)
+            jid = extra.pop("_detail", None)
+            if jid and not extra.get("pay_min") and not extra.get("pay_max"):
+                time.sleep(0.15)
+                extra.update(_ats_detail(platform, token, jid))
             rows.append(dict(platform=platform, company_token=token, title=title, location=loc,
                              url=url, posted=str(posted)[:10] if posted else None, work_mode=mode,
-                             is_toronto=int(bool(re.search(r"toronto", str(loc), re.I)))))
+                             is_toronto=int(bool(re.search(r"toronto", str(loc), re.I))),
+                             job_type=extra.get("job_type"), experience=extra.get("experience"),
+                             education=extra.get("education"), pay_min=extra.get("pay_min"),
+                             pay_max=extra.get("pay_max"), pay_period=extra.get("pay_period")))
     return rows
 
 
@@ -316,6 +418,13 @@ def load_ats_boards():
                     boards.add((plat, x["slug"]))
                     extra += 1
         note += f" + {extra} live boards from openroles tenant lists (CC BY-SA 4.0, token discovery only)"
+    if ARGS.ats_known:  # quick refresh: only the boards that had Canadian roles last time
+        with sqlite3.connect(DB) as c:
+            known = {(p, t) for p, t in c.execute("select distinct platform, company_token from raw_ats_boards")} \
+                if c.execute("select 1 from sqlite_master where name='raw_ats_boards'").fetchone() else set()
+        if known:
+            boards = known
+            note = f"{len(known)} boards that had Canadian roles in the last full crawl"
     boards = sorted(boards)
     rows, failed, done = [], 0, 0
     workers = 6 if ARGS.ats_full else 4
@@ -380,7 +489,7 @@ class SkipSource(Exception):
     """A source deliberately not collected on this run (e.g. no API key, or opt-in only)."""
 
 
-ARGS = argparse.Namespace(ats_full=False, jobbank_months=6, include_211=False)
+ARGS = argparse.Namespace(ats_full=False, ats_known=False, jobbank_months=6, include_211=False)
 TORONTO_CITIES = {"toronto", "north york", "scarborough", "etobicoke", "east york", "york"}
 
 
@@ -625,7 +734,7 @@ def _ats_api_url(platform: str, token: str) -> str:
     return {
         "greenhouse": f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs",
         "lever": f"https://api.lever.co/v0/postings/{token}?mode=json",
-        "ashby": f"https://api.ashbyhq.com/posting-api/job-board/{token}",
+        "ashby": f"https://api.ashbyhq.com/posting-api/job-board/{token}?includeCompensation=true",
         "recruitee": f"https://{token}.recruitee.com/api/offers/",
         "workable": f"https://apply.workable.com/api/v1/widget/accounts/{token}",
         "smartrecruiters": f"https://api.smartrecruiters.com/v1/companies/{token}/postings?limit=100",
@@ -1064,6 +1173,17 @@ def load_cra_tax_clinics():
 SCRAPED_JOB_SOURCES = {"linkedin", "indeed", "glassdoor", "ziprecruiter"}  # their terms forbid scraping
 
 
+def _freehire_extra(j):
+    """pay, perks, experience and education from freehire's enrichment of the posting"""
+    e = j.get("enrichment") or {}
+    got = _pay(e.get("salary_min"), e.get("salary_max"), e.get("salary_period"), e.get("salary_currency"))
+    perks = [str(p).replace("_", " ") for p in (j.get("perks") or []) if p]
+    yrs = e.get("experience_years_min")
+    return dict(pay_min=got.get("pay_min"), pay_max=got.get("pay_max"), pay_period=got.get("pay_period"),
+                perks=", ".join(perks) or None, experience_years=yrs if isinstance(yrs, (int, float)) else None,
+                education_level=_words(e.get("education_level")), seniority=_words(e.get("seniority")))
+
+
 def load_freehire_postings():
     """Toronto postings from freehire's keyless API (personal / non-commercial research use only;
     product use needs a freehire API plan). Rows that freehire took from sites whose terms forbid
@@ -1090,7 +1210,8 @@ def load_freehire_postings():
                     slug=j.get("public_slug"), source=j.get("source"), title=j.get("title"), company=j.get("company"),
                     location=j.get("location"), category=j.get("category"), experience_level=j.get("experience_level"),
                     employment_type=j.get("employment_type"), work_mode=j.get("work_mode"), is_tech=j.get("is_tech"),
-                    posted_at=j.get("posted_at"), apply_url=j.get("apply_url"), research_only=1)
+                    posted_at=j.get("posted_at"), apply_url=j.get("apply_url"), research_only=1,
+                    **_freehire_extra(j))
             if len(data) < 100:
                 break
             off += 100
@@ -1597,6 +1718,8 @@ def parse_args(argv=None):
     p.add_argument("--skip", help="comma-separated source ids to leave out of this run")
     p.add_argument("--include-211", action="store_true",
                    help="also load the City's 2012-16 extract of 211 Toronto records (off by default)")
+    p.add_argument("--ats-known", action="store_true",
+                   help="ats_boards: re-read only the boards that had Canadian roles in the last crawl (minutes, not an hour)")
     p.add_argument("--ats-full", action="store_true",
                    help="crawl every live employer board in the openroles tenant lists (slow: ~20k requests)")
     p.add_argument("--jobbank-months", type=int, default=6, help="months of Job Bank history (default 6)")
