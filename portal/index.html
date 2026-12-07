@@ -46,8 +46,16 @@ header.top .wrap{display:flex;align-items:center;gap:24px;min-height:76px}
 nav.main{margin-left:auto;display:flex;gap:4px}
 nav.main a{color:#E9DDED;text-decoration:none;font-weight:500;font-size:15px;padding:8px 14px;border-radius:999px}
 nav.main a:hover{background:rgba(255,255,255,.12);color:#fff} nav.main a.on{color:var(--ink);background:var(--mari)}
-.exit{border:2px solid #fff;background:transparent;color:#fff;border-radius:999px;padding:9px 18px;font-weight:600;font-size:14px}
-.exit:hover{background:#fff;color:var(--brand)}
+/* leave this site: a quiet control in the safety strip on every page; a large one that stays on screen on sensitive pages */
+.safety .leave-wrap{margin-left:auto;display:flex;align-items:center;gap:16px}
+.safety .safe-link{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.leave{border:0;background:var(--red);color:#fff;border-radius:8px;padding:5px 12px;font-weight:700;font-size:13.5px;cursor:pointer}
+.leave:hover{background:#7f1f15}
+.leave-float{display:none;position:fixed;right:20px;bottom:20px;z-index:60;align-items:center;gap:10px;border:0;cursor:pointer;
+  background:var(--red);color:#fff;border-radius:14px;padding:14px 22px 14px 16px;font:inherit;font-weight:700;font-size:16px;box-shadow:0 10px 30px rgba(34,26,38,.28)}
+.leave-float .x{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.18);font-size:20px;line-height:1}
+.leave-float:hover{background:#7f1f15} body.sensitive .leave-float{display:inline-flex}
+body.sensitive .safety .leave{display:none}
 /* find a place by name, in the header on every page */
 .namefind{position:relative;flex:0 1 380px;margin-left:8px}
 header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:2px solid #fff;background:#fff;color:var(--ink);font:inherit;font-size:15.5px;padding:0 16px 0 44px}
@@ -77,6 +85,9 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .org-cta p{margin:0;color:var(--ink-2)}
 @media (max-width:860px){.choose{grid-template-columns:1fr}.sform{padding:20px}.sform .grid{grid-template-columns:1fr}}
 .forms{margin:4px 0 6px;padding-left:20px} .forms li{padding:3px 0}
+.safety-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:1100px;padding-bottom:40px}
+.safety-page section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 24px} .safety-page h2{font-size:18px;margin:0 0 8px}
+@media (max-width:860px){.safety-page{grid-template-columns:1fr}}
 .transit{list-style:none;margin:0 0 6px;padding:0} .transit li{padding:4px 0}
 details.more-text summary{cursor:pointer;color:var(--brand);font-weight:600;padding:4px 0;margin-top:6px} details.more-text p{margin-top:6px;color:var(--ink-2)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -339,7 +350,8 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
 }
 @media (max-width:860px){
   header.top .wrap{flex-wrap:wrap;gap:8px 12px;padding:12px 0} .brand{font-size:18px} nav.main{order:3;width:100%;margin-left:-14px;overflow-x:auto}
-  .exit{margin-left:auto;padding:7px 14px}
+  .safety .leave-wrap{margin-left:0;width:100%;justify-content:space-between}
+  .leave-float{right:12px;bottom:12px;padding:12px 18px 12px 14px;font-size:15px}
   .namefind{order:4;flex:1 1 100%;margin:0 0 4px} .nf-list{min-width:0}
   .safety .wrap{gap:2px 16px;font-size:13px}
   .sentence{padding:18px} .sentence .go{width:100%} .sentence .go .btn{width:100%}
@@ -358,7 +370,9 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   <span><b>In danger now?</b> Call <a href="tel:911">911</a></span>
   <span><b>Thinking about suicide?</b> Call or text <a href="tel:988">988</a>, any time</span>
   <span><b>Need a bed tonight?</b> Central Intake <a href="tel:4163384766">416-338-4766</a></span>
+  <span class="leave-wrap"><a href="#/safety" class="safe-link">Browsing safely</a><button type="button" class="leave" data-leave title="Leaves this site and opens a weather page. Shortcut: Shift+Esc">Leave this site <span aria-hidden="true">→</span></button></span>
 </div></div>
+<button type="button" class="leave-float" data-leave aria-label="Leave this site now (Shift+Esc)"><span class="x" aria-hidden="true">×</span><span>Leave this site</span></button>
 <header class="top"><div class="wrap">
   <a class="brand" href="#/">Toronto Help Directory</a>
   <form class="namefind" id="nameFind" role="search" autocomplete="off"><label class="sr" for="nf">Find a place by name</label>
@@ -368,7 +382,6 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   <nav class="main" aria-label="Main">
     <a href="#/" data-r="home">Find help</a><a href="#/jobs" data-r="jobs">Jobs</a><a href="#/programs" data-r="programs">Programs</a><a href="#/about" data-r="about">About</a>
   </nav>
-  <button class="exit" id="quickExit" title="Leave this site quickly (Shift+Esc)">Quick exit</button>
 </div></header>
 
 <main id="main" tabindex="-1">
@@ -467,6 +480,17 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   <button class="btn btn-line loadmore" id="progMore" hidden>Show more</button>
 </div></div>
 
+<div class="page" id="p-safety"><div class="wrap"><div class="simple-head"><h1>Browsing safely</h1>
+  <p>If someone might check your phone or computer, these steps can help. None of them is perfect.</p></div>
+  <div class="safety-page">
+    <section><h2>Leave quickly</h2><p>Press <b>Leave this site</b> at the top of any page, or press <b>Shift</b> and <b>Esc</b> together. This page is replaced with a weather page, so pressing Back will not bring it back.</p></section>
+    <section><h2>Use a private window</h2><p>A private or incognito window does not save the pages you visit. On most phones and computers, open your browser's menu and choose <b>New private window</b> or <b>New incognito window</b>.</p></section>
+    <section><h2>Clear your history</h2><p>If you did not use a private window, you can delete this site from your browser history. Delete only the pages you need to, because an empty history can also be noticed.</p></section>
+    <section><h2>Calls and texts</h2><p>Calls to the numbers on this site show up in your phone's call log. Some crisis lines offer chat or text. If you are in danger now, call <a href="tel:911">911</a>.</p></section>
+    <section><h2>Get help from someone who knows</h2><p>The <a href="tel:18668630511">Assaulted Women's Helpline</a> (1-866-863-0511, 24 hours, many languages) can help you plan how to stay safe, including online.</p></section>
+  </div>
+</div></div>
+
 <div class="page" id="p-submit"><div class="wrap">
   <div class="simple-head"><h1>For employers and organizations</h1><p>Post a job, list a program, or correct your organization's listing. It's free. A person checks every submission before it appears, usually within a few days.</p></div>
   <div class="choose" id="chooseKind" role="radiogroup" aria-label="What are you sending?">
@@ -554,7 +578,8 @@ const autoHours=r=>(r.hours_source||'').startsWith('agency website');
 function parse(){const h=location.hash.replace(/^#\/?/,'');const [path,qs]=h.split('?');const q=Object.fromEntries(new URLSearchParams(qs||''));
   if((path||'').startsWith('service/')){q.id=path.split('/')[1];return{path:'service',q}}return{path:path||'home',q}}
 function go(path,q){location.hash='#/'+path+(q&&Object.keys(q).length?'?'+new URLSearchParams(q):'')}
-function route(){const {path,q}=parse();const page=['home','start','search','service','jobs','programs','about','submit'].includes(path)?path:'home';
+function route(){const {path,q}=parse();const page=['home','start','search','service','jobs','programs','about','submit','safety'].includes(path)?path:'home';
+  setSensitive(page==='safety'||(page==='search'&&(/^(safety|housing\.(shelters|dropins)|mental\.crisis|legal\.family)/.test(q.topic||'')||q.who==='lgbtq'||SENSITIVE.test(q.q||''))));
   $$('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+page));
   $$('nav.main a').forEach(a=>a.classList.toggle('on',a.dataset.r===(['search','service','start'].includes(page)?'home':page)));
   window.scrollTo(0,0);
@@ -770,6 +795,7 @@ function hoursTable(s){const n=torontoNow();
   return `<div class="hours">${DAYKEYS.map((k,i)=>{const v=(s.week[k]||[]).map(span).join(', ');const c=(i===n.day?'today ':'')+(v?'':'closed');
     return `<span class="${c}">${DAYNAMES[i]}</span><span class="${c}">${s.kind==='always'?'Open 24 hours':(v||'Closed')}</span>`}).join('')}</div>`}
 function servicePage(d){
+  setSensitive(d.service.need==='housing_shelter'||SENSITIVE.test([d.service.name,d.service.program,d.service.tags,d.service.eligibility].join(' ')));
   const r=d.service, shelter=r.source_id==='tor_shelter_occupancy', old=r.record_current===0, addr=addrText(r), dir=dirURL(r);
   const s=r.schedule||{kind:'text'}, st=readable(s)?status(s):null;
   const badge=!r.hours?'<span class="badge none">Hours not published · call to ask</span>':st?`<span class="badge ${st.open?'open':'shut'}"><span class="dot"></span>${st.open?'Open now':'Closed'}${st.text?' · '+esc(st.text):''}</span>`:'';
@@ -887,8 +913,13 @@ async function submitPage(q){const kind=['job','program','update'].includes(q.ki
 function bindSuggest(r){const f=$('#suggestForm');if(!f)return;f.onsubmit=e=>{e.preventDefault();
   fetch('/api/suggest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:r.service_id,name:r.name,what:f.what.value,details:f.details.value,contact:f.contact.value})})
    .then(()=>{f.querySelectorAll('label,button').forEach(x=>x.hidden=true);$('#suggestDone').hidden=false})}}
-$('#quickExit').onclick=()=>{location.replace('https://www.google.ca')};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.shiftKey)location.replace('https://www.google.ca')});
+/* leave this site: replace this page with a neutral one, so Back does not return here */
+const leaveNow=()=>{document.body.innerHTML='';location.replace('https://www.theweathernetwork.com/en/city/ca/ontario/toronto/current')};
+$$('[data-leave]').forEach(b=>b.onclick=leaveNow);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.shiftKey)leaveNow()});
+// sensitive pages: abuse and violence, shelters and drop-ins, crisis, 2SLGBTQ+ (and places that offer that help)
+const SENSITIVE=/abuse|violen|assault|traffick|survivor|women'?s shelter|crisis|suicid|distress|shelter|respite|drop-?in|2slgbtq|lgbtq|queer|trans|harm reduction|sexual health/i;
+function setSensitive(on){document.body.classList.toggle('sensitive',!!on)}
 
 api('/api/topics').then(t=>{TOPICS=t;t.situations.forEach(s=>{SIT[s.id]=s;s.subs.forEach(x=>SUB[x.id]=x)});t.people.forEach(p=>PEOPLE[p.id]=p);route();
   api('/api/jobs',{}).then(j=>{JOBS_N=j.total;$('#jobsCount').textContent=`${fmt(j.total)} current postings from Job Bank, employers' own career sites and job sites.`;if(parse().path==='home')home()}).catch(()=>{})})
