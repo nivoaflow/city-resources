@@ -82,7 +82,19 @@ def name_case(s):
     if re.fullmatch(r"(?:www\.)?[\w.-]+\.(?:ca|com|org|net)", t, re.I):
         return t  # a web address used as a name
     if shouting(t) or whispering(t):
+        keep = set()
+        if shouting(t):  # short words that are the name's own acronym stay in capitals: "(TNO)", "TNO - THE NEIGHBOURHOOD ORGANIZATION"
+            words = re.findall(r"[A-Za-z]+", t)
+            for w in words:
+                if 2 <= len(w) <= 6 and w.isupper():
+                    rest = [x for x in words if x != w]
+                    ini = "".join(x[0] for x in rest).upper()
+                    ini2 = "".join(x[0] for x in rest if x.lower() not in SMALL).upper()
+                    if re.search(rf"\(\s*{w}\s*\)", t) or w == ini or w == ini2:
+                        keep.add(w)
         t = smart_title(t)
+        for w in keep:
+            t = re.sub(rf"\b{w.capitalize()}\b", w, t)
     t = re.sub(r"([a-z])'S\b", r"\1's", t)  # "Stephen'S" -> "Stephen's"
     t = re.sub(r"\b([A-Za-z][a-z]+)\b", lambda m: m.group(1).upper() if m.group(1).lower() in ALWAYS else m.group(1), t)
     t = re.sub(r"\(([a-z]{2,6})\)", lambda m: f"({m.group(1).upper()})" if m.group(1) in ACRONYMS else m.group(0), t)

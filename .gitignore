@@ -6,3 +6,5 @@ dashboard.html
 # python
 __pycache__/
 *.pyc
+# working files for Figma imports
+figma_import/
