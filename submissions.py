@@ -21,19 +21,20 @@ ROOT = Path(__file__).resolve().parent
 FILE = ROOT / "data" / "submissions.jsonl"
 _lock = threading.Lock()
 
-KINDS = ("job", "program", "update")
+KINDS = ("job", "program", "update", "volunteer")
 FIELDS = {  # field: (max length, required for which kinds)
-    "title": (150, ("job", "program")), "organization": (150, ("job", "program", "update")),
-    "org_website": (300, ("job",)), "location": (200, ()), "city": (80, ("job",)), "address": (200, ()),
+    "title": (150, ("job", "program", "volunteer")), "organization": (150, ("job", "program", "update", "volunteer")),
+    "org_website": (300, ("job", "volunteer")), "location": (200, ()), "city": (80, ("job", "volunteer")), "address": (200, ()),
     "job_type": (40, ()), "work_mode": (40, ()), "pay_min": (12, ("job",)), "pay_max": (12, ()), "pay_period": (20, ("job",)),
-    "hours": (120, ()), "description": (3000, ("job", "program")), "how_to_apply": (500, ("job",)),
+    "hours": (120, ()), "description": (3000, ("job", "program", "volunteer")), "how_to_apply": (500, ("job", "volunteer")),
+    "commitment": (200, ()), "requirements": (600, ()),
     "closing_date": (10, ()), "who_for": (600, ()), "how_to_get_in": (800, ("program",)), "cost": (200, ()),
     "languages": (200, ()), "phone": (40, ()), "email": (150, ()), "website": (300, ()),
     "charity_bn": (20, ()), "service_id": (12, ("update",)), "listing_name": (200, ()), "listing_address": (200, ()), "need": (40, ("program",)), "changes": (3000, ("update",)),
-    "contact_name": (120, ("job", "program", "update")), "contact_email": (150, ("job", "program", "update")),
+    "contact_name": (120, ("job", "program", "update", "volunteer")), "contact_email": (150, ("job", "program", "update", "volunteer")),
     "contact_phone": (40, ()), "contact_role": (120, ()),
 }
-LABELS = {"title": "job or program name", "organization": "employer or organization name", "org_website": "employer website",
+LABELS = {"title": "job, role or program name", "organization": "employer or organization name", "org_website": "employer website",
           "pay_min": "pay from", "pay_period": "pay is per", "description": "description", "how_to_apply": "how to apply",
           "how_to_get_in": "how to get in", "need": "kind of help", "changes": "what is wrong or missing",
           "contact_name": "your name", "contact_email": "your work email", "service_id": "the listing to update"}
@@ -85,7 +86,7 @@ def check(body: dict) -> tuple[dict, list[str], list[str]]:
                 rec[k] = float(rec[k].replace(",", "").replace("$", ""))
             except ValueError:
                 errors.append(f"Please write the {k.replace('_', ' ')} as a number, for example 22.50 or 55000.")
-    if kind == "job" and not (body.get("no_fees") and body.get("authorized")):
+    if kind in ("job", "volunteer") and not (body.get("no_fees") and body.get("authorized")):
         errors.append("Please confirm both statements at the end of the form.")
     if kind in ("program", "update") and not body.get("authorized"):
         errors.append("Please confirm you can speak for this organization.")

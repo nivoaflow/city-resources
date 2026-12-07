@@ -702,6 +702,9 @@ def enrich(r):
 def api_service(q):
     """one place or program, with the other programs at the same place, the same organization elsewhere, and similar help nearby"""
     sid = int(q.get("id") or 0)
+    if not sid and q.get("key"):  # a permanent link (outreach emails): the listing's key, which survives rebuilds
+        k = db().execute("select service_id from services where history_key=? and coalesce(is_duplicate,0)=0", (q["key"],)).fetchone()
+        sid = k[0] if k else 0
     row = db().execute(f"select {service_cols()}, is_duplicate, dup_group from services where service_id=?", (sid,)).fetchone()
     if not row:
         return {"error": "not found"}

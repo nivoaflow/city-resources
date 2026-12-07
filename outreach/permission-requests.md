@@ -43,8 +43,18 @@ Fill these in once, then every template below is ready.
 | 11 | Idealist | form: https://idealist.org/en/open-network-api | Toronto volunteer opportunities | E | not sent |
 | 12 | Volunteer Toronto | https://www.volunteertoronto.ca/ (contact) | Toronto volunteer opportunities | E | not sent |
 | 13 | YMCA of Greater Toronto | contact form: https://www.ymcagta.org/contact-us | Location pages: child care, employment and newcomer services, YMCA centres, camps (names, addresses, phone, email, hours) | A | not sent |
+| 14 | Toronto Drop-In Network | contact page on tdin.ca | Member drop-ins: locations, hours, meals and services | A | not sent |
+| 15 | Settlement.org (OCASI) | contact page on settlement.org | Toronto settlement services directory | A | not sent |
+| 16 | Legal Aid Ontario | contact page on legalaid.on.ca | Community legal clinics: catchment areas, addresses, hours | A | not sent |
+| 17 | Ontario Federation of Indigenous Friendship Centres | contact page on ofifc.org | Friendship Centres in and near Toronto | B | not sent |
+| 18 | Spark Ontario (Ontario Volunteer Centre Network) | contact page on sparkontario.ca | Toronto volunteer opportunities (feed or export) | E | not sent |
+| 19 | Good Work (goodwork.ca) | contact page on goodwork.ca | Toronto nonprofit and community-sector jobs (feed) | K | not sent |
+| 20 | Toronto Nonprofit Network | contact page on theTNN's site | Nonprofit job postings, and member organizations for Template I | K | not sent |
 
 ---
+
+Contacts for rows 14 to 20 are each organization's own contact page: look up the current address before sending,
+since these were not checked against their sites.
 
 ## Template A: community directories (food, legal, health, employment)
 
@@ -153,6 +163,26 @@ one of the best ways in.
 
 Is there a way to include your Toronto volunteer opportunities, such as an API, feed or regular export? Each one would
 be credited to you and link to your page to apply. What terms would apply (attribution, how often we refresh, linking)?
+
+Thank you,
+
+{YOUR_NAME}
+{YOUR_ROLE}
+{YOUR_EMAIL} · {YOUR_PHONE}
+
+## Template K: job boards for the nonprofit and community sector
+
+**Subject:** Community-sector jobs on {PROJECT}
+
+Hello,
+
+My name is {YOUR_NAME}, and I run {PROJECT} ({PROJECT_URL}), a free website that helps people in Toronto find
+services, programs and jobs. Many of our visitors are looking for work in community services, often as their first job
+in Canada.
+
+Could we show your Toronto job postings on our Jobs page? Each one would name you as the source and link to your page to
+apply. Is there a feed or export we could use, and what terms would apply (attribution, how often we refresh, how long
+postings stay up)?
 
 Thank you,
 

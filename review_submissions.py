@@ -29,6 +29,8 @@ import submissions as SUB  # noqa: E402
 DB = ROOT / "data" / "city_resources.db"
 JOB_COLS = ["ref", "title", "organization", "org_website", "city", "location", "job_type", "work_mode", "pay_min",
             "pay_max", "pay_period", "hours", "description", "how_to_apply", "closing_date", "approved_at"]
+VOL_COLS = ["ref", "title", "organization", "org_website", "city", "location", "work_mode", "description", "commitment",
+            "requirements", "how_to_apply", "closing_date", "approved_at"]
 PROG_COLS = ["ref", "kind", "title", "organization", "address", "city", "phone", "email", "website", "description",
              "who_for", "how_to_get_in", "cost", "languages", "hours", "charity_bn", "service_id", "listing_name",
              "listing_address", "need", "approved_at"]
@@ -36,6 +38,7 @@ PROG_COLS = ["ref", "kind", "title", "organization", "address", "city", "phone",
 
 def tables(con):
     con.execute(f"CREATE TABLE IF NOT EXISTS submitted_jobs({', '.join(c + ' TEXT' for c in JOB_COLS)}, PRIMARY KEY(ref))")
+    con.execute(f"CREATE TABLE IF NOT EXISTS submitted_volunteer({', '.join(c + ' TEXT' for c in VOL_COLS)}, PRIMARY KEY(ref))")
     con.execute(f"CREATE TABLE IF NOT EXISTS submitted_programs({', '.join(c + ' TEXT' for c in PROG_COLS)}, PRIMARY KEY(ref))")
 
 
@@ -65,6 +68,10 @@ CHECKLIST = {
     "program": ["The organization is real: its own website, a phone number you find yourself, or its CRA charity number.",
                 "The person works there: email on the organization's domain, or call its main number and ask.",
                 "The program exists as described: it is on the organization's website, or the organization confirms it."],
+    "volunteer": ["The organization is real: its own website, a phone number you find yourself, or its CRA charity number.",
+                  "The person works there: email on the organization's domain, or call its main number and ask.",
+                  "Volunteers are not asked to pay, and the role is not unpaid work that should be a paid job.",
+                  "Roles with children or vulnerable people mention the screening (police check) the organization does."],
     "update": ["The person works there: email on the organization's own domain, or call the number ALREADY in the listing.",
                "Any new phone, email or website is confirmed by calling the number already in the listing, never the new one.",
                "A place said to be closed or moved is confirmed the same way before approving."],
@@ -185,7 +192,10 @@ def main(argv):
                      ' --verified "called 416-555-0100 from their website, spoke to the program manager"')
         tables(con)
         f = dict(x["fields"], ref=x["ref"], kind=x["kind"], approved_at=now)
-        if x["kind"] == "job":
+        if x["kind"] == "volunteer":
+            con.execute(f"INSERT OR REPLACE INTO submitted_volunteer({','.join(VOL_COLS)}) VALUES({','.join('?' * len(VOL_COLS))})",
+                        [None if f.get(c) is None else str(f.get(c)) for c in VOL_COLS])
+        elif x["kind"] == "job":
             con.execute(f"INSERT OR REPLACE INTO submitted_jobs({','.join(JOB_COLS)}) VALUES({','.join('?' * len(JOB_COLS))})",
                         [None if f.get(c) is None else str(f.get(c)) for c in JOB_COLS])
         else:
@@ -199,7 +209,7 @@ def main(argv):
             sys.exit(f"{x['ref']} is not approved, nothing to revert")
         why = " ".join(a for a in argv[2:]) or "no reason given"
         x["status"], x["review"] = ("rejected" if cmd == "reject" else "reverted"), f"{cmd}ed {now}: {why}"
-        for t in ("submitted_jobs", "submitted_programs"):
+        for t in ("submitted_jobs", "submitted_programs", "submitted_volunteer"):
             if con.execute("select 1 from sqlite_master where name=?", (t,)).fetchone():
                 con.execute(f"DELETE FROM {t} WHERE ref=?", (x["ref"],))
         con.commit()

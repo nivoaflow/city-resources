@@ -66,7 +66,7 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .nf-list li.on,.nf-list li:hover{background:var(--brand-wash)} .nf-list li.all{border-top:1px solid var(--line-soft);margin-top:4px;color:var(--brand);font-weight:600;font-size:14.5px}
 .nf-list li.none{color:var(--ink-4);cursor:default} .nf-list li.none:hover{background:none}
 /* send us a job or a program */
-.choose{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:8px 0 28px}
+.choose{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:8px 0 28px}
 .choose button{text-align:left;background:var(--surface);border:1px solid var(--line-strong);border-radius:16px;padding:20px 22px;cursor:pointer;font:inherit;color:var(--ink)}
 .choose button b{display:block;font-size:18px;margin-bottom:6px} .choose button span{color:var(--ink-3);font-size:15px}
 .choose button.on{border:2px solid var(--brand);background:var(--brand-wash);padding:19px 21px}
@@ -82,6 +82,7 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .sform .errs li{margin:2px 0 2px 18px} .done-box{background:var(--ok-wash);border-radius:16px;padding:22px 26px;max-width:900px}
 .org-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;background:var(--brand-wash);border-radius:14px;padding:14px 20px;margin:0 0 18px}
 .org-cta p{margin:0;color:var(--ink-2)}
+@media (max-width:1100px){.choose{grid-template-columns:1fr 1fr}}
 @media (max-width:860px){.choose{grid-template-columns:1fr}.sform{padding:20px}.sform .grid{grid-template-columns:1fr}}
 .forms{margin:4px 0 6px;padding-left:20px} .forms li{padding:3px 0}
 .safety-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:1100px;padding-bottom:40px}
@@ -475,7 +476,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
 
 <div class="page" id="p-programs"><div class="wrap">
   <div class="simple-head"><h1>Programs and activities</h1><p>Courses, drop-in programs, library programs, events, training and mentoring. Upcoming sessions first.</p></div>
-  <div class="org-cta"><p><b>Run a program or service?</b> List it here for free, or correct your existing listing.</p><a class="btn btn-line btn-sm" href="#/submit?kind=program">List a program</a></div>
+  <div class="org-cta"><p><b>Run a program or need volunteers?</b> List a program or post a volunteer role for free, or correct your existing listing.</p><span><a class="btn btn-line btn-sm" href="#/submit?kind=program">List a program</a> <a class="btn btn-line btn-sm" href="#/submit?kind=volunteer">Post a volunteer role</a></span></div>
   <form class="bar" id="progForm"><label class="field">Search programs<input type="search" id="pq" placeholder="For example: English class, swimming, computer skills, resume"></label><button class="btn btn-green" type="submit">Search</button></form>
   <div class="kinds" id="kinds"></div>
   <div class="summary"><span id="progSummary"></span></div>
@@ -537,6 +538,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   <div class="choose" id="chooseKind" role="radiogroup" aria-label="What are you sending?">
     <button type="button" data-k="job" role="radio"><b>Post a job</b><span>An open position in Toronto or the GTA.</span></button>
     <button type="button" data-k="program" role="radio"><b>List a program or service</b><span>Something people can sign up for or drop in to.</span></button>
+    <button type="button" data-k="volunteer" role="radio"><b>Post a volunteer role</b><span>A way for people to help, and gain experience.</span></button>
     <button type="button" data-k="update" role="radio"><b>Update your listing</b><span>Correct or add details for your organization.</span></button>
   </div>
   <div id="submitBody"></div>
@@ -925,6 +927,15 @@ const SF={ // [name, label, type, required, hint, wide]
       ['charity_bn','Charity number','text',0,'If you are a registered charity, e.g. 123456789RR0001']]],
     ['About you (not published)',[['contact_name','Your name','text',1],['contact_email','Your work email','email',1],
       ['contact_phone','Phone','tel',0],['contact_role','Your role','text',0]]]],
+  volunteer:[['The role',[['title','Role','text',1,'For example: Food bank sorter, ESL conversation partner'],['organization','Organization','text',1],
+      ['org_website','Organization website','url',1,'So we can check the organization'],['city','City','text',1],
+      ['location','Where','text',0,'Street address, or Remote'],['work_mode','Where the work is done','select',0,'',0,['In person','Hybrid','Remote']],
+      ['commitment','Time commitment','text',0,'For example: 3 hours a week for 3 months'],['closing_date','Apply by','date',0],
+      ['description','What the volunteer will do','textarea',1,'Tasks, what they will learn, any training given',1],
+      ['requirements','Who can apply','textarea',0,'Age, skills, languages, police check or other screening',1],
+      ['how_to_apply','How to apply','text',1,'A link to apply, or an email address',1]]],
+    ['About you (not published)',[['contact_name','Your name','text',1],['contact_email','Your work email','email',1],
+      ['contact_phone','Phone','tel',0],['contact_role','Your role','text',0]]]],
   update:[['What should change',[['changes','What is wrong or missing','textarea',1,'Tell us in your own words. Fill in any of the fields below that should change.',1],
       ['description','What you offer','textarea',0,'',1],['how_to_get_in','How to get in','textarea',0,'Walk in? Call first? Referral needed? What to bring?',1],
       ['who_for','Who it is for','textarea',0,'',1],['hours','Days and times','text',0],['phone','Public phone','tel',0],
@@ -937,12 +948,12 @@ function sfField([n,l,t,req,hint,wide,opts],v){const id='sf_'+n,lab=`<span>${esc
     :t==='select'?`<select class="box" id="${id}" name="${n}"${r}><option value="">Choose…</option>${opts.map(o=>Array.isArray(o)?`<option value="${esc(o[0])}">${esc(o[1])}</option>`:`<option>${esc(o)}</option>`).join('')}</select>`
     :`<input type="${t}" id="${id}" name="${n}"${r} value="${val}" maxlength="300">`;
   return `<label class="${wide?'wide':''}" for="${id}"><span>${lab}</span>${ctl}</label>`}
-async function submitPage(q){const kind=['job','program','update'].includes(q.kind)?q.kind:'';
+async function submitPage(q){const kind=['job','program','update','volunteer'].includes(q.kind)?q.kind:'';
   $$('#chooseKind button').forEach(b=>{b.classList.toggle('on',b.dataset.k===kind);b.setAttribute('aria-checked',b.dataset.k===kind);b.onclick=()=>go('submit',{kind:b.dataset.k,...(q.id&&b.dataset.k==='update'?{id:q.id}:{})})});
   if(!kind){$('#submitBody').innerHTML='';return}
   let pre={},listing='';
-  if(kind==='update'){if(!q.id){$('#submitBody').innerHTML=`<div class="sform"><p>Find your organization first, then choose <b>Update this listing</b> on its page.</p><p>Use the <b>Search by name</b> box at the top of the page.</p></div>`;return}
-    try{const d=await api('/api/service',{id:q.id});const r=d.service;
+  if(kind==='update'){if(!q.id&&!q.key){$('#submitBody').innerHTML=`<div class="sform"><p>Find your organization first, then choose <b>Update this listing</b> on its page.</p><p>Use the <b>Search by name</b> box at the top of the page.</p></div>`;return}
+    try{const d=await api('/api/service',q.id?{id:q.id}:{key:q.key});const r=d.service;q.id=String(r.service_id);
       pre={description:r.description_source==='source'||/confirmed/.test(r.description_source||'')?r.description:'',how_to_get_in:r.application||'',who_for:r.eligibility||'',hours:r.hours||'',phone:r.phone?phoneText(r.phone):'',email:r.email||'',website:r.website||'',cost:r.cost||'',languages:r.languages||'',organization:r.name};
       listing=`<p>Updating <b>${esc(r.name)}</b>${r.address?`, ${esc(addrText(r))}`:''}.</p>`;pre._name=r.name;pre._addr=r.address||''}catch(e){}}
   $('#submitBody').innerHTML=`<form class="sform" id="sform" novalidate>${listing}<div id="sfErr"></div>
@@ -950,7 +961,8 @@ async function submitPage(q){const kind=['job','program','update'].includes(q.ki
     <div class="hp" aria-hidden="true"><label>Fax<input type="text" name="company_fax" tabindex="-1" autocomplete="off"></label></div>
     <fieldset><legend>Please confirm</legend>
     ${kind==='job'?`<label class="check"><input type="checkbox" name="no_fees"> Applicants are never asked to pay anything, buy anything, or send ID or banking details before they are hired.</label>`:''}
-    <label class="check"><input type="checkbox" name="authorized"> I work for this ${kind==='job'?'employer':'organization'} and can ${kind==='job'?'post jobs':'speak'} for it.</label></fieldset>
+    ${kind==='volunteer'?`<label class="check"><input type="checkbox" name="no_fees"> Volunteers are never asked to pay, and this is not work that should be a paid job.</label>`:''}
+    <label class="check"><input type="checkbox" name="authorized"> I work for this ${kind==='job'?'employer':'organization'} and can ${kind==='job'?'post jobs':kind==='volunteer'?'post volunteer roles':'speak'} for it.</label></fieldset>
     <p class="small">We use your name and email only to verify this submission and contact you about it. They are never published, and are deleted 6 months after we decide on it. See our <a href="#/privacy">privacy notice</a>.${kind==='job'?' Ontario requires job postings to include the pay.':''}${kind==='update'?' Changes to a phone number, email or website, or news that a place has closed or moved, are confirmed by calling the number already listed before they go live.':''}</p>
     <button class="btn btn-green" type="submit">Send for review</button></form>`;
   const f=$('#sform');
@@ -1030,7 +1042,7 @@ function loadJobs(q,more){jstate=q;joff=more?joff+30:0;
 let poff=0,pq='',pkind='';
 const KINDS={'recreation drop-in':'Drop-in recreation','recreation course':'Recreation course','library program':'Library program',
   'city event':'City event','college program':'College program','mentoring program':'Mentoring',
-  'volunteer opportunity (organization)':'Volunteering','certification training (Working at Heights)':'Working at Heights training',
+  'volunteer opportunity (organization)':'Volunteering','volunteer opportunity':'Volunteering','certification training (Working at Heights)':'Working at Heights training',
   'licence training (security guard)':'Security guard training','youth hiring program':'City youth hiring','Indigenous Institute program':'Indigenous Institute program'};
 const KIND_LABEL=k=>KINDS[k]||String(k||'').replace(/^./,c=>c.toUpperCase());
 $('#progForm').onsubmit=e=>{e.preventDefault();pq=$('#pq').value;loadPrograms(false,true)};

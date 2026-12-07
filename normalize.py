@@ -1738,8 +1738,22 @@ def build_opportunities(con, src):
         frame("services", "mentoring program", mentor.name, mentor.need.map(label), mentor.address, None,
               mentor.service_id, mentor.is_toronto, mentor.website)
         vol = sv[txt.str.contains(r"\bvolunteer", regex=True)]
-        frame("services", "volunteer opportunity (organization)", vol.name, vol.need.map(label), vol.address, None,
+        frame("services", "volunteer opportunity", vol.name, vol.need.map(label), vol.address, None,
               vol.service_id, vol.is_toronto, vol.website)
+
+    if has(con, "submitted_volunteer"):  # volunteer roles sent in by organizations, verified and approved by a person
+        sv2 = q(con, "select * from submitted_volunteer")
+        today = pd.Timestamp.now().strftime("%Y-%m-%d")
+        old = (pd.Timestamp.now() - pd.Timedelta(days=90)).strftime("%Y-%m-%d")
+        sv2 = sv2[[(not str(c or "")[:10] or str(c)[:10] >= today) and (str(c or "")[:10] or str(a)[:10] >= old)
+                   for c, a in zip(sv2.closing_date, sv2.approved_at)]] if len(sv2) else sv2
+        if len(sv2):
+            how = sv2.how_to_apply.fillna("")
+            url = [h if re.match(r"(?i)https?://", h) else (f"mailto:{h}" if "@" in h and " " not in h else
+                   (w if str(w or "").startswith("http") else f"https://{w}")) for h, w in zip(how, sv2.org_website)]
+            frame("submitted", "volunteer opportunity", sv2.title + " (" + sv2.organization + ")",
+                  sv2.commitment.fillna("Volunteer role"), sv2.location.fillna(sv2.city), sv2.closing_date,
+                  sv2.description.str[:300], sv2.city.fillna("Toronto").str.lower().isin(TORONTO).astype(int), url)
 
     if has(con, "raw_tor_youth_employment"):
         ye = q(con, "select * from raw_tor_youth_employment")
