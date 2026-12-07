@@ -24,7 +24,8 @@ DB = Path(sys.argv[2]) if len(sys.argv) > 2 else HERE.parent / "data" / "city_re
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
 SERVICE_COLS = ("service_id, name, program, need, also_needs, address, city, postal_code, latitude, longitude, phone, "
                 "website, email, contact_source, description, languages, cost, tags, hours, hours_source, eligibility, application, source_id, last_updated, record_current, "
-                "website_status, has_availability, available_units, location_id, merged_sources, street_key, is_toronto")
+                "website_status, has_availability, available_units, location_id, merged_sources, street_key, is_toronto, "
+                "description_source, application_source")
 _local = threading.local()
 _addr_index = None
 _addr_lock = threading.Lock()
@@ -422,8 +423,22 @@ def api_services(q):
                                  (idx["main"][r["location_id"]]["name"] or "").lower()))
     elif q.get("sort") == "az":
         rows.sort(key=lambda r: (idx["main"][r["location_id"]]["name"] or "").lower())
-    else:
-        rows.sort(key=lambda r: (relevance(r), r["record_current"] == 0, -(r["has_availability"] or 0),
+    else:  # places that are mainly about what was asked first (an employment centre before a shelter with a job program)
+        housing = (q.get("topic") or "").startswith("housing") or q.get("need") == "housing_shelter"
+        main_hit = {}
+
+        found = T.find(q.get("topic")) if q.get("topic") else None
+        tneeds = list(found[1] or []) if found else ([q["need"]] if q.get("need") else [])
+
+        def about(r):  # 0: the place's own listing is the topic's main kind of help; 1: another of its kinds; 2: other
+            loc = r["location_id"]
+            if loc not in main_hit:
+                m = idx["main"][loc]
+                main_hit[loc] = (0 if tneeds and m["need"] == tneeds[0] else 1 if m["need"] in tneeds else
+                                 1 if not tneeds and all(t(m) for t in tests) else 2)
+            return main_hit[loc]
+        rows.sort(key=lambda r: (relevance(r), about(r), r["record_current"] == 0,
+                                 -(r["has_availability"] or 0) if housing else 0,
                                  -(1 if r["hours"] else 0), -len(idx["by_loc"][r["location_id"]]), r["name"] or ""))
     # one card per place: the organization's main listing, with the programs that matched and the rest
     order, matched = [], {}

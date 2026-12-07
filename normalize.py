@@ -1049,6 +1049,26 @@ def build_services(con, src):
         df.loc[miss, "hours"] = df.loc[miss, "website"].map(wh)
         df.loc[miss, "hours_source"] = "agency website (auto-extracted, verify)"
         print(f"hours added from agency websites: {int(miss.sum())}")
+    df["description_source"] = df.description.map(lambda v: "source" if filled(v) else None)
+    df["application_source"] = df.application.map(lambda v: "source" if filled(v) else None)
+    if has(con, "web_about"):  # what they do / how to get in, read from agencies' own websites (verify before use)
+        wa = {w: (d, a, don, aon) for w, d, a, don, aon in con.execute(
+            "select website, description, access, description_on, access_on from web_about "
+            "where description is not null or access is not null")}
+        # a site-wide summary on a government portal says nothing about one place
+        dup = {d for (d,) in con.execute("select description from web_about where description is not null and "
+                                         "(website like '%toronto.ca%' or website like '%tpl.ca%') "
+                                         "group by description having count(*) >= 3")}
+        n_d = n_a = 0
+        for i in df.index[df.website.isin(wa.keys())]:
+            d, a, don, aon = wa[df.at[i, "website"]]
+            if d and d not in dup and not filled(df.at[i, "description"]):
+                df.at[i, "description"], df.at[i, "description_source"] = d, f"agency website (auto-read, verify): {don}"
+                n_d += 1
+            if a and not filled(df.at[i, "application"]):
+                df.at[i, "application"], df.at[i, "application_source"] = a, f"agency website (auto-read, verify): {aon}"
+                n_a += 1
+        print(f"from agency websites: {n_d} descriptions, {n_a} how-to-get-in notes")
     df, arch = apply_suppressions(con, df)
     if len(arch):
         arch.to_sql("services_archived", con, if_exists="replace", index=False)

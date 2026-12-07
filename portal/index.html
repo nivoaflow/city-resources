@@ -48,9 +48,9 @@ nav.main a:hover{background:rgba(255,255,255,.12);color:#fff} nav.main a.on{colo
 .exit:hover{background:#fff;color:var(--brand)}
 /* find a place by name, in the header on every page */
 .namefind{position:relative;flex:0 1 380px;margin-left:8px}
-.namefind input{width:100%;height:42px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:15px;padding:0 16px 0 42px}
-.namefind input::placeholder{color:#E9DDED} .namefind input:focus{outline:none;background:#fff;color:var(--ink);border-color:#fff;box-shadow:0 0 0 3px var(--mari)}
-.namefind .ico{position:absolute;left:15px;top:12px;width:18px;height:18px;stroke:#E9DDED;pointer-events:none} .namefind input:focus+.ico,.namefind:focus-within .ico{stroke:var(--ink-4)}
+header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:2px solid #fff;background:#fff;color:var(--ink);font:inherit;font-size:15.5px;padding:0 16px 0 44px}
+.namefind input::placeholder{color:var(--ink-3)} .namefind input:focus{outline:none;box-shadow:0 0 0 3px var(--mari)}
+.namefind .ico{position:absolute;left:16px;top:13px;width:18px;height:18px;stroke:var(--brand);stroke-width:2.4;fill:none;pointer-events:none}
 .nf-list{position:absolute;z-index:50;left:0;right:0;top:48px;background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:14px;box-shadow:0 14px 40px rgba(34,26,38,.18);padding:6px;list-style:none;margin:0;min-width:420px}
 .nf-list li{display:block;padding:10px 12px;border-radius:10px;cursor:pointer}
 .nf-list li b{display:block;font-weight:600;font-size:15px;line-height:1.3} .nf-list li small{display:block;color:var(--ink-4);font-size:13.5px;margin-top:2px}
@@ -337,7 +337,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
 <header class="top"><div class="wrap">
   <a class="brand" href="#/">Toronto Help Directory</a>
   <form class="namefind" id="nameFind" role="search" autocomplete="off"><label class="sr" for="nf">Find a place by name</label>
-    <input id="nf" type="search" placeholder="Find a place by name" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nfList">
+    <input id="nf" type="search" placeholder="Search by name, e.g. YMCA, COSTI" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nfList">
     <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <ul class="nf-list" id="nfList" role="listbox" aria-label="Places" hidden></ul></form>
   <nav class="main" aria-label="Main">
@@ -731,7 +731,8 @@ function servicePage(d){
   const hrs=!r.hours?'<p class="muted">Not published. Please call to ask before you go.</p>'
     :readable(s)?hoursTable(s)+(s.note?`<p class="small">As listed: ${esc(s.note)}</p>`:'')+(autoHours(r)?'<p class="small">Read from their website. Please call to confirm.</p>':'')
     :`<p>${esc(r.hours)}</p>`;
-  const how=[r.application?`<p>${esc(r.application)}</p>`:(shelter?'<p>Call Central Intake at 416-338-4766, open 24 hours. Beds are given out by phone.</p>':r.phone?`<p>Call ${esc(phoneText(r.phone))} to ask about the service and whether you qualify.</p>`:''),
+  const webNote=(src,what)=>{const u=String(src||'').split(': ').slice(1).join(': ');return /^agency website/.test(src||'')?`<p class="small">${what} from <a href="${esc(u||r.website||'')}" target="_blank" rel="noopener">their website</a>. Please check with them, as it may have changed.</p>`:''};
+  const how=[r.application?`<p>${esc(r.application)}</p>${webNote(r.application_source,'Read')}`:(shelter?'<p>Call Central Intake at 416-338-4766, open 24 hours. Beds are given out by phone.</p>':r.phone?`<p>Call ${esc(phoneText(r.phone))} to ask about the service and whether you qualify.</p>`:''),
     r.languages?`<p>Languages: ${esc(r.languages)}</p>`:'', r.cost&&r.cost.length>=40?`<p>Cost: ${esc(r.cost)}</p>`:''].join('');
   const map=r.latitude?`<iframe class="map" title="Map" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${r.longitude-.006},${r.latitude-.004},${r.longitude+.006},${r.latitude+.004}&layer=mapnik&marker=${r.latitude},${r.longitude}"></iframe>`:'';
   const sources=(r.source_names&&r.source_names.length?r.source_names:[r.source_name]).filter(Boolean);
@@ -742,7 +743,7 @@ function servicePage(d){
     <div class="badges">${badge}${facts.map(f=>`<span>${f}</span>`).join('<span aria-hidden="true">·</span>')}</div></div>
   ${old?`<div class="notice warn" style="margin-top:18px">This listing was last confirmed ${esc(dateText(r.last_updated)||'over two years ago')}. Details may have changed, so please call before you go.</div>`:''}
   <div class="sp"><div>
-    ${row('What they do',r.description?`<p>${esc(r.description)}</p>`:`<p class="muted">No description yet. ${siteOK(r)?'Their website has more.':'Call to learn more.'}</p>`)}
+    ${row('What they do',r.description?`<p>${esc(r.description)}</p>${webNote(r.description_source,'In their words,')}`:`<p class="muted">No description yet. ${siteOK(r)?'Their website has more.':'Call to learn more.'}</p>`)}
     ${programs?row(d.parent?'Also at this place':'Services here',`<ul class="proglist">${programs}</ul>`):''}
     ${row("Who it's for",r.eligibility?`<p>${esc(r.eligibility)}</p>`:'<p class="muted">Not listed. Ask whether you qualify when you call.</p>')}
     ${row('How to get help',how||'<p class="muted">Call or visit their website to ask how to start.</p>')}
