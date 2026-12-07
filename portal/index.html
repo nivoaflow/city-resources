@@ -3,339 +3,427 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Referral Desk - Toronto services, jobs and programs</title>
+<title>Toronto Help Directory - find free and low-cost services</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* Intake-desk palette: ivory paper, navy ink, carbon-copy canary as the only accent. */
 :root{
-  --paper:#F6F3EA; --sheet:#FFFDF7; --sheet-raised:#FFFFFF; --control:#EFEBE0;
-  --ink:#1F2A44; --ink-2:#47506A; --ink-3:#6F7689; --ink-4:#A1A6B3;
-  --rule:rgba(31,42,68,.13); --rule-soft:rgba(31,42,68,.07); --rule-strong:rgba(31,42,68,.26);
-  --canary:#F2C230; --canary-wash:#FBF0C9; --canary-ink:#3A2E05;
-  --current:#2E7D4F; --current-wash:#E3F1E7; --verify:#A8472E; --verify-wash:#F6E3DC;
-  --series-1:#257de0; --series-2:#f47230; --grid:#E7E3D8; --axis:#C2BFB4;
-  --focus:rgba(37,125,224,.45);
-  --r-sm:4px; --r-md:7px; --r-lg:11px;
-  --sp:4px;
-  --font:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",monospace;
+  --page:#F6F6F3; --surface:#FFFFFF; --sunk:#F0F1EE;
+  --text:#1B2430; --text-2:#434D5B; --text-3:#646D79; --text-4:#949BA4;
+  --line:rgba(27,36,48,.12); --line-soft:rgba(27,36,48,.07); --line-strong:rgba(27,36,48,.24);
+  --brand:#0D5C6C; --brand-hover:#0A4B58; --brand-wash:#E5F0F1; --brand-ink:#FFFFFF;
+  --urgent:#A3241B; --urgent-wash:#FBEDEB; --note:#7A5200; --note-wash:#FFF5DE; --ok:#1D6A42; --ok-wash:#E4F2E9;
+  --series-1:#257de0; --series-2:#f47230; --grid:#E8E8E4;
+  --focus:0 0 0 3px rgba(13,92,108,.30);
+  --r-sm:6px; --r-md:10px; --r-lg:14px;
+  --font:"Source Sans 3","Segoe UI",system-ui,-apple-system,sans-serif;
 }
-@media (prefers-color-scheme: dark){:root{
-  --paper:#15181F; --sheet:#1B1F28; --sheet-raised:#212633; --control:#141720;
-  --ink:#ECEAE3; --ink-2:#BDBDBA; --ink-3:#8E919B; --ink-4:#5F6370;
-  --rule:rgba(236,234,227,.12); --rule-soft:rgba(236,234,227,.06); --rule-strong:rgba(236,234,227,.24);
-  --canary:#E8B923; --canary-wash:#3A3112; --canary-ink:#1A1503;
-  --current:#5DBB7E; --current-wash:#1C3326; --verify:#E08A6E; --verify-wash:#3A231C;
-  --series-1:#338ced; --series-2:#e76624; --grid:#2A2F3B; --axis:#454B59;
-}}
 *{box-sizing:border-box} html,body{margin:0}
-body{font-family:var(--font);background:var(--paper);color:var(--ink);font-size:14px;line-height:1.45}
-a{color:inherit} button{font:inherit;color:inherit}
-.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+body{font-family:var(--font);background:var(--page);color:var(--text);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:var(--brand)} a:hover{color:var(--brand-hover)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:none;box-shadow:var(--focus);border-radius:var(--r-sm)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.num{font-variant-numeric:tabular-nums}
 
-/* masthead */
-header{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--rule)}
-.bar{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:calc(var(--sp)*6);padding:calc(var(--sp)*3) calc(var(--sp)*6)}
-.mark{display:flex;align-items:baseline;gap:8px;font-weight:700;letter-spacing:-.01em;font-size:16px}
-.mark .tab{display:inline-block;width:14px;height:18px;background:var(--canary);border-radius:2px;transform:translateY(3px)}
-.mark small{font-weight:500;color:var(--ink-3);font-size:12px}
-nav{display:flex;gap:2px}
-nav button{border:0;background:transparent;padding:8px 12px;border-radius:var(--r-sm);color:var(--ink-2);font-weight:500;cursor:pointer}
-nav button:hover{background:var(--rule-soft)} nav button[aria-current="page"]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--canary)}
-.spacer{flex:1}
-.slip-btn{display:flex;align-items:center;gap:8px;border:1px solid var(--rule-strong);background:var(--sheet);padding:7px 12px;border-radius:var(--r-md);cursor:pointer;font-weight:600}
-.slip-btn .count{min-width:22px;text-align:center;background:var(--canary);color:var(--canary-ink);border-radius:999px;padding:0 7px;font-size:12px}
-main{max-width:1240px;margin:0 auto;padding:calc(var(--sp)*6)}
-.view{display:none} .view.on{display:block}
+.urgent{background:var(--urgent-wash);color:var(--urgent);font-size:14px;border-bottom:1px solid rgba(163,36,27,.15)}
+.urgent .wrap{padding-top:8px;padding-bottom:8px;display:flex;flex-wrap:wrap;gap:4px 20px}
+.urgent b{font-weight:700} .urgent a{color:var(--urgent);font-weight:600}
 
-/* search */
-.ask{display:grid;grid-template-columns:1.6fr 1fr auto;gap:10px;align-items:end}
-label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--ink-3);font-weight:500}
-input[type=search],input[type=text],textarea{font:inherit;color:var(--ink);background:var(--control);border:1px solid var(--rule);border-radius:var(--r-md);padding:10px 12px;outline:none}
-input:focus,textarea:focus,button:focus-visible{border-color:var(--rule-strong);box-shadow:0 0 0 3px var(--focus)}
-.primary{border:0;background:var(--ink);color:var(--paper);font-weight:600;padding:11px 18px;border-radius:var(--r-md);cursor:pointer}
-.primary:hover{opacity:.9}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 6px}
-.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule);background:var(--sheet);border-radius:999px;padding:5px 11px;cursor:pointer;font-size:13px;color:var(--ink-2)}
-.chip:hover{border-color:var(--rule-strong)} .chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
-.chip .n{font-family:var(--mono);font-size:11px;color:var(--ink-3)} .chip[aria-pressed="true"] .n{color:var(--paper);opacity:.75}
-.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
-.dot.covered{background:var(--current)} .dot.partial{background:var(--canary)} .dot.stale,.dot.none{background:var(--verify)}
-.toggles{display:flex;gap:16px;margin:8px 0 18px;color:var(--ink-2);font-size:13px}
-.toggles label{display:flex;gap:6px;align-items:center;cursor:pointer}
-.status-line{color:var(--ink-3);font-size:13px;margin-bottom:10px}
+header{background:var(--surface);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:32px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);font-weight:700;font-size:19px;letter-spacing:-.01em}
+.brand svg{flex:none}
+nav{display:flex;gap:4px;margin-left:auto}
+nav a{color:var(--text-2);text-decoration:none;font-weight:600;font-size:15px;padding:8px 14px;border-radius:var(--r-sm)}
+nav a:hover{background:var(--sunk);color:var(--text)} nav a.on{color:var(--brand);background:var(--brand-wash)}
 
-/* results: referral cards */
-.results{display:flex;flex-direction:column;gap:10px}
-.card{background:var(--sheet);border:1px solid var(--rule);border-radius:var(--r-lg);padding:16px 18px;display:grid;grid-template-columns:1fr auto;gap:6px 18px}
-.card h3{margin:0;font-size:15.5px;letter-spacing:-.005em}
-.card .prog{color:var(--ink-2);font-size:13px}
-.card .meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--ink-2);font-size:13px;margin-top:4px}
-.card .meta b{font-weight:600;color:var(--ink)}
-.card .elig{grid-column:1/-1;color:var(--ink-3);font-size:12.5px;margin-top:2px;max-height:3.2em;overflow:hidden}
-.card .side{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-.add{border:1px solid var(--rule-strong);background:var(--sheet-raised);border-radius:var(--r-md);padding:7px 12px;cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap}
-.add:hover{background:var(--canary-wash)} .add.on{background:var(--canary);border-color:var(--canary);color:var(--canary-ink)}
-.km{font-family:var(--mono);font-size:12px;color:var(--ink-2)}
-.tag{font-size:11px;font-weight:600;border-radius:var(--r-sm);padding:1px 6px}
-.tag.need{background:var(--control);color:var(--ink-2)} .tag.live{background:var(--current-wash);color:var(--current)}
-.tag.verify{background:var(--verify-wash);color:var(--verify)}
-/* the trust stamp: source, date, licence, website state */
-.stamp{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed var(--rule);font-family:var(--mono);font-size:11px;color:var(--ink-3)}
-.stamp .src{color:var(--ink-2)} .stamp .ok{color:var(--current)} .stamp .warn{color:var(--verify)}
-.more{margin:16px auto 0;display:block;border:1px solid var(--rule-strong);background:var(--sheet);padding:9px 18px;border-radius:var(--r-md);cursor:pointer}
-.empty{background:var(--sheet);border:1px dashed var(--rule-strong);border-radius:var(--r-lg);padding:28px;text-align:center;color:var(--ink-3)}
+main{padding:0 0 64px}
+.page{display:none} .page.on{display:block}
 
-/* slip drawer */
-.drawer{position:fixed;top:0;right:0;height:100vh;width:min(420px,100vw);background:var(--sheet);border-left:1px solid var(--rule-strong);z-index:40;transform:translateX(100%);transition:transform .18s ease-out;display:flex;flex-direction:column}
-.drawer.open{transform:none}
-.drawer .head{padding:18px 20px;border-bottom:1px solid var(--rule);display:flex;align-items:center;justify-content:space-between}
-.drawer .head h2{margin:0;font-size:16px}
-.drawer .body{padding:16px 20px;overflow:auto;flex:1}
-.slip-item{border:1px solid var(--rule);border-radius:var(--r-md);padding:10px 12px;margin-bottom:8px;background:var(--canary-wash)}
-.slip-item b{display:block} .slip-item div{font-size:12.5px;color:var(--ink-2)}
-.slip-item button{float:right;border:0;background:transparent;cursor:pointer;color:var(--ink-3)}
-.drawer .foot{padding:14px 20px;border-top:1px solid var(--rule);display:flex;gap:8px}
-.ghost{border:1px solid var(--rule-strong);background:transparent;padding:9px 14px;border-radius:var(--r-md);cursor:pointer}
-.scrim{position:fixed;inset:0;background:rgba(15,18,26,.28);z-index:30;display:none} .scrim.on{display:block}
+.hero{background:var(--surface);border-bottom:1px solid var(--line);padding:48px 0 40px}
+.hero h1{font-size:36px;line-height:1.15;letter-spacing:-.02em;margin:0 0 10px;max-width:700px}
+.hero p{color:var(--text-2);font-size:18px;margin:0 0 28px;max-width:680px}
+.searchbox{display:grid;grid-template-columns:1.5fr 1fr auto;gap:12px;align-items:end;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:16px}
+.field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:var(--text-2)}
+.field .inline{display:flex;gap:8px}
+input[type=search],input[type=text]{font:inherit;font-size:16px;color:var(--text);background:var(--sunk);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;width:100%;min-width:0}
+input:focus{outline:none;border-color:var(--brand);box-shadow:var(--focus)}
+input::placeholder{color:var(--text-4)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:var(--r-md);padding:12px 22px;font-weight:600;font-size:16px;text-decoration:none;border:1px solid transparent;white-space:nowrap}
+.btn-primary{background:var(--brand);color:var(--brand-ink)} .btn-primary:hover{background:var(--brand-hover);color:var(--brand-ink)}
+.btn-quiet{background:var(--surface);border-color:var(--line-strong);color:var(--text)} .btn-quiet:hover{background:var(--sunk);color:var(--text)}
+.btn-sm{padding:8px 14px;font-size:15px}
+.locate{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-md);padding:0 12px;color:var(--brand);font-weight:600;font-size:14px;white-space:nowrap}
+.locate:hover{background:var(--brand-wash)}
 
-/* jobs list */
-.rows{background:var(--sheet);border:1px solid var(--rule);border-radius:var(--r-lg);overflow:hidden}
-.row{display:grid;grid-template-columns:1fr 200px 110px;gap:14px;padding:12px 16px;border-top:1px solid var(--rule-soft);align-items:baseline}
-.row:first-child{border-top:0} .row .t{font-weight:600} .row .s{color:var(--ink-3);font-size:12.5px}
-.row .d{font-family:var(--mono);font-size:12px;color:var(--ink-3);text-align:right}
+section.block{padding-top:40px}
+h2{font-size:24px;letter-spacing:-.01em;margin:0 0 4px} .lead{color:var(--text-3);margin:0 0 20px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.tile{display:block;text-decoration:none;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px 20px;transition:border-color .15s ease-out}
+.tile:hover{border-color:var(--brand);color:var(--text)}
+.tile b{display:block;font-size:17px;margin-bottom:2px} .tile span{display:block;color:var(--text-3);font-size:14.5px;line-height:1.4}
+.tile small{display:block;margin-top:10px;color:var(--text-4);font-size:13px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.feature{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:24px;display:flex;flex-direction:column;gap:8px}
+.feature h3{margin:0;font-size:19px} .feature p{margin:0 0 8px;color:var(--text-2)} .feature .btn{align-self:flex-start}
 
-/* stats ledger */
-.lede{font-size:20px;letter-spacing:-.01em;max-width:860px;margin:4px 0 22px;line-height:1.35}
-.lede b{background:linear-gradient(transparent 62%,var(--canary-wash) 62%)}
-.ledger{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--rule);border-radius:var(--r-lg);background:var(--sheet);overflow:hidden;margin-bottom:22px}
-.ledger>div{padding:14px 16px;border-left:1px solid var(--rule-soft);border-top:1px solid var(--rule-soft)} .ledger>div:nth-child(4n+1){border-left:0} .ledger>div:nth-child(-n+4){border-top:0}
-.ledger .v{font-size:24px;font-weight:700;letter-spacing:-.02em} .ledger .l{color:var(--ink-3);font-size:12px}
-.ledger .bar2{height:4px;border-radius:2px;background:var(--control);margin-top:8px;overflow:hidden}
-.ledger .bar2 i{display:block;height:100%;background:var(--series-1)}
-.panels{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
-.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:var(--r-lg);padding:18px 20px}
-.panel h3{margin:0 0 2px;font-size:14.5px} .panel .sub{color:var(--ink-3);font-size:12.5px;margin:0 0 12px}
-.legend{display:flex;gap:16px;font-size:12px;color:var(--ink-3);margin-bottom:6px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.full{grid-column:1/-1}
-table{border-collapse:collapse;width:100%;font-size:12.5px}
-th{text-align:left;color:var(--ink-3);font-weight:600;border-bottom:1px solid var(--rule-strong);padding:6px 8px}
-td{border-bottom:1px solid var(--rule-soft);padding:6px 8px} td.n{text-align:right;font-family:var(--mono)}
-details summary{cursor:pointer;color:var(--ink-3);font-size:12px;margin-top:8px}
-.scroll{max-height:360px;overflow:auto}
-#tip{position:fixed;pointer-events:none;background:var(--sheet-raised);border:1px solid var(--rule-strong);border-radius:var(--r-md);padding:7px 10px;font-size:12px;display:none;z-index:50;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.results-head{background:var(--surface);border-bottom:1px solid var(--line);padding:20px 0}
+.results-head .searchbox{border:0;padding:0}
+.layout{display:grid;grid-template-columns:250px 1fr;gap:32px;padding-top:28px}
+.filters h3{font-size:14px;color:var(--text-2);margin:0 0 8px;font-weight:700}
+.needlist{display:flex;flex-direction:column;gap:2px;margin-bottom:24px}
+.needlist button{display:flex;justify-content:space-between;gap:8px;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:var(--r-sm);color:var(--text-2);font-size:15px}
+.needlist button:hover{background:var(--sunk)} .needlist button.on{background:var(--brand-wash);color:var(--brand);font-weight:600}
+.needlist .c{color:var(--text-4);font-size:13px} .needlist button.on .c{color:var(--brand)}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:15px;color:var(--text-2);margin-bottom:10px;cursor:pointer}
+.check input{margin-top:4px;accent-color:var(--brand)}
+.summary{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;color:var(--text-2)}
+.summary b{color:var(--text)}
+.notice{border-radius:var(--r-md);padding:12px 16px;font-size:15px;margin-bottom:14px}
+.notice.info{background:var(--brand-wash);color:var(--brand-hover)} .notice.warn{background:var(--note-wash);color:var(--note)}
+.list{display:flex;flex-direction:column;gap:12px}
+
+.svc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px 22px}
+.svc .top{display:flex;justify-content:space-between;gap:16px}
+.svc .kind{font-size:13px;font-weight:600;color:var(--brand);margin-bottom:2px}
+.svc h3{margin:0;font-size:19px;line-height:1.3}
+.svc .prog{color:var(--text-2);margin-top:2px}
+.svc .dist{color:var(--text-3);font-size:14px;white-space:nowrap}
+.facts{display:grid;grid-template-columns:96px 1fr;gap:6px 12px;margin:14px 0 0;font-size:15px}
+.facts dt{color:var(--text-3)} .facts dd{margin:0;color:var(--text)}
+.who{margin-top:12px;font-size:15px;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.svc .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.pill{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px}
+.pill.ok{background:var(--ok-wash);color:var(--ok)} .pill.warn{background:var(--note-wash);color:var(--note)}
+details.more{margin-top:14px;border-top:1px solid var(--line-soft);padding-top:12px}
+details.more summary{cursor:pointer;color:var(--brand);font-weight:600;font-size:15px;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:" +"} details.more[open] summary::after{content:" \2212"}
+details.more p{margin:10px 0 0;font-size:15px;color:var(--text-2)}
+details.more .src{color:var(--text-3);font-size:14px}
+.empty{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:32px;text-align:center;color:var(--text-2)}
+.loadmore{display:block;margin:20px auto 0}
+
+.simple-head{padding:36px 0 8px}
+.simple-head h1{font-size:30px;letter-spacing:-.02em;margin:0 0 6px}
+.simple-head p{color:var(--text-2);margin:0 0 20px;max-width:720px}
+.bar{display:flex;gap:12px;align-items:end;margin-bottom:16px}
+.bar .field{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chip{border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:14.5px;color:var(--text-2)}
+.chip:hover{border-color:var(--brand)} .chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.rows{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg)}
+.row{display:grid;grid-template-columns:1fr 180px 150px;gap:16px;padding:16px 20px;border-top:1px solid var(--line-soft);align-items:center}
+.row:first-child{border-top:0}
+.row .t{font-weight:600;font-size:16.5px;color:var(--text);text-decoration:none} a.t:hover{color:var(--brand)}
+.row .s{color:var(--text-3);font-size:14.5px} .row .w{color:var(--text-2);font-size:15px} .row .d{color:var(--text-3);font-size:14.5px;text-align:right}
+.credit{color:var(--text-3);font-size:14px;margin-top:14px}
+
+.ledger{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);margin:8px 0 24px}
+.ledger>div{padding:18px 20px;border-left:1px solid var(--line-soft)} .ledger>div:first-child{border-left:0}
+.ledger .v{font-size:28px;font-weight:700;letter-spacing:-.02em} .ledger .l{color:var(--text-3);font-size:14.5px}
+.meter{height:6px;background:var(--sunk);border-radius:3px;margin-top:10px;overflow:hidden} .meter i{display:block;height:100%;background:var(--series-1);border-radius:3px}
+.panels{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:22px 24px}
+.panel h3{margin:0;font-size:17px} .panel .sub{color:var(--text-3);font-size:14.5px;margin:2px 0 14px}
+.panel.full{grid-column:1/-1}
+.legend{display:flex;gap:18px;font-size:14px;color:var(--text-3);margin-bottom:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.prose{color:var(--text-2)} .prose h3{color:var(--text);font-size:18px;margin:24px 0 6px} .prose p{margin:0 0 10px;max-width:760px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th{text-align:left;color:var(--text-3);font-weight:600;border-bottom:1px solid var(--line-strong);padding:8px 10px}
+td{border-bottom:1px solid var(--line-soft);padding:8px 10px;color:var(--text-2)} td.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{max-height:420px;overflow:auto}
+details.tbl summary{cursor:pointer;color:var(--brand);font-size:14.5px;font-weight:600;margin-top:10px}
+#tip{position:fixed;pointer-events:none;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-sm);padding:8px 10px;font-size:13.5px;display:none;z-index:50;box-shadow:0 4px 16px rgba(27,36,48,.10)}
 svg text{font-family:var(--font)}
 
-/* printable slip */
-#print-slip{display:none}
-@media print{
-  header,main,.drawer,.scrim{display:none!important}
-  #print-slip{display:block;font-family:var(--font);color:#000;padding:20px}
-  #print-slip h1{font-size:18px;margin:0 0 4px} #print-slip .p-item{border-top:1px solid #999;padding:8px 0;font-size:12px}
+footer{border-top:1px solid var(--line);background:var(--surface);padding:28px 0;color:var(--text-3);font-size:14.5px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between}
+
+@media (max-width:860px){
+  .hero h1{font-size:28px} .searchbox{grid-template-columns:1fr} .layout{grid-template-columns:1fr;gap:12px}
+  .needlist{flex-direction:row;flex-wrap:wrap} .needlist .c{display:none}
+  .pair{grid-template-columns:1fr} .panels{grid-template-columns:1fr} .ledger{grid-template-columns:1fr 1fr}
+  .row{grid-template-columns:1fr} .row .d{text-align:left} nav a{padding:8px 8px;font-size:14px} header .wrap{gap:12px}
+  .brand span{display:none}
 }
-@media (max-width:860px){.ask{grid-template-columns:1fr}.panels{grid-template-columns:1fr}.ledger{grid-template-columns:repeat(2,1fr)}.row{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<header><div class="bar">
-  <div class="mark"><span class="tab" aria-hidden="true"></span>Referral Desk <small>Toronto</small></div>
-  <nav aria-label="Sections">
-    <button data-view="find" aria-current="page">Find help</button>
-    <button data-view="jobs">Jobs &amp; programs</button>
-    <button data-view="stats">Data &amp; stats</button>
+<div class="urgent" role="note"><div class="wrap">
+  <span><b>In danger right now?</b> Call <a href="tel:911">911</a>.</span>
+  <span><b>Thinking about suicide?</b> Call or text <a href="tel:988">988</a>, any time.</span>
+  <span><b>Need a shelter bed tonight?</b> Call Central Intake at <a href="tel:4163384766">416-338-4766</a>.</span>
+</div></div>
+
+<header><div class="wrap">
+  <a class="brand" href="#/"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#0D5C6C"/><path d="M8 15.5 12.2 19.5 20 9.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Toronto Help Directory</span></a>
+  <nav aria-label="Main">
+    <a href="#/" data-r="home">Find help</a>
+    <a href="#/jobs" data-r="jobs">Jobs</a>
+    <a href="#/programs" data-r="programs">Programs</a>
+    <a href="#/about" data-r="about">About</a>
   </nav>
-  <div class="spacer"></div>
-  <button class="slip-btn" id="openSlip">Referral slip <span class="count" id="slipCount">0</span></button>
 </div></header>
 
 <main>
-<section class="view on" id="v-find" aria-label="Find help">
-  <form class="ask" id="askForm">
-    <label class="f">What does your client need?<input type="search" id="q" placeholder="e.g. food bank, tenant legal help, ESL, resume help" autocomplete="off"></label>
-    <label class="f">Near (Toronto street address)<input type="text" id="near" placeholder="e.g. 100 Queen St W" autocomplete="off"></label>
-    <button class="primary" type="submit">Search</button>
-  </form>
-  <div class="chips" id="needChips" role="group" aria-label="Need"></div>
-  <div class="toggles">
-    <label><input type="checkbox" id="fHours"> Has hours</label>
-    <label><input type="checkbox" id="fCurrent" checked> Current listings only</label>
+<div class="page" id="p-home">
+  <div class="hero"><div class="wrap">
+    <h1>Find free and low-cost help in Toronto</h1>
+    <p>Food, housing, health care, legal help, money, newcomer services and more, from the City, the Province and community organizations.</p>
+    <form class="searchbox" data-search>
+      <label class="field">What do you need help with?<input type="search" name="q" placeholder="For example: food bank, rent help, family doctor"></label>
+      <label class="field">Where are you?<span class="inline"><input type="text" name="near" placeholder="Postal code or street address"><button type="button" class="locate" data-locate>Use my location</button></span></label>
+      <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+  </div></div>
+  <div class="wrap">
+    <section class="block"><h2>Browse by need</h2><p class="lead">Choose a topic to see services near you.</p><div class="tiles" id="tiles"></div></section>
+    <section class="block pair">
+      <div class="feature"><h3>Looking for work?</h3><p>Current job postings in Toronto from Job Bank, employers' own career pages and job sites.</p><a class="btn btn-quiet btn-sm" href="#/jobs">Browse jobs</a></div>
+      <div class="feature"><h3>Programs and activities</h3><p>Free and low-cost courses, drop-ins, library programs, youth hiring and mentoring.</p><a class="btn btn-quiet btn-sm" href="#/programs">Browse programs</a></div>
+    </section>
   </div>
-  <div class="status-line" id="findStatus"></div>
-  <div class="results" id="results"></div>
-  <button class="more" id="more" hidden>Show more</button>
-</section>
+</div>
 
-<section class="view" id="v-jobs" aria-label="Jobs and programs">
-  <form class="ask" id="jobForm" style="grid-template-columns:1fr auto">
-    <label class="f">Search jobs, courses, programs and events<input type="search" id="jq" placeholder="e.g. PSW, warehouse, ESL, security guard, coding" autocomplete="off"></label>
-    <button class="primary" type="submit">Search</button>
-  </form>
-  <div class="chips" id="kindChips" role="group" aria-label="Kind"></div>
-  <div class="status-line" id="jobStatus"></div>
+<div class="page" id="p-search">
+  <div class="results-head"><div class="wrap">
+    <form class="searchbox" data-search>
+      <label class="field">What do you need help with?<input type="search" name="q" placeholder="For example: food bank, rent help, family doctor"></label>
+      <label class="field">Where are you?<span class="inline"><input type="text" name="near" placeholder="Postal code or street address"><button type="button" class="locate" data-locate>Use my location</button></span></label>
+      <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+  </div></div>
+  <div class="wrap layout">
+    <aside class="filters" aria-label="Filters">
+      <h3>Type of help</h3><div class="needlist" id="needlist"></div>
+      <h3>Show only</h3>
+      <label class="check"><input type="checkbox" id="fHours"> Places that list their hours</label>
+    </aside>
+    <div>
+      <div class="summary"><span id="summary"></span></div>
+      <div id="notices"></div>
+      <div class="list" id="list"></div>
+      <button class="btn btn-quiet loadmore" id="more" hidden>Show more results</button>
+    </div>
+  </div>
+</div>
+
+<div class="page" id="p-jobs"><div class="wrap">
+  <div class="simple-head"><h1>Jobs in Toronto</h1><p>Current postings, newest first. Each job opens on the employer's or job site's own page, where you apply.</p></div>
+  <form class="bar" id="jobForm"><label class="field">Job title or keyword<input type="search" id="jq" placeholder="For example: cashier, PSW, warehouse, administrative assistant"></label><button class="btn btn-primary" type="submit">Search jobs</button></form>
+  <div class="summary"><span id="jobSummary"></span></div>
   <div class="rows" id="jobRows"></div>
-  <button class="more" id="jmore" hidden>Show more</button>
-</section>
+  <button class="btn btn-quiet loadmore" id="jobMore" hidden>Show more jobs</button>
+  <p class="credit">Jobs from Job Bank (Government of Canada), employers' career pages, <a href="https://www.adzuna.ca" target="_blank" rel="noopener">Jobs by Adzuna</a> and Jooble.</p>
+</div></div>
 
-<section class="view" id="v-stats" aria-label="Data and stats">
-  <p class="lede" id="lede">Loading…</p>
+<div class="page" id="p-programs"><div class="wrap">
+  <div class="simple-head"><h1>Programs and activities</h1><p>Courses, drop-in programs, library programs, events, training and mentoring. Upcoming sessions first.</p></div>
+  <form class="bar" id="progForm"><label class="field">Search programs<input type="search" id="pq" placeholder="For example: English class, swimming, computer skills, resume"></label><button class="btn btn-primary" type="submit">Search</button></form>
+  <div class="chips" id="kinds"></div>
+  <div class="summary"><span id="progSummary"></span></div>
+  <div class="rows" id="progRows"></div>
+  <button class="btn btn-quiet loadmore" id="progMore" hidden>Show more</button>
+</div></div>
+
+<div class="page" id="p-about"><div class="wrap">
+  <div class="simple-head"><h1>About this information</h1><p id="aboutLede">Loading…</p></div>
   <div class="ledger" id="ledger"></div>
   <div class="panels">
-    <div class="panel"><h3>Coverage by need, Toronto</h3><p class="sub">Current service locations; the darker part has published hours.</p>
-      <div class="legend"><span><i style="background:var(--series-1)"></i>With hours</span><span><i style="background:var(--series-2)"></i>No hours yet</span></div>
-      <div id="covChart"></div><details><summary>View as table</summary><div id="covTable"></div></details></div>
-    <div class="panel"><h3>Jobs collected, Toronto</h3><p class="sub">Current postings by source.</p><div id="jobsChart"></div>
-      <h3 style="margin-top:18px">Job Bank postings by month</h3><p class="sub">Toronto region, last six months.</p><div id="jbChart"></div></div>
-    <div class="panel"><h3>Shelter occupancy</h3><p class="sub">Share of capacity occupied, daily 4 a.m. snapshot.</p>
-      <div class="legend"><span><i style="background:var(--series-1)"></i>Beds</span><span><i style="background:var(--series-2)"></i>Rooms</span></div><div id="shChart"></div></div>
-    <div class="panel"><h3>Website health</h3><p class="sub">Agency websites checked twice; dead sites are archived and stay out.</p><div id="whChart"></div>
-      <h3 style="margin-top:18px">Programs and opportunities</h3><p class="sub">Toronto, by kind.</p><div id="progChart"></div></div>
-    <div class="panel full"><h3>Sources</h3><p class="sub">Every source, how recent its newest record is, and whether it is 211-derived.</p><div class="scroll" id="srcTable"></div></div>
+    <div class="panel"><h3>Services by type of help</h3><p class="sub">Toronto locations, and how many list their opening hours.</p>
+      <div class="legend"><span><i style="background:var(--series-1)"></i>Hours listed</span><span><i style="background:var(--series-2)"></i>Hours not listed yet</span></div>
+      <div id="covChart"></div><details class="tbl"><summary>Show as a table</summary><div id="covTable"></div></details></div>
+    <div class="panel"><h3>Shelter occupancy</h3><p class="sub">Share of shelter capacity in use each night, City of Toronto.</p>
+      <div class="legend"><span><i style="background:var(--series-1)"></i>Beds</span><span><i style="background:var(--series-2)"></i>Rooms</span></div><div id="shChart"></div>
+      <h3 style="margin-top:22px">Job postings by source</h3><p class="sub">Current Toronto postings shown on this site.</p><div id="jobsChart"></div></div>
+    <div class="panel full prose">
+      <h3 style="margin-top:0">Where the information comes from</h3>
+      <p>Listings come from public sources: City of Toronto, Government of Ontario and Government of Canada open data, and public directories published by community organizations such as food bank networks and legal clinics. Each listing shows its source and the date it was last updated.</p>
+      <h3>How we keep it accurate</h3>
+      <p>Sources are downloaded again every week. Every month we check each organization's website, twice; listings whose website has closed are removed and are not added back. Opening hours read from an organization's own website are marked so you know to call and confirm.</p>
+      <h3>Before you go</h3>
+      <p>Services change. Please call ahead to check hours and whether you qualify. This site does not provide services itself and is not an emergency service.</p>
+    </div>
+    <div class="panel full"><h3>Sources</h3><p class="sub">Every source, how many records it has and how recent they are.</p><div class="scroll" id="srcTable"></div></div>
   </div>
-</section>
+</div></div>
 </main>
 
-<div class="scrim" id="scrim"></div>
-<aside class="drawer" id="drawer" aria-label="Referral slip">
-  <div class="head"><h2>Referral slip</h2><button class="ghost" id="closeSlip">Close</button></div>
-  <div class="body">
-    <label class="f" style="margin-bottom:12px">Note for client (optional)<textarea id="slipNote" rows="3" placeholder="e.g. Bring ID and proof of address. Call before going."></textarea></label>
-    <div id="slipList"></div>
-  </div>
-  <div class="foot"><button class="primary" id="printSlip">Print</button><button class="ghost" id="copySlip">Copy text</button><div class="spacer"></div><button class="ghost" id="clearSlip">Clear</button></div>
-</aside>
-<div id="print-slip"></div>
+<footer><div class="wrap">
+  <span>Toronto Help Directory. Information is checked regularly but can change: please call before you go.</span>
+  <span><a href="#/about">About this information</a></span>
+</div></footer>
 <div id="tip"></div>
 
 <script>
-const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>n==null?'':Number(n).toLocaleString('en-CA');
-const api=(p,q={})=>fetch(p+'?'+new URLSearchParams(q)).then(r=>r.json());
-const tip=$('#tip'); const showTip=(e,h)=>{tip.innerHTML=h;tip.style.display='block';tip.style.left=Math.min(e.clientX+14,innerWidth-260)+'px';tip.style.top=(e.clientY+14)+'px'}; const hideTip=()=>tip.style.display='none';
-let NEEDS=[], LABEL={};
+const api=(p,q={})=>fetch(p+'?'+new URLSearchParams(q)).then(r=>{if(!r.ok)throw r;return r.json()});
+const dateText=d=>{if(!d||!/^20\d\d-\d\d-\d\d/.test(d))return'';const t=new Date(String(d).slice(0,10)+'T12:00:00');return t.toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'})};
+const tel=p=>String(p||'').split(/ext|x|,|;/i)[0].replace(/[^\d+]/g,'');
+const phoneText=p=>{const s=String(p||'');const d=s.replace(/\D/g,'');const m=d.match(/^1?(\d{3})(\d{3})(\d{4})$/);return m&&/^\+?[\d\s().-]+$/.test(s)?`${m[1]}-${m[2]}-${m[3]}`:s};
+let SHOWN_NEED='';
 
-/* navigation */
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('nav button').forEach(x=>x.removeAttribute('aria-current')); b.setAttribute('aria-current','page');
-  document.querySelectorAll('.view').forEach(v=>v.classList.remove('on')); $('#v-'+b.dataset.view).classList.add('on');
-  if(b.dataset.view==='stats') loadStats(); if(b.dataset.view==='jobs' && !$('#jobRows').innerHTML) searchJobs();
-});
+const NEED_TEXT={
+ food:['Food','Food banks, free meals and grocery programs'],
+ housing_shelter:['Housing and shelter','Shelters, drop-ins and help finding or keeping housing'],
+ health:['Health care','Clinics, community health centres and dental care'],
+ mental_health_addictions:['Mental health and substance use','Counselling, crisis support and addiction services'],
+ legal:['Legal help','Free legal clinics for housing, work, immigration and more'],
+ income_financial:['Money and benefits','Income support, tax clinics and financial help'],
+ government_services:['Government services and ID','ServiceOntario, Service Canada and getting ID'],
+ settlement_newcomer:['Newcomers','Settlement services, language classes and newcomer support'],
+ employment:['Finding work','Employment centres, job search and resume help'],
+ education_training:['Education and training','Adult learning, skills training and classes'],
+ disability:['Disability support','Programs and services for people with disabilities'],
+ child_family:['Children and families','Child care, parenting and family programs'],
+ indigenous:['Indigenous services','Services led by and for Indigenous people'],
+ community_hub:['Community centres','Community and recreation centres near you'],
+};
+const ORDER=['food','housing_shelter','health','mental_health_addictions','legal','income_financial','settlement_newcomer','employment','government_services','education_training','child_family','disability','indigenous','community_hub'];
+let NEEDS={};
 
-const goHash=()=>{const v=location.hash.slice(1);const b=document.querySelector(`nav button[data-view="${v}"]`);if(b)b.click()};
-window.addEventListener('hashchange',goHash);
-document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>history.replaceState(null,'','#'+b.dataset.view)));
-setTimeout(goHash,0);
-/* ---------- find help ---------- */
-let need='', offset=0;
-api('/api/needs').then(n=>{NEEDS=n; n.forEach(x=>LABEL[x.need]=x.label);
-  $('#needChips').innerHTML=n.map(x=>`<button class="chip" data-need="${x.need}" aria-pressed="false"><span class="dot ${x.status}" title="${esc(x.status)}"></span>${esc(x.label)} <span class="n">${fmt(x.current_toronto)}</span></button>`).join('');
-  $('#needChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const on=c.getAttribute('aria-pressed')==='true';
-    $('#needChips').querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed','false')); if(!on){c.setAttribute('aria-pressed','true');need=c.dataset.need}else need=''; search()});
-  search();
-});
-$('#askForm').onsubmit=e=>{e.preventDefault();search()}; $('#fHours').onchange=()=>search(); $('#fCurrent').onchange=()=>search();
-$('#more').onclick=()=>search(true);
-function search(more){
-  offset=more?offset+40:0;
-  const q={q:$('#q').value,need,near:$('#near').value,hours:$('#fHours').checked?1:0,current:$('#fCurrent').checked?1:0,offset};
-  $('#findStatus').textContent='Searching…';
-  api('/api/services',q).then(d=>{
-    const nearMsg=q.near?(d.near_found?' · sorted by distance':' · address not found in City address points, sorted by relevance'):'';
-    $('#findStatus').textContent=`${fmt(d.total)} services${need?' for '+LABEL[need]:''}${nearMsg}`;
-    const html=d.items.map(card).join('');
-    if(more) $('#results').insertAdjacentHTML('beforeend',html); else $('#results').innerHTML=html||`<div class="empty">No services match. Try a broader word, another need, or untick “Current listings only”.</div>`;
-    $('#more').hidden=offset+40>=d.total; bindAdds();
-  }).catch(()=>$('#findStatus').textContent='Could not reach the portal server.');
+function parse(){const h=location.hash.replace(/^#\/?/,'');const [path,qs]=h.split('?');return{path:path||'home',q:Object.fromEntries(new URLSearchParams(qs||''))}}
+function go(path,q){location.hash='#/'+path+(q&&Object.keys(q).length?'?'+new URLSearchParams(q):'')}
+function route(){const {path,q}=parse();const page=['home','search','jobs','programs','about'].includes(path)?path:'home';
+  $$('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+page));
+  $$('nav a').forEach(a=>a.classList.toggle('on',a.dataset.r===(page==='search'?'home':page)));
+  window.scrollTo(0,0);
+  if(page==='search')runSearch(q); if(page==='jobs')loadJobs(); if(page==='programs')loadPrograms(); if(page==='about')loadAbout();}
+window.addEventListener('hashchange',route);
+
+let coords=null;
+$$('[data-search]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const q={};const t=f.q.value.trim(),n=f.near.value.trim();
+  if(t)q.q=t; if(n&&n!=='My location')q.near=n; if(n==='My location'&&coords){q.lat=coords[0];q.lon=coords[1]}
+  const cur=parse(); if(cur.path==='search'&&cur.q.need)q.need=cur.q.need; go('search',q)});
+$$('[data-locate]').forEach(b=>b.onclick=()=>{if(!navigator.geolocation){b.textContent='Not available';return}
+  b.textContent='Finding you…';navigator.geolocation.getCurrentPosition(p=>{coords=[p.coords.latitude.toFixed(4),p.coords.longitude.toFixed(4)];
+    $$('[name=near]').forEach(i=>i.value='My location');b.textContent='Use my location'},()=>{b.textContent='Location blocked'})});
+
+api('/api/needs').then(n=>{n.forEach(x=>NEEDS[x.need]=x);
+  $('#tiles').innerHTML=ORDER.filter(k=>NEEDS[k]).map(k=>`<a class="tile" href="#/search?need=${k}"><b>${NEED_TEXT[k][0]}</b><span>${NEED_TEXT[k][1]}</span><small>${fmt(NEEDS[k].current_toronto)} places</small></a>`).join('');
+  route();
+}).catch(()=>{$('#tiles').innerHTML='<div class="empty">The directory is not available right now. Please try again shortly.</div>';route()});
+
+let offset=0,lastQ={};
+function runSearch(q,more){
+  lastQ=q; offset=more?offset+20:0; SHOWN_NEED=q.need||'';
+  $$('[data-search]').forEach(f=>{f.q.value=q.q||'';f.near.value=q.lat?'My location':(q.near||'')});
+  $('#needlist').innerHTML=[`<button data-need="" class="${q.need?'':'on'}"><span>All types of help</span></button>`].concat(ORDER.filter(k=>NEEDS[k]).map(k=>`<button data-need="${k}" class="${q.need===k?'on':''}"><span>${NEED_TEXT[k][0]}</span><span class="c">${fmt(NEEDS[k].current_toronto)}</span></button>`)).join('');
+  $$('#needlist button').forEach(b=>b.onclick=()=>{const n={...q};if(b.dataset.need)n.need=b.dataset.need;else delete n.need;go('search',n)});
+  $('#fHours').checked=q.hours==='1';
+  $('#fHours').onchange=()=>{const n={...q};if($('#fHours').checked)n.hours='1';else delete n.hours;go('search',n)};
+  if(!more){$('#list').innerHTML='';$('#summary').textContent='Searching…'}
+  api('/api/services',{...q,current:1,offset}).then(d=>{
+    const what=q.need?NEED_TEXT[q.need][0].toLowerCase():(q.q?`“${q.q}”`:'all services');
+    const where=d.origin?(q.lat?' near you':` near ${q.near}`):'';
+    $('#summary').innerHTML=`<span><b>${fmt(d.total)}</b> results for ${esc(what)}${esc(where)}${d.origin?', closest first':''}</span>`;
+    let notes='';
+    if(d.near_found===false)notes+=`<div class="notice warn">We couldn't find “${esc(q.near||'that location')}”. Try a postal code like M5V 2T6 or a full street address. Results are not sorted by distance.</div>`;
+    if(q.need==='housing_shelter')notes+=`<div class="notice info">To get a shelter bed, call Central Intake at <a href="tel:4163384766">416-338-4766</a> (24 hours). Shelters listed here take people through Central Intake.</div>`;
+    if(!more)$('#notices').innerHTML=notes;
+    const html=d.items.slice(0,20).map(card).join('');
+    if(more)$('#list').insertAdjacentHTML('beforeend',html);
+    else $('#list').innerHTML=html||`<div class="empty"><b>No results.</b><br>Try a different word, choose “All types of help”, or remove the hours filter.</div>`;
+    $('#more').hidden=offset+20>=d.total;
+  }).catch(()=>{$('#summary').textContent='';$('#list').innerHTML='<div class="empty">Something went wrong. Please try again.</div>'});
 }
-const SLIP_KEY='referral-slip';
-let slip=JSON.parse(localStorage.getItem(SLIP_KEY)||'[]');
+$('#more').onclick=()=>runSearch(lastQ,true);
+
 function card(r){
-  const inSlip=slip.some(s=>s.service_id===r.service_id);
+  const nk=SHOWN_NEED||r.need;const n=NEED_TEXT[nk]?NEED_TEXT[nk][0]:'';
   const auto=(r.hours_source||'').startsWith('agency website');
-  const web=r.website&&r.website.startsWith('http')?`<a href="${esc(r.website)}" target="_blank" rel="noopener">Website</a>`:(r.website||'').startsWith('mailto:')?`<a href="${esc(r.website)}">${esc(r.website.slice(7))}</a>`:'';
-  const ws=r.website_status&&r.website_status!=='ok'?`<span class="warn">site: ${esc(r.website_status)}</span>`:'';
-  const cur=r.record_current===0?'<span class="warn">verified over 2 years ago</span>':'';
-  return `<article class="card" data-id="${r.service_id}">
-   <div><h3>${esc(r.name)}</h3>${r.program?`<div class="prog">${esc(r.program)}</div>`:''}
-    <div class="meta">${r.address?`<span>${esc(r.address)}</span>`:''}${r.phone?`<span><b>${esc(r.phone)}</b></span>`:''}${web?`<span>${web}</span>`:''}</div>
-    ${r.hours?`<div class="meta"><span>Hours: ${esc(r.hours)}</span>${auto?'<span class="tag verify">auto-read, verify</span>':''}</div>`:''}
+  const siteOk=r.website&&/^https?:/.test(r.website)&&!(r.website_status&&/dead|broken/.test(r.website_status));
+  const addr=[r.address,r.city&&!/toronto/i.test(r.address||'')?r.city:'',r.postal_code].filter(Boolean).join(', ');
+  const dir=r.address?`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent((r.address||'')+', Toronto, ON')}`:'';
+  const old=r.record_current===0;
+  const avail=r.has_availability&&r.available_units>0;
+  return `<article class="svc">
+   <div class="top"><div>${n?`<div class="kind">${esc(n)}</div>`:''}<h3>${esc(r.name)}</h3>${r.program&&r.program!==r.name?`<div class="prog">${esc(r.program)}</div>`:''}</div>
+     ${r.km!=null?`<div class="dist num">${r.km<1?Math.round(r.km*1000)+' m':r.km.toFixed(1)+' km'}</div>`:''}</div>
+   <dl class="facts">
+     ${addr?`<dt>Address</dt><dd>${esc(addr)}</dd>`:''}
+     ${r.hours?`<dt>Hours</dt><dd>${esc(r.hours)}${auto?' <span class="pill warn">Call to confirm</span>':''}</dd>`:''}
+     ${r.phone?`<dt>Phone</dt><dd><a href="tel:${tel(r.phone)}">${esc(phoneText(r.phone))}</a></dd>`:''}
+     ${avail?`<dt>Space</dt><dd><span class="pill ok">${fmt(r.available_units)} available last night</span></dd>`:''}
+   </dl>
+   ${r.eligibility?`<div class="who"><b>Who it's for:</b> ${esc(r.eligibility)}</div>`:''}
+   <div class="actions">
+     ${r.phone?`<a class="btn btn-primary btn-sm" href="tel:${tel(r.phone)}">Call</a>`:''}
+     ${dir?`<a class="btn btn-quiet btn-sm" href="${dir}" target="_blank" rel="noopener">Directions</a>`:''}
+     ${siteOk?`<a class="btn btn-quiet btn-sm" href="${esc(r.website)}" target="_blank" rel="noopener">Website</a>`:''}
    </div>
-   <div class="side">${r.km!=null&&r.km!==undefined?`<span class="km">${r.km} km</span>`:''}<button class="add ${inSlip?'on':''}" data-id="${r.service_id}">${inSlip?'On slip':'Add to slip'}</button>
-    <span class="tag need">${esc(LABEL[r.need]||r.need)}</span>${r.has_availability&&r.available_units>0?`<span class="tag live">${fmt(r.available_units)} open tonight</span>`:''}</div>
-   ${r.eligibility?`<div class="elig">${esc(r.eligibility)}</div>`:''}
-   <div class="stamp"><span class="src">${esc(r.source_name||r.source_id)}</span><span>${esc(String(r.last_updated||'').slice(0,10))}</span>
-    <span class="${r.open_licence?'ok':'warn'}">${r.open_licence?'open data':'ask before reuse'}</span>${cur}${ws}</div>
+   <details class="more"><summary>More details</summary>
+     ${r.eligibility?`<p><b>Who it's for</b><br>${esc(r.eligibility)}</p>`:''}
+     ${r.application?`<p><b>How to get this service</b><br>${esc(r.application)}</p>`:''}
+     ${old?'<p><span class="pill warn">This listing has not been updated in over two years. Please call first.</span></p>':''}
+     <p class="src">Information from ${esc(r.source_name||'a public source')}${dateText(r.last_updated)?', updated '+dateText(r.last_updated):''}.</p>
+   </details>
   </article>`;
 }
-let LAST={};
-function bindAdds(){document.querySelectorAll('.add').forEach(b=>b.onclick=()=>{
-  const el=b.closest('.card'); const id=+b.dataset.id;
-  if(slip.some(s=>s.service_id===id)){slip=slip.filter(s=>s.service_id!==id)}
-  else{slip.push({service_id:id,name:el.querySelector('h3').textContent,lines:[...el.querySelectorAll('.meta span')].map(s=>s.textContent).filter(t=>!/auto-read/.test(t)),prog:el.querySelector('.prog')?.textContent||''})}
-  saveSlip(); b.classList.toggle('on'); b.textContent=b.classList.contains('on')?'On slip':'Add to slip';
-})}
-function saveSlip(){localStorage.setItem(SLIP_KEY,JSON.stringify(slip)); $('#slipCount').textContent=slip.length; renderSlip()}
-function renderSlip(){$('#slipList').innerHTML=slip.length?slip.map((s,i)=>`<div class="slip-item"><button data-i="${i}" aria-label="Remove">✕</button><b>${esc(s.name)}</b>${s.prog?`<div>${esc(s.prog)}</div>`:''}${s.lines.map(l=>`<div>${esc(l)}</div>`).join('')}</div>`).join(''):'<p style="color:var(--ink-3)">Add services from search results. The slip stays on this computer.</p>';
-  $('#slipList').querySelectorAll('button').forEach(b=>b.onclick=()=>{slip.splice(+b.dataset.i,1);saveSlip();search()})}
-const slipText=()=>['Referral slip - '+new Date().toLocaleDateString('en-CA'),$('#slipNote').value,'',...slip.map(s=>[s.name,s.prog,...s.lines].filter(Boolean).join('\n')+'\n')].filter(x=>x!==undefined).join('\n');
-$('#openSlip').onclick=()=>{$('#drawer').classList.add('open');$('#scrim').classList.add('on')};
-$('#closeSlip').onclick=$('#scrim').onclick=()=>{$('#drawer').classList.remove('open');$('#scrim').classList.remove('on')};
-$('#copySlip').onclick=()=>{navigator.clipboard.writeText(slipText());$('#copySlip').textContent='Copied';setTimeout(()=>$('#copySlip').textContent='Copy text',1200)};
-$('#clearSlip').onclick=()=>{slip=[];saveSlip();search()};
-$('#printSlip').onclick=()=>{$('#print-slip').innerHTML=`<h1>Referral slip</h1><div>${new Date().toLocaleDateString('en-CA')}</div>${$('#slipNote').value?`<p>${esc($('#slipNote').value)}</p>`:''}`+slip.map(s=>`<div class="p-item"><b>${esc(s.name)}</b><br>${esc(s.prog)}<br>${s.lines.map(esc).join('<br>')}</div>`).join('')+'<p style="font-size:10px;margin-top:16px">Details change: please call before you go.</p>';window.print()};
-saveSlip();
 
-/* ---------- jobs & programs ---------- */
-let kind='', joff=0;
-$('#jobForm').onsubmit=e=>{e.preventDefault();searchJobs()}; $('#jmore').onclick=()=>searchJobs(true);
-function searchJobs(more){joff=more?joff+40:0;
-  api('/api/opportunities',{q:$('#jq').value,kind,offset:joff}).then(d=>{
-    if(!$('#kindChips').innerHTML) {$('#kindChips').innerHTML=d.kinds.map(k=>`<button class="chip" data-k="${esc(k.k)}" aria-pressed="false">${esc(k.k)} <span class="n">${fmt(k.n)}</span></button>`).join('');
-      $('#kindChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const on=c.getAttribute('aria-pressed')==='true';$('#kindChips').querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed','false'));if(!on){c.setAttribute('aria-pressed','true');kind=c.dataset.k}else kind='';searchJobs()})}
-    $('#jobStatus').textContent=`${fmt(d.total)} results`;
-    const html=d.items.map(r=>`<div class="row"><div><div class="t">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:esc(r.title)}</div><div class="s">${esc(r.kind)}${r.category?' · '+esc(r.category):''}${r.detail?' · '+esc(r.detail):''}${r.sessions>1&&!r.kind.startsWith('job')?` · ${fmt(r.sessions)} sessions`:''}</div></div><div class="s">${esc(r.location||'')}</div><div class="d">${r.date&&String(r.date).startsWith('20')?(r.kind.startsWith('job')?'posted ':'next ')+esc(String(r.date).slice(0,10)):''}</div></div>`).join('');
-    if(more)$('#jobRows').insertAdjacentHTML('beforeend',html); else $('#jobRows').innerHTML=html||'<div class="empty">Nothing matches.</div>';
-    $('#jmore').hidden=joff+40>=d.total;
+let joff=0,jq='';
+$('#jobForm').onsubmit=e=>{e.preventDefault();jq=$('#jq').value;loadJobs(false,true)};
+$('#jobMore').onclick=()=>loadJobs(true,true);
+function loadJobs(more,force){if(!force&&$('#jobRows').innerHTML)return;joff=more?joff+40:0;
+  api('/api/opportunities',{type:'jobs',q:jq,offset:joff}).then(d=>{
+    $('#jobSummary').innerHTML=`<b>${fmt(d.total)}</b> jobs${jq?` matching “${esc(jq)}”`:''}`;
+    const html=d.items.map(r=>{const src=(r.kind.match(/\((.+)\)/)||[])[1]||'Job Bank';
+      return `<div class="row"><div>${r.url?`<a class="t" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:`<span class="t">${esc(r.title)}</span>`}<div class="s">${esc([r.detail,r.category].filter(Boolean).join(' · ').slice(0,140))}</div></div><div class="w">${esc(r.location||'Toronto')}</div><div class="d">${dateText(r.date)?'Posted '+dateText(r.date):''}<br><span>${esc(src.replace(/^./,c=>c.toUpperCase()))}</span></div></div>`}).join('');
+    if(more)$('#jobRows').insertAdjacentHTML('beforeend',html);else $('#jobRows').innerHTML=html||'<div class="empty">No jobs match. Try a shorter or different word.</div>';
+    $('#jobMore').hidden=joff+40>=d.total;
   })}
 
-/* ---------- stats ---------- */
-let statsLoaded=false;
-function loadStats(){ if(statsLoaded) return; statsLoaded=true;
- api('/api/stats').then(S=>{const T=S.totals;
-  const covered=S.coverage.filter(c=>c.status==='covered').length;
-  $('#lede').innerHTML=`Without 211, public data now covers <b>${covered} of ${S.coverage.length} need categories</b> in Toronto: <b>${fmt(T.services)} unique service locations</b>, ${Math.round(100*T.hours/T.services)}% with hours, plus <b>${fmt(T.jobs_showable)} current job postings you can show</b> (${fmt(T.jobs-T.jobs_showable)} more held for research only) and ${fmt(T.programs)} programs and events.`;
-  const cell=(v,l,p)=>`<div><div class="v mono">${v}</div><div class="l">${l}</div>${p!=null?`<div class="bar2"><i style="width:${p}%"></i></div>`:''}</div>`;
-  $('#ledger').innerHTML=cell(fmt(T.services),'unique Toronto locations')+cell(Math.round(100*T.hours/T.services)+'%','have published hours',100*T.hours/T.services)+cell(Math.round(100*T.geo/T.services)+'%','have map coordinates',100*T.geo/T.services)+cell(fmt(T.sources),`sources · ${fmt(T.rows)} rows`)
-    +cell(fmt(T.jobs_showable),`job postings shown · +${fmt(T.jobs-T.jobs_showable)} research-only`)+cell(fmt(T.programs),'programs, courses, events')+cell(fmt(T.dupes),'duplicates merged')+cell(fmt(T.archived),'listings archived (dead sites)');
-  hbars('#covChart',S.coverage.slice().sort((a,b)=>b.current_toronto-a.current_toronto).map(c=>({label:c.label,parts:[c.with_hours,c.current_toronto-c.with_hours],tip:`<b>${esc(c.label)}</b><br>${fmt(c.current_toronto)} locations · ${fmt(c.with_hours)} with hours`})),true);
-  $('#covTable').innerHTML=tbl(['Need','Locations','With hours','Live availability'],S.coverage.map(c=>[c.label,fmt(c.current_toronto),fmt(c.with_hours),c.with_live_availability?fmt(c.with_live_availability):'']));
-  hbars('#jobsChart',S.jobs_by_source.map(j=>({label:j.kind.replace('job posting','').replace(/[()]/g,'').trim()||'Job Bank',parts:[j.n],tip:`<b>${esc(j.kind)}</b><br>${fmt(j.n)} postings`})));
-  hbars('#progChart',S.programs_by_kind.slice(0,8).map(j=>({label:j.kind,parts:[j.n],tip:`<b>${esc(j.kind)}</b><br>${fmt(j.n)}`})));
-  hbars('#whChart',S.web_health.map(w=>({label:w.status,parts:[w.n],tip:`<b>${esc(w.status)}</b><br>${fmt(w.n)} sites`})));
-  if(S.jobbank_months) line('#jbChart',S.jobbank_months.map(m=>({x:m.month,a:m.toronto})),['a'],v=>fmt(v),false);
-  if(S.shelter.length) line('#shChart',S.shelter.map(r=>({x:r.d,a:r.beds,b:r.rooms})),['a','b'],v=>v+'%',true);
-  $('#srcTable').innerHTML=tbl(['Source','Type','Rows','Newest record','Freshness','211?'],S.sources.map(s=>[s.name,s.category,fmt(s.rows),String(s.newest||'').slice(0,10),s.freshness,s.derived_211||'']));
+let poff=0,pq='',pkind='';
+const KIND_LABEL=k=>k.replace(/^./,c=>c.toUpperCase());
+$('#progForm').onsubmit=e=>{e.preventDefault();pq=$('#pq').value;loadPrograms(false,true)};
+$('#progMore').onclick=()=>loadPrograms(true,true);
+function loadPrograms(more,force){if(!force&&$('#progRows').innerHTML)return;poff=more?poff+40:0;
+  api('/api/opportunities',{type:'programs',q:pq,kind:pkind,offset:poff}).then(d=>{
+    if(!$('#kinds').innerHTML){$('#kinds').innerHTML=`<button class="chip on" data-k="">All</button>`+d.kinds.map(k=>`<button class="chip" data-k="${esc(k.k)}">${esc(KIND_LABEL(k.k))}</button>`).join('');
+      $$('#kinds .chip').forEach(c=>c.onclick=()=>{$$('#kinds .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');pkind=c.dataset.k;loadPrograms(false,true)})}
+    $('#progSummary').innerHTML=`<b>${fmt(d.total)}</b> programs and activities`;
+    const html=d.items.map(r=>`<div class="row"><div>${r.url?`<a class="t" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:`<span class="t">${esc(r.title)}</span>`}<div class="s">${esc(KIND_LABEL(r.kind))}${r.category?' · '+esc(r.category):''}${r.sessions>1?' · '+fmt(r.sessions)+' sessions':''}</div></div><div class="w">${esc(r.location||'')}</div><div class="d">${dateText(r.date)?'Next: '+dateText(r.date):''}</div></div>`).join('');
+    if(more)$('#progRows').insertAdjacentHTML('beforeend',html);else $('#progRows').innerHTML=html||'<div class="empty">Nothing matches. Try a different word.</div>';
+    $('#progMore').hidden=poff+40>=d.total;
+  })}
+
+let aboutDone=false;
+const tip=$('#tip');const showTip=(e,h)=>{tip.innerHTML=h;tip.style.display='block';tip.style.left=Math.min(e.clientX+14,innerWidth-260)+'px';tip.style.top=(e.clientY+14)+'px'};const hideTip=()=>tip.style.display='none';
+function loadAbout(){if(aboutDone)return;aboutDone=true;
+ api('/api/stats').then(S=>{const T=S.totals;const pct=v=>Math.round(100*v/T.services);
+  $('#aboutLede').textContent=`This directory lists ${fmt(T.services)} service locations across Toronto in ${S.coverage.length} areas of need, along with ${fmt(T.jobs_showable)} current job postings and ${fmt(T.programs)} programs and activities. All of it comes from public sources and is refreshed every week.`;
+  const cell=(v,l,p)=>`<div><div class="v num">${v}</div><div class="l">${l}</div>${p!=null?`<div class="meter"><i style="width:${p}%"></i></div>`:''}</div>`;
+  $('#ledger').innerHTML=cell(fmt(T.services),'service locations')+cell(pct(T.hours)+'%','list their opening hours',pct(T.hours))+cell(pct(T.geo)+'%','can be shown on a map',pct(T.geo))+cell(fmt(T.sources),'public sources');
+  const cov=ORDER.map(k=>S.coverage.find(c=>c.need===k)).filter(Boolean).sort((a,b)=>b.current_toronto-a.current_toronto);
+  hbars('#covChart',cov.map(c=>({label:NEED_TEXT[c.need][0],parts:[c.with_hours,c.current_toronto-c.with_hours],tip:`<b>${esc(NEED_TEXT[c.need][0])}</b><br>${fmt(c.current_toronto)} places · ${fmt(c.with_hours)} list hours`})));
+  $('#covTable').innerHTML=tbl(['Type of help','Places','Hours listed'],cov.map(c=>[NEED_TEXT[c.need][0],fmt(c.current_toronto),fmt(c.with_hours)]));
+  hbars('#jobsChart',S.jobs_by_source.filter(j=>!/research/.test(j.kind)).map(j=>{const l=(j.kind.match(/\((.+)\)/)||[])[1]||'Job Bank';return{label:l.replace(/^./,c=>c.toUpperCase()),parts:[j.n],tip:`<b>${esc(l)}</b><br>${fmt(j.n)} postings`}}));
+  if(S.shelter.length)line('#shChart',S.shelter.map(r=>({x:r.d,a:r.beds,b:r.rooms})),['a','b']);
+  $('#srcTable').innerHTML=tbl(['Source','Records','Newest record'],S.sources.map(s=>[s.name,fmt(s.rows),dateText(s.newest)]));
  })}
-const tbl=(h,rows)=>`<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i>1&&/^[\d,]+$/.test(c)?'n':''}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-function hbars(sel,data,stacked){const W=560,L=170,R=56,rh=24,H=data.length*rh+8;const max=Math.max(...data.map(d=>d.parts.reduce((a,b)=>a+b,0)),1);
+const tbl=(h,rows)=>`<table><thead><tr>${h.map((x,i)=>`<th style="${i?'text-align:right':''}">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?'n':''}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+function hbars(sel,data){const W=560,L=210,R=60,rh=28,H=data.length*rh+6;const max=Math.max(...data.map(d=>d.parts.reduce((a,b)=>a+b,0)),1);
   const x=v=>v/max*(W-L-R);let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
-  data.forEach((d,i)=>{const y=i*rh+4;let cx=L;s+=`<text x="${L-8}" y="${y+14}" font-size="12" text-anchor="end" fill="var(--ink-2)">${esc(d.label.length>26?d.label.slice(0,25)+'…':d.label)}</text>`;
-    d.parts.forEach((v,k)=>{const w=Math.max(x(v),v?2:0);s+=`<rect x="${cx}" y="${y+3}" width="${w}" height="14" rx="3" fill="var(--series-${k+1})"/>`;cx+=w+(w?2:0)});
-    s+=`<text x="${cx+6}" y="${y+14}" font-size="11.5" fill="var(--ink-3)" class="mono">${fmt(d.parts.reduce((a,b)=>a+b,0))}</text><rect class="hit" data-i="${i}" x="0" y="${y}" width="${W}" height="${rh}" fill="transparent"/>`});
-  document.querySelector(sel).innerHTML=s+'</svg>';document.querySelectorAll(sel+' .hit').forEach(h=>{h.onmousemove=e=>showTip(e,data[+h.dataset.i].tip);h.onmouseleave=hideTip})}
-function line(sel,data,keys,f,pct){const W=560,H=200,L=44,R=70,T=12,B=26;const vals=data.flatMap(d=>keys.map(k=>d[k])).filter(v=>v!=null);
-  let lo=Math.min(...vals),hi=Math.max(...vals);if(pct){lo=Math.floor(lo/2)*2;hi=100}else{lo=0;hi=hi*1.12}
-  const x=i=>L+i/(Math.max(data.length-1,1))*(W-L-R),y=v=>T+(hi-v)/(hi-lo||1)*(H-T-B);let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
-  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(v)+4}" font-size="10.5" text-anchor="end" fill="var(--ink-3)">${pct?Math.round(v)+'%':fmt(Math.round(v))}</text>`}
-  const step=Math.ceil(data.length/6);data.forEach((d,i)=>{if((i%step===0&&data.length-1-i>=step/2)||i===data.length-1)s+=`<text x="${x(i)}" y="${H-8}" font-size="10.5" text-anchor="middle" fill="var(--ink-3)">${esc(String(d.x).replace(' 2026','').slice(0,10))}</text>`});
+  data.forEach((d,i)=>{const y=i*rh+3;let cx=L;s+=`<text x="${L-10}" y="${y+16}" font-size="13.5" text-anchor="end" fill="#434D5B">${esc(d.label)}</text>`;
+    d.parts.forEach((v,k)=>{const w=Math.max(x(v),v?2:0);if(w)s+=`<rect x="${cx}" y="${y+5}" width="${w}" height="15" rx="3" fill="var(--series-${k+1})"/>`;cx+=w+(w?2:0)});
+    s+=`<text x="${cx+6}" y="${y+16}" font-size="13" fill="#646D79">${fmt(d.parts.reduce((a,b)=>a+b,0))}</text><rect class="hit" data-i="${i}" x="0" y="${y}" width="${W}" height="${rh}" fill="transparent"/>`});
+  $(sel).innerHTML=s+'</svg>';$$(sel+' .hit').forEach(h=>{h.onmousemove=e=>showTip(e,data[+h.dataset.i].tip);h.onmouseleave=hideTip})}
+function line(sel,data,keys){const W=560,H=210,L=44,R=58,T=12,B=28;const vals=data.flatMap(d=>keys.map(k=>d[k])).filter(v=>v!=null);
+  const lo=Math.floor(Math.min(...vals)/2)*2,hi=100;const x=i=>L+i/(data.length-1)*(W-L-R),y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-8}" y="${y(v)+4}" font-size="12" text-anchor="end" fill="#646D79">${Math.round(v)}%</text>`}
+  const step=Math.ceil(data.length/5);data.forEach((d,i)=>{if((i%step===0&&data.length-1-i>=step/2)||i===data.length-1)s+=`<text x="${x(i)}" y="${H-8}" font-size="12" text-anchor="middle" fill="#646D79">${new Date(d.x+'T12:00:00').toLocaleDateString('en-CA',{month:'short',day:'numeric'})}</text>`});
   keys.forEach((k,j)=>{s+=`<path d="${data.map((d,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(d[k]).toFixed(1)).join('')}" fill="none" stroke="var(--series-${j+1})" stroke-width="2"/>`;
-    const last=data[data.length-1];s+=`<text x="${W-R+6}" y="${y(last[k])+4+(j&&Math.abs(y(last[keys[0]])-y(last[k]))<12?12:0)}" font-size="11.5" fill="var(--ink-2)">${f(last[k])}</text>`;
-    if(data.length<10)data.forEach((d,i)=>s+=`<circle cx="${x(i)}" cy="${y(d[k])}" r="4" fill="var(--series-${j+1})" stroke="var(--sheet)" stroke-width="2"/>`)});
-  s+=`<line class="xh" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--axis)" visibility="hidden"/><rect class="hov" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/></svg>`;
-  const el=document.querySelector(sel);el.innerHTML=s;const svg=el.querySelector('svg'),xh=svg.querySelector('.xh');
+    const last=data[data.length-1];s+=`<text x="${W-R+6}" y="${y(last[k])+4}" font-size="13" fill="#434D5B">${last[k]}%</text>`});
+  s+=`<line class="xh" y1="${T}" y2="${H-B}" stroke="#C9CCD0" visibility="hidden"/><rect class="hov" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/></svg>`;
+  const el=$(sel);el.innerHTML=s;const svg=el.querySelector('svg'),xh=svg.querySelector('.xh');
   svg.querySelector('.hov').onmousemove=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());const i=Math.max(0,Math.min(data.length-1,Math.round((q.x-L)/(W-L-R)*(data.length-1))));const d=data[i];
-    xh.setAttribute('x1',x(i));xh.setAttribute('x2',x(i));xh.setAttribute('visibility','visible');showTip(e,`<b>${esc(d.x)}</b><br>`+keys.map((k,j)=>`<span style="color:var(--series-${j+1})">■</span> ${f(d[k])}`).join('<br>'))};
+    xh.setAttribute('x1',x(i));xh.setAttribute('x2',x(i));xh.setAttribute('visibility','visible');showTip(e,`<b>${dateText(d.x)}</b><br>Beds ${d.a}%<br>Rooms ${d.b}%`)};
   svg.querySelector('.hov').onmouseleave=()=>{hideTip();xh.setAttribute('visibility','hidden')}}
 </script>
 </body>

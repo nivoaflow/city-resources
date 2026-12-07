@@ -80,6 +80,34 @@ def address_index():
     return _addr_index
 
 
+_fsa = None
+
+
+def fsa_centroids():
+    """first three postal characters -> average position of services there (good enough to sort by distance)."""
+    global _fsa
+    if _fsa is None:
+        _fsa = {r[0]: (r[1], r[2]) for r in db().execute(
+            "select upper(substr(replace(postal_code,' ',''),1,3)), avg(latitude), avg(longitude) from services "
+            "where postal_code is not null and latitude is not null and is_toronto=1 group by 1 having count(*)>=3")}
+    return _fsa
+
+
+def locate(q):
+    try:
+        if q.get("lat") and q.get("lon"):
+            return (float(q["lat"]), float(q["lon"]))
+    except ValueError:
+        pass
+    near = (q.get("near") or "").strip()
+    if not near:
+        return None
+    pc = re.fullmatch(r"(?i)\s*([a-z]\d[a-z])\s*(\d[a-z]\d)?\s*", near)
+    if pc:
+        return fsa_centroids().get(pc.group(1).upper())
+    return address_index().get(street_key(near))
+
+
 def km(a, b):
     la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
     h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
@@ -98,6 +126,17 @@ def source_meta():
 OPEN_LICENCE = re.compile(r"(?i)open[- ](government|data)|open licen|reuse with attribution")
 
 
+VERIFY_NOTE = re.compile(r"(?i)^\s*(not yet verified|verified by|verified \d|unverified)")
+
+
+def clean_eligibility(text):
+    """drop directory bookkeeping (e.g. 'Verified by X; verified 2022-07-01') that is not about who can use a service."""
+    if not text:
+        return text
+    parts = [p.strip() for p in re.split(r";\s*", text) if p.strip() and not VERIFY_NOTE.match(p)]
+    return "; ".join(parts) or None
+
+
 def api_services(q):
     where, args = ["is_toronto=1", "coalesce(is_duplicate,0)=0"], []
     need = q.get("need")
@@ -113,9 +152,7 @@ def api_services(q):
         where.append("coalesce(record_current,1)=1")
     sql = f"select {SERVICE_COLS} from services where {' and '.join(where)}"
     rows = [dict(r) for r in db().execute(sql, args)]
-    origin = None
-    if q.get("near"):
-        origin = address_index().get(street_key(q["near"]))
+    origin = locate(q)
     if origin:
         for r in rows:
             r["km"] = round(km(origin, (r["latitude"], r["longitude"])), 2) if r["latitude"] else None
@@ -126,10 +163,12 @@ def api_services(q):
     page = int(q.get("offset") or 0)
     out = rows[page:page + 40]
     for r in out:
+        r["eligibility"] = clean_eligibility(r.get("eligibility"))
         m = meta.get(r["source_id"], {})
         r["source_name"], r["source_url"] = m.get("name"), m.get("landing_url")
         r["open_licence"] = bool(OPEN_LICENCE.search(m.get("licence") or ""))
-    return {"total": len(rows), "origin": origin, "near_found": bool(origin) if q.get("near") else None, "items": out}
+    asked = bool(q.get("near") or q.get("lat"))
+    return {"total": len(rows), "origin": origin, "near_found": bool(origin) if asked else None, "items": out}
 
 
 def api_needs(_q):
@@ -142,6 +181,10 @@ SHOWABLE = "kind not like '%research only%'"  # freehire postings are research-o
 
 def api_opportunities(q):
     where, args = ["is_toronto=1", SHOWABLE], []
+    if q.get("type") == "jobs":
+        where.append("kind like 'job posting%'")
+    elif q.get("type") == "programs":
+        where.append("kind not like 'job posting%'")
     if q.get("kind"):
         where.append("kind like ?")
         args.append(q["kind"] + "%")
@@ -162,7 +205,7 @@ def api_opportunities(q):
         f"limit 40 offset ?", args + [off])]
     kinds = [dict(r) for r in db().execute(
         "select case when kind like 'job posting%' then 'job posting' else kind end k, count(*) n from opportunities "
-        f"where is_toronto=1 and {SHOWABLE} group by 1 order by 2 desc")]
+        f"where is_toronto=1 and {SHOWABLE} and kind not like 'job posting%' group by 1 order by 2 desc")]
     return {"total": total, "items": items, "kinds": kinds}
 
 
