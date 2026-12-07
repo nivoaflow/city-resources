@@ -4,9 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Toronto Help Directory - free and low-cost help near you</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link href="/static/vendor/fonts/fonts.css" rel="stylesheet">
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
 <style>
 :root{
   /* identity: deep plum with a marigold highlight on white; green only means "open now", red only means danger */
@@ -502,8 +501,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
     <li>We never sell or share it, and we delete it on the schedule below.</li></ul></section>
   <section><h2>When you search</h2>
     <p>What you type, and the postal code or address you add, is sent to our server to find and sort results. It is used for that search only and is not stored. If you press <b>Use my location</b>, your browser asks your permission first; your approximate location (to about 10 metres) is used the same way and is not stored.</p>
-    <p>Some parts of the page come from other services, which can see your internet address when your browser loads them, under their own privacy policies:</p>
-    <ul><li>Google Fonts, for the lettering.</li><li>unpkg, which supplies the map code.</li><li>OpenStreetMap, for the map pictures on results and place pages.</li></ul>
+    <p>Everything on the page comes from our own server, except the map pictures on results and place pages, which come from OpenStreetMap. When a map is shown, OpenStreetMap can see your internet address, under <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">its own privacy policy</a>.</p>
     <p>Links that leave this site (an agency's website, directions in Google Maps, the TTC trip planner, a job posting) take you to that site, which has its own privacy policy.</p></section>
   <section><h2>When you send us something</h2>
     <p><b>Suggest an update:</b> what you tell us, and your email if you choose to give it so we can reply.</p>
@@ -571,7 +569,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   <span><a href="#/about">About this information</a><a href="#/jobs">Jobs</a><a href="#/programs">Programs</a><a href="#/submit">For employers and organizations</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a></span>
 </div></footer>
 <div id="tip"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="/static/vendor/leaflet/leaflet.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

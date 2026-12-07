@@ -790,6 +790,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(500, json.dumps({"error": f"{type(e).__name__}: {e}"}).encode(), "application/json")
         elif u.path in STATIC:
             self.send(200, (HERE / STATIC[u.path]).read_bytes(), "text/html; charset=utf-8")
+        elif u.path.startswith("/static/"):  # our own copies of the font and the map code (no outside service sees visits)
+            root = (HERE / "static").resolve()
+            f = (root / urllib.parse.unquote(u.path[len("/static/"):])).resolve()
+            types = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2",
+                     ".png": "image/png", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8"}
+            if root in f.parents and f.is_file() and f.suffix in types:
+                self.send_response(200)
+                self.send_header("Content-Type", types[f.suffix])
+                self.send_header("Cache-Control", "public, max-age=604800")
+                self.end_headers()
+                self.wfile.write(f.read_bytes())
+            else:
+                self.send(404, b"not found", "text/plain")
         else:
             self.send(404, b"not found", "text/plain")
 

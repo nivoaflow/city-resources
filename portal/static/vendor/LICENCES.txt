@@ -1,0 +1,2 @@
+Atkinson Hyperlegible Next, Braille Institute of America. SIL Open Font License 1.1 (https://openfontlicense.org). Files from Google Fonts.
+Leaflet 1.9.4 (c) 2010-2023 Vladimir Agafonkin, CloudMade. BSD 2-Clause licence (https://github.com/Leaflet/Leaflet/blob/main/LICENSE). Files from unpkg.
