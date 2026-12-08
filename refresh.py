@@ -32,13 +32,18 @@ def log(msg):
     print(msg, flush=True)
 
 
+STATUS = ROOT / "data" / "refresh_status.json"
+FAILED: list = []  # this run's failed steps, for health.py (and the Unraid notification)
+
+
 def step(*args):
-    """one pipeline script; a failing step is logged and the run goes on, as the Windows script did"""
+    """one pipeline script; a failing step is logged and the run goes on"""
     log(f"--- {dt.datetime.now():%Y-%m-%d %H:%M} {' '.join(args)}")
     with open(LOG, "a", encoding="utf-8") as f:
         r = subprocess.run([sys.executable, "-I", *args], cwd=ROOT, stdout=f, stderr=subprocess.STDOUT)
     if r.returncode:
         log(f"    exit {r.returncode}")
+        FAILED.append(f"{' '.join(args)} (exit {r.returncode})")
     return r.returncode
 
 
@@ -46,17 +51,27 @@ def publish():
     src = ROOT / "data" / "city_resources.db"
     if not PUBLISH.exists():
         log(f"publish: {PUBLISH} is not mounted; nothing copied")
+        FAILED.append("publish (website data folder not mounted)")
         return
-    tmp = PUBLISH / "city_resources.db.new"
-    shutil.copyfile(src, tmp)
-    os.replace(tmp, PUBLISH / "city_resources.db")
-    log(f"database published to {PUBLISH}")
+    try:
+        tmp = PUBLISH / "city_resources.db.new"
+        shutil.copyfile(src, tmp)
+        os.replace(tmp, PUBLISH / "city_resources.db")
+        log(f"database published to {PUBLISH}")
+    except OSError as e:
+        log(f"publish failed: {e}")
+        FAILED.append(f"publish ({e})")
 
 
 def backup():
     sys.path.insert(0, str(ROOT))
     import backup_server
-    backup_server.run(PUBLISH, BACKUP)
+    try:
+        if backup_server.run(PUBLISH, BACKUP):
+            FAILED.append("backup (folder missing)")
+    except Exception as e:  # noqa: BLE001  report it; the run itself is done
+        log(f"backup failed: {e}")
+        FAILED.append(f"backup ({type(e).__name__}: {e})")
 
 
 def daily():
@@ -102,10 +117,19 @@ def main(argv):
     if kind not in RUNS:
         print(__doc__)
         return 2
+    started = dt.datetime.now().isoformat(timespec="seconds")
     log(f"===== {dt.datetime.now():%Y-%m-%d %H:%M} refresh {kind} =====")
-    RUNS[kind]()
-    log(f"===== {dt.datetime.now():%Y-%m-%d %H:%M} done =====")
-    return 0
+    try:
+        RUNS[kind]()
+    except Exception as e:  # noqa: BLE001  a crash of the run itself is reported like a failed step
+        log(f"run stopped: {type(e).__name__}: {e}")
+        FAILED.append(f"the run stopped ({type(e).__name__}: {e})")
+    log(f"===== {dt.datetime.now():%Y-%m-%d %H:%M} done{' with failures' if FAILED else ''} =====")
+    import json
+    status = json.loads(STATUS.read_text()) if STATUS.exists() else {}
+    status[kind] = {"started": started, "finished": dt.datetime.now().isoformat(timespec="seconds"), "failed": FAILED}
+    STATUS.write_text(json.dumps(status, indent=1))
+    return 1 if FAILED else 0
 
 
 if __name__ == "__main__":

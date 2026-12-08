@@ -26,6 +26,14 @@ Everything runs on Unraid. No PC is involved.
   in `docker-compose.yml` and run `docker compose up -d` again. Do that only once the privacy notice and terms
   are filled in and someone is reviewing submissions.
 
+## Alerts
+
+Every 30 minutes the host runs `deploy/health_check.sh` (`/boot/config/plugins/dynamix/city-resources-health.cron`):
+both containers up, and `health.py` in the worker (last runs without failed steps, runs on time, database built in
+the last 30 hours, emergency waits recorded in the last hour, a backup in the last 2 days, the City's shelter feed
+at most 4 days old). A problem sends an Unraid notification (through whatever agents are set up), again once a day
+while it lasts, and an "all is well again" when it clears. Log: `/mnt/user/appdata/city-resources/health_state/health.log`.
+
 ## Start or update
 
 ```bash
