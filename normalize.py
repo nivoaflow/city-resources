@@ -1061,9 +1061,50 @@ def match_charities(con, df):
     return df
 
 
+def site_checks(df):
+    """what organizations' own websites say, as read by a person (check_sites.py, data/site_checks/answers.jsonl).
+    Fills empty fields, and replaces values pattern-matched from the same kind of page; never overwrites what a
+    source or the organization itself gave. A different address on the site becomes a warning, not a change."""
+    path = ROOT / "data" / "site_checks" / "answers.jsonl"
+    df["site_checked"], df["site_note"] = None, None
+    if not path.exists():
+        return
+    ans = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            a = json.loads(line)
+            ans[a["website"]] = a  # a later reading of the same site replaces an earlier one
+    auto = lambda s: isinstance(s, str) and ("auto-" in s or s.startswith("OpenStreetMap"))
+    n = {"hours": 0, "application": 0, "eligibility": 0, "description": 0, "cost": 0, "languages": 0, "email": 0, "notes": 0}
+    for i in df.index[df.website.isin(ans.keys())]:
+        a = ans[df.at[i, "website"]]
+        df.at[i, "site_checked"] = f"{a['checked']}|{a.get('url') or a['website']}|{a.get('status')}"
+        if a.get("status") in ("closed", "moved") or a.get("address_on_site"):
+            df.at[i, "site_note"] = (a.get("note") or "") + (f": {a['address_on_site']}" if a.get("address_on_site") else "")
+            n["notes"] += 1
+        if a.get("status") != "ok":
+            continue
+        src = f"agency website (read {a['checked']}): {a.get('url') or a['website']}"
+        for f in ("hours", "application", "eligibility", "description", "cost", "languages", "email"):
+            v = a.get(f)
+            if not v:
+                continue
+            col = f"{f}_source"
+            if not filled(df.at[i, f]) or (col in df.columns and auto(df.at[i, col])):
+                df.at[i, f] = v + (f" ({a['hours_note']})" if f == "hours" and a.get("hours_note") else "")
+                if col in df.columns:
+                    df.at[i, col] = src
+                n[f] += 1
+    print("checked against their websites: " + ", ".join(f"{k} {v}" for k, v in n.items() if v))
+
+
 def tidy_frame(df):
     """one way of writing names, street addresses, postal codes, phone numbers and towns (see tidy.py)"""
     import tidy as TD
+    test = df.name.fillna("").str.contains(r"(?i)^\s*test(?:ing)?\b(?:\s+\w+){0,2}\s+(?:listing|record|entry|service)\s*$|^\s*test\s*$")
+    if test.any():  # placeholder records some directories publish ('Test Food Listing')
+        print(f"dropped test records: {', '.join(df.name[test])}")
+        df = df[~test].reset_index(drop=True)
     before = df[["name", "address", "postal_code", "phone"]].astype(str).copy()
     for c in ("name", "program"):
         df[c] = df[c].map(TD.name_case)
@@ -1605,6 +1646,7 @@ def build_services(con, src):
                 df.at[i, "application"], df.at[i, "application_source"] = a, f"agency website (auto-read, verify): {aon}"
                 n_a += 1
         print(f"from agency websites: {n_d} descriptions, {n_a} how-to-get-in notes")
+    site_checks(df)
     df["forms"] = None
     if has(con, "web_forms"):  # referral, intake and registration forms linked from the agency's own site
         forms = {}

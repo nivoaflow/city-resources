@@ -27,7 +27,8 @@ SERVICE_COLS = ("service_id, name, program, need, also_needs, address, city, pos
                 "website, email, contact_source, description, languages, cost, tags, hours, hours_source, eligibility, application, source_id, last_updated, record_current, "
                 "website_status, has_availability, available_units, location_id, merged_sources, street_key, is_toronto, "
                 "description_source, application_source, neighbourhood, ward, near_station, near_stop, "
-                "charity_bn, charity_name, charity_category, charity_programs, charity_year, forms, conflicts, history_key")
+                "charity_bn, charity_name, charity_category, charity_programs, charity_year, forms, conflicts, history_key, "
+                "site_checked, site_note")
 _local = threading.local()
 _addr_index = None
 _addr_lock = threading.Lock()
@@ -611,6 +612,10 @@ def api_stats(_q):
 
 
 JOB_FILTERS = {"province": "province", "mode": "mode", "type": "type", "source": "source"}
+# quick picks for people starting out or starting over: (condition, the column it needs, if any)
+JOB_PICKS = {"starter": ("starter=1", "starter"), "nodegree": ("no_degree=1", "no_degree"),
+             "pay20": ("pay_hour_min>=20", "pay_hour_min"), "parttime": ("type='Part-time'", None),
+             "remote": ("mode='Remote'", None), "week": ("posted>=date('now','-7 day')", None)}
 
 
 def api_jobs(q):
@@ -629,6 +634,10 @@ def api_jobs(q):
     jc = job_cols()
     if q.get("pay") == "1":
         conds["pay"] = ("salary is not null and salary!=''", [])
+    picks = {k: v for k, v in JOB_PICKS.items() if v[1] is None or v[1] in jc}
+    for k, (sql, col) in picks.items():
+        if q.get(k) == "1":
+            conds[k] = (sql, [])
     words = re.findall(r"\w{2,}", (q.get("q") or "").lower())[:6]
     text = [("lower(title||' '||coalesce(employer,'')||' '||coalesce(category,'')) like ?", [f"%{w}%"]) for w in words]
 
@@ -640,7 +649,7 @@ def api_jobs(q):
     w, args = where()
     total = db().execute(f"select count(*) from jobs where {w}", args).fetchone()[0]
     off = int(q.get("offset") or 0)
-    extra = [c for c in ("hours", "schedule", "benefits", "education", "experience", "openings", "starts", "language", "pay_year") if c in jc]
+    extra = [c for c in ("hours", "schedule", "benefits", "education", "experience", "openings", "starts", "language", "pay_year", "pay_hour_min", "starter", "no_degree") if c in jc]
     near = "case when city='Toronto' then 0 when province='ON' then 1 when mode='Remote' then 2 else 3 end"
     order = (f"(pay_year is null), pay_year desc, {near}" if q.get("sort") == "pay" and "pay_year" in jc else
              f"{near}, (posted is null or posted=''), posted desc")
@@ -655,6 +664,10 @@ def api_jobs(q):
             f"select {col}, count(*) from jobs where {fw} and {col} is not null and {col}!='' group by 1 order by 2 desc {lim}", fargs)]
     pw, pargs = where("pay")
     facets["pay"] = db().execute(f"select count(*) from jobs where {pw} and salary is not null and salary!=''", pargs).fetchone()[0]
+    facets["picks"] = {}
+    for k, (sql, col) in picks.items():
+        kw, kargs = where(k)
+        facets["picks"][k] = db().execute(f"select count(*) from jobs where {kw} and {sql}", kargs).fetchone()[0]
     return {"total": total, "items": items, "facets": facets}
 
 

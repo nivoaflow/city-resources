@@ -83,6 +83,14 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .org-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;background:var(--brand-wash);border-radius:14px;padding:14px 20px;margin:0 0 18px}
 .org-cta p{margin:0;color:var(--ink-2)} .org-cta.at-end{display:none;margin:22px 0 0}
 .jfwrap>summary{display:none}
+.jpicks{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 10px}
+.jpicks button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;padding:8px 16px;font-size:15px;font-weight:600;color:var(--ink-2);min-height:40px}
+.jpicks button span{font-weight:500;color:var(--ink-4);font-size:13.5px;font-variant-numeric:tabular-nums}
+.jpicks button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff} .jpicks button[aria-pressed="true"] span{color:#E9DDED}
+.jhelp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;background:var(--mari-wash);border-radius:14px;padding:12px 18px;font-size:15px}
+.jhelp b{color:var(--ink)} .jhelp a{font-weight:600}
+.tag.ok{background:var(--ok-wash);color:var(--ok)}
+.job .hourly{font-weight:500;font-size:14px;color:var(--ink-4);margin-left:6px}
 @media (max-width:1100px){.choose{grid-template-columns:1fr 1fr}}
 @media (max-width:860px){.choose{grid-template-columns:1fr}.sform{padding:20px}.sform .grid{grid-template-columns:1fr}}
 .forms{margin:4px 0 6px;padding-left:20px} .forms li{padding:3px 0}
@@ -393,6 +401,10 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   .job .side .when{grid-area:1/1;font-size:13.5px} .job .side .src{grid-area:2/1} .job .side .btn{grid-area:1/2/3/3}
   .kinds{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--gut)) 14px;padding:0 var(--gut)} .kinds::-webkit-scrollbar{display:none}
   .kinds button{flex:none;min-height:40px}
+  .jpicks{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:12px calc(-1*var(--gut)) 10px;padding:0 var(--gut)} .jpicks::-webkit-scrollbar{display:none}
+  .jpicks button{flex:none}
+  .jhelp{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap;font-size:14.5px;padding:11px 14px;gap:16px;border-radius:12px} .jhelp::-webkit-scrollbar{display:none}
+  .jhelp b,.jhelp a{flex:none}
   .bar{gap:8px} .bar .btn{padding-left:16px;padding-right:16px}
   .prow{gap:2px;padding:12px 16px} .prow>div:empty{display:none} .prow .t{font-size:16px;padding:0}
   .prow .s,.prow .w,.prow .d{font-size:14px}
@@ -504,13 +516,15 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
 <div class="page" id="p-service"><div class="wrap" id="serviceBody"></div></div>
 
 <div class="page" id="p-jobs"><div class="wrap">
-  <div class="simple-head"><h1>Jobs</h1><p>Current postings from Job Bank, employers' own career sites and job sites.</p></div>
+  <div class="simple-head"><h1>Jobs</h1><p>Jobs you can start with, the pay up front, and free help getting hired. From Job Bank, employers' own career sites and job sites.</p></div>
   <div class="org-cta"><p><b>Hiring in Toronto?</b> Post your job here for free. We check every posting before it appears.</p><a class="btn btn-line btn-sm" href="#/submit?kind=job">Post a job</a></div>
   <form class="searchbox jobsbox" id="jobForm">
     <label class="field">Job title, skill or employer<input type="search" name="q" placeholder="e.g. cashier, PSW, warehouse"></label>
     <label class="field">City<input type="text" name="city" list="cityList" placeholder="Any city"><datalist id="cityList"></datalist></label>
     <button class="btn btn-green" type="submit">Search jobs</button>
   </form>
+  <div class="jpicks" id="jobPicks" role="group" aria-label="Quick picks"></div>
+  <div class="jhelp"><b>Free help getting hired</b><a href="#/search?topic=work.jobsearch">Résumé and interview help near you</a><a href="#/search?topic=work.training">Free training and certificates</a><a href="#/search?topic=work.newcomers">Jobs help for newcomers</a><a href="#/programs">Youth hiring and paid training programs</a></div>
   <div class="layout">
     <aside class="panelled" aria-label="Job filters"><details class="jfwrap" id="jobFiltWrap" open><summary class="btn btn-line">Filters</summary><div id="jobFilters"></div></details></aside>
     <div>
@@ -666,6 +680,7 @@ function status(s){const n=torontoNow(),wk=s.week||{};if(s.kind==='always')retur
   return{open:false,text:''}}
 function stateHTML(r){ // one line: open / closed / not published
   if(!r.hours)return'<span class="state none">Hours not published · call to ask</span>';
+  if(r.schedule&&r.schedule.kind==='monthly')return'<span class="state shut">Some weeks only · see details</span>';
   if(!readable(r.schedule))return autoHours(r)?'<span class="state none">Hours unclear · see details</span>'
     :`<span class="state shut">${esc(clip(r.hours,70))}</span>`;
   const st=status(r.schedule);return`<span class="state ${st.open?'open':'shut'}"><span class="dot"></span>${st.open?'Open now':'Closed'}${st.text?' · '+esc(st.text):''}</span>`}
@@ -848,7 +863,9 @@ function recordHTML(r){ // when it was first listed here, and what changed since
     eligibility:"Who it's for",address:'Address',name:'Name',record_current:'Confirmation',listing:'Listing'};
   const from=s=>!s?'':/^confirmed/.test(s)?' (confirmed by the organization)':/^agency website/.test(s)?' (read from their website)':/^OpenStreetMap/.test(s)?' (from OpenStreetMap)':/^CRA/.test(s)?' (from their CRA return)':s==='source'?'':` (from ${s})`;
   const items=(r.history||[]).map(x=>`<li>${esc(dateText(x.on)||x.on)}: ${esc(F[x.field]||x.field)} ${x.field==='record_current'?(x.new==='1'?'confirmed as current':'marked unconfirmed'):x.old?'changed':'added'}${esc(from(x.source))}</li>`).join('');
-  const since=r.listed_since?`<p>In this directory since ${esc(dateText(r.listed_since))}.</p>`:'';
+  let since=r.listed_since?`<p>In this directory since ${esc(dateText(r.listed_since))}.</p>`:'';
+  const [con,curl,cst]=String(r.site_checked||'').split('|');
+  if(con)since+=`<p>Checked against <a href="${esc(curl)}" target="_blank" rel="noopener">their website</a> on ${esc(dateText(con))}${cst==='ok'?'':': it had no details to add'}.</p>`;
   return since||items?`${since}${items?`<p>Recent changes:</p><ul class="hist">${items}</ul>`:''}`:''}
 function getThere(r){ // nearest TTC station and stop, neighbourhood and ward (from City and TTC open data)
   const out=[],[sn,sm,smin]=String(r.near_station||'').split('|'),[tn,tm,tmin,kind,routes]=String(r.near_stop||'').split('|');
@@ -921,7 +938,7 @@ function servicePage(d){
   setSensitive(d.service.need==='housing_shelter'||SENSITIVE.test([d.service.name,d.service.program,d.service.tags,d.service.eligibility].join(' ')));
   const r=d.service, shelter=r.source_id==='tor_shelter_occupancy', old=r.record_current===0, addr=addrText(r), dir=dirURL(r);
   const s=r.schedule||{kind:'text'}, st=readable(s)?status(s):null;
-  const badge=!r.hours?'<span class="badge none">Hours not published · call to ask</span>':st?`<span class="badge ${st.open?'open':'shut'}"><span class="dot"></span>${st.open?'Open now':'Closed'}${st.text?' · '+esc(st.text):''}</span>`:'';
+  const badge=!r.hours?'<span class="badge none">Hours not published · call to ask</span>':st?`<span class="badge ${st.open?'open':'shut'}"><span class="dot"></span>${st.open?'Open now':'Closed'}${st.text?' · '+esc(st.text):''}</span>`:s.kind==='monthly'?'<span class="badge shut">Some weeks only</span>':'';
   const facts=[/free|no cost/i.test(r.cost||'')||/\bfree\b/i.test(r.program||'')?'Free':(r.cost&&r.cost.length<40?esc(r.cost):''),/no referral/i.test((r.application||'')+(r.program||''))?'No referral needed':'',r.km!=null?r.km+' km away':''].filter(Boolean);
   const programs=d.here.map(x=>`<li><a href="#/service/${x.service_id}">${esc(x.label||x.name)} →</a></li>`).join('');
   const tags=[...new Set((r.tags||'').split(';').map(t=>t.trim()).filter(Boolean))];
@@ -929,6 +946,7 @@ function servicePage(d){
   const hrs=!r.hours?'<p class="muted">Not published. Please call to ask before you go.</p>'
     :readable(s)?hoursTable(s)+(s.note&&/\b[A-Z][\w\s'-]{1,30}:\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(s.note)&&(s.note.match(/[A-Z][\w\s'-]{1,30}:\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/g)||[]).length>1?'<p class="small">Times for all programs here, put together.</p>':'')
       +listedHTML(s.note)+(autoHours(r)?`<p class="small">${hoursFrom(r)} Please call to confirm.</p>`:'')
+    :s.kind==='monthly'?`<p>${esc(tidyTimes(r.hours))}</p><p class="small">Not every week. Check the dates before you go${autoHours(r)?`. ${hoursFrom(r)} Please call to confirm`:''}.</p>`
     :autoHours(r)?`<p class="muted">Their website mentions times, but not clearly as opening hours. Please call to ask.</p>${listedHTML(r.hours)}`
     :`<p>${esc(r.hours)}</p>`;
   const craNote=src=>/^CRA/.test(src||'')?`<p class="small">From their charity return to the Canada Revenue Agency (${esc(src.match(/\d{4}/)?.[0]||'')}).</p>`:'';
@@ -950,6 +968,7 @@ function servicePage(d){
     <div class="eyebrow">${esc(kindOf(r))}</div><h1>${esc(r.name)}</h1>
     <div class="sub">${d.parent?`Part of <a href="#/service/${d.parent.service_id}">${esc(d.parent.name)}</a> · `:''}${esc(addr||'Address not listed')}</div>
     <div class="badges">${badge}${facts.map(f=>`<span>${f}</span>`).join('<span aria-hidden="true">·</span>')}</div></div>
+  ${r.site_note?`<div class="notice warn" style="margin-top:18px">${esc(/different address/i.test(r.site_note)?'Their website gives a different address'+(r.site_note.split(': ').slice(1).join(': ')?': '+r.site_note.split(': ').slice(1).join(': '):'')+'.':r.site_note)} Please call to check where to go.</div>`:''}
   ${old?`<div class="notice warn" style="margin-top:18px">This listing was last confirmed ${esc(dateText(r.last_updated)||'over two years ago')}. Details may have changed, so please call before you go.</div>`:''}
   <div class="sp"><div>
     ${row('What they do',r.description?`<p>${esc(r.description)}</p>${webNote(r.description_source,'In their words,')}`:`<p class="muted">No description yet. ${siteOK(r)?'Their website has more.':'Call to learn more.'}</p>`)}
@@ -1079,6 +1098,7 @@ api('/api/topics').then(t=>{TOPICS=t;t.situations.forEach(s=>{SIT[s.id]=s;s.subs
 const JOB_GROUPS=[['mode','Work type',['In person','Hybrid','Remote','Not stated']],['type','Job type',['Full-time','Part-time','Contract / temporary','Internship / co-op','Not stated']],['province','Province',null],['source','Source',null]];
 const PROV={ON:'Ontario',QC:'Quebec',BC:'British Columbia',AB:'Alberta',MB:'Manitoba',SK:'Saskatchewan',NS:'Nova Scotia',NB:'New Brunswick',NL:'Newfoundland and Labrador',PE:'Prince Edward Island',YT:'Yukon',NT:'Northwest Territories',NU:'Nunavut'};
 let joff=0,jstate={};
+const JOB_PICKS=[['starter','No experience needed'],['nodegree','No degree needed'],['pay20','$20+ an hour'],['parttime','Part-time'],['remote','Work from home'],['week','Posted this week']];
 $('#jobForm').onsubmit=e=>{e.preventDefault();const n={...jstate};const t=e.target.q.value.trim(),c=e.target.city.value.trim();
   if(t)n.q=t;else delete n.q; if(c)n.city=c;else delete n.city; go('jobs',n)};
 $('#jobMore').onclick=()=>loadJobs(jstate,true);
@@ -1106,6 +1126,10 @@ function loadJobs(q,more){jstate=q;joff=more?joff+30:0;
       $('#jPay').onchange=e=>{const n={...jstate};if(e.target.checked)n.pay='1';else delete n.pay;go('jobs',n)};
       $$('#jobFilters input[name=jsort]').forEach(i=>i.onchange=()=>{const n={...jstate};if(i.value)n.sort=i.value;else delete n.sort;if(i.value==='pay')n.pay='1';go('jobs',n)});
       $$('#jobFilters input[name=days]').forEach(i=>i.onchange=()=>{const n={...jstate};if(i.value)n.days=i.value;else delete n.days;go('jobs',n)})}
+    const picks=fc.picks||{};
+    $('#jobPicks').innerHTML=JOB_PICKS.filter(([k])=>k in picks).map(([k,l])=>`<button type="button" data-p="${k}" aria-pressed="${q[k]==='1'}">${l}<span>${fmt(picks[k])}</span></button>`).join('');
+    $$('#jobPicks button').forEach(b=>b.onclick=()=>{const n={...jstate};if(n[b.dataset.p]==='1')delete n[b.dataset.p];else n[b.dataset.p]='1';
+      if(b.dataset.p==='week')delete n.days;go('jobs',n)});
     const active=Object.keys(q).length;
     $('#jobSummary').innerHTML=`<span><b>${fmt(d.total)}</b> jobs${q.q?` for “${esc(q.q)}”`:''}${q.city?` in ${esc(q.city)}`:''}</span>`;
     $('#jobClear').innerHTML=active?'<button class="linkbtn" id="clearJobs">Clear all filters</button>':'';
@@ -1114,8 +1138,8 @@ function loadJobs(q,more){jstate=q;joff=more?joff+30:0;
       const facts=[['Hours',r.hours],['Schedule',r.schedule],['Experience',r.experience],['Education',r.education],
         ['Openings',r.openings],['Starts',r.starts?dateText(r.starts):''],['Language',r.language],['Benefits',r.benefits]].filter(([,v])=>v);
       return `<article class="job"><div><h3>${esc(r.title)}</h3><div class="who">${esc([r.employer,place].filter(Boolean).join(' · '))}</div>
-        ${r.salary?`<div class="pay"><span class="sr">Pay: </span>${esc(r.salary)}</div>`:'<div class="pay none">Pay not listed</div>'}
-        <div class="tags">${r.type&&r.type!=='Not stated'?`<span class="tag">${esc(r.type)}</span>`:''}${r.mode&&r.mode!=='Not stated'?`<span class="tag ${r.mode!=='In person'?'remote':''}">${esc(r.mode)}</span>`:''}${r.category?`<span class="tag">${esc(r.category)}</span>`:''}</div>
+        ${r.salary?`<div class="pay"><span class="sr">Pay: </span>${esc(r.salary)}${r.pay_hour_min&&!/hour/.test(r.salary)?`<span class="hourly">about $${Number(r.pay_hour_min).toFixed(2).replace(/[.]00$/,'')} an hour</span>`:''}</div>`:'<div class="pay none">Pay not listed</div>'}
+        <div class="tags">${r.starter?'<span class="tag ok">Good first job</span>':''}${r.no_degree?'<span class="tag ok">No degree needed</span>':''}${r.type&&r.type!=='Not stated'?`<span class="tag">${esc(r.type)}</span>`:''}${r.mode&&r.mode!=='Not stated'?`<span class="tag ${r.mode!=='In person'?'remote':''}">${esc(r.mode)}</span>`:''}${r.category?`<span class="tag">${esc(r.category)}</span>`:''}</div>
         ${facts.length?`<dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>`:''}</div>
         <div class="side"><span class="when">${esc(ago(r.posted))}</span>${r.url?`<a class="btn ${r.url_kind==='search'?'btn-line':'btn-green'} btn-sm" href="${esc(r.url)}" target="_blank" rel="noopener">${r.url_kind==='search'?'Find on Job Bank':'View and apply'}</a>`:''}<span class="src">${esc(r.source)}</span></div></article>`}).join('');
     if(more)$('#jobList').insertAdjacentHTML('beforeend',out);else $('#jobList').innerHTML=out||'<div class="empty"><b>No jobs match.</b><br>Try fewer filters or a different word.</div>';

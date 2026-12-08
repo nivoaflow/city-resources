@@ -138,6 +138,12 @@ def looks_osm(text: str) -> bool:
     return bool(re.search(r"\b(Mo|Tu|We|Th|Fr|Sa|Su)\b", text or "")) and bool(re.search(r"\b\d\d:\d\d-\d\d:\d\d\b", text or ""))
 
 
+_NTH = r"(?:first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th|last)"
+_DAY = r"(?:mon|tue|wed|thu|fri|sat|sun)"
+IRREGULAR = re.compile(rf"(?i)\b{_NTH}(?:\s*(?:,|and|&|or)\s*{_NTH})*(?:\s+two)?\s+{_DAY}|\bevery\s+(?:other|second)\s+(?:week|{_DAY})"
+                       rf"|\balternat\w*\s+(?:week|{_DAY})|\bbi-?weekly\b|\bonce a month\b|\bmonthly\b|\b(?:each|every) month\b")
+
+
 @lru_cache(maxsize=20000)
 def parse_hours(text: str | None) -> dict:
     if not text or not text.strip():
@@ -149,6 +155,8 @@ def parse_hours(text: str | None) -> dict:
         if seg and seg not in segs:
             segs.append(seg)
     raw = "; ".join(segs)
+    if IRREGULAR.search(raw):  # 'first and third Saturday', 'every other Thursday': a weekly table would be wrong
+        return {"kind": "monthly", "week": {}, "note": raw}
     t = _norm(raw)
     if re.search(r"24\s*/\s*7|24 hours|24hrs|open 24|365 days", t) and not re.search(r"\d{1,2}(:\d\d)?\s*(am|pm)", t):
         return {"kind": "always", "week": {d: [["00:00", "24:00"]] for d in DAYS}, "note": _note(raw, [])}

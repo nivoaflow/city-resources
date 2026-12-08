@@ -178,6 +178,23 @@ def pay_fields(lo, hi, period):
     return P.pay_text(lo, hi, per), P.per_year(lo, hi, per)
 
 
+STARTER_EXP = {"no experience needed", "entry level", "up to 6 months", "7 months to 1 year", "less than 1 year",
+               "intern", "junior", "will train", "student", "internship"}
+NO_DEGREE_EDU = {"no diploma needed", "high school", "high school or equivalent", "secondary school",
+                 "secondary (high) school graduation certificate"}
+
+
+def low_hour(salary):
+    """the lowest pay a posting states, as an hourly figure (40 hours a week): '$55,000 to $65,000 a year' -> 26.44"""
+    got = P.pay_from_text("Pay " + str(salary)) if salary else None
+    if not got:
+        return None
+    lo, hi, per = got
+    v = lo or hi
+    per_hour = {"hour": 1, "day": 1 / 8, "week": 1 / 40, "two weeks": 1 / 80, "month": 12 / 2080, "year": 1 / 2080}.get(per)
+    return round(v * per_hour, 2) if v and per_hour else None
+
+
 def has(con, t):
     return con.execute("select 1 from sqlite_master where name=?", (t,)).fetchone() is not None
 
@@ -325,6 +342,16 @@ def build(con, write: bool = True) -> pd.DataFrame:
     df["province_name"] = df["province"].map(PROVINCE_NAMES)
     df["mode"] = df["mode"].replace("", "Not stated")
     df["type"] = df["type"].replace("", "Not stated")
+    # for people starting out or starting over: what Job Bank and the boards say about experience and schooling
+    exp, edu, title = (df[c].fillna("").astype(str).str.strip().str.lower() for c in ("experience", "education", "title"))
+    senior = title.str.contains(r"\b(?:senior|sr\.?|lead|manager|director|principal|head of|chief|vp)\b")
+    df["starter"] = ((exp.isin(STARTER_EXP) | df["type"].eq("Internship / co-op") |
+                      title.str.contains(r"\b(?:entry[- ]level|junior|trainee|apprentice|student|summer|co-?op|intern(?:ship)?|"
+                                         r"no experience|will train)\b")) & ~senior).astype(int)
+    df["no_degree"] = edu.isin(NO_DEGREE_EDU).astype(int)
+    df["pay_hour_min"] = df["salary"].map(low_hour)
+    print(f"jobs for people starting out: {int(df.starter.sum())}; no degree needed: {int(df.no_degree.sum())}; "
+          f"hourly pay known: {int(df.pay_hour_min.notna().sum())}")
     if not write:
         return df
     df.to_sql("jobs", con, if_exists="replace", index_label="job_id")
