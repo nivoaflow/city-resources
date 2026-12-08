@@ -905,14 +905,17 @@ def api_eat(q):
     except (KeyError, TypeError, ValueError):
         la, lo = origin or (43.6532, -79.3832)  # Toronto City Hall when nothing is given
         s, n, w, e = la - 0.018, la + 0.018, lo - 0.025, lo + 0.025
-    rows = [dict(r) for r in db().execute("select * from food_places where latitude between ? and ? and longitude between ? and ?",
-                                          (s, n, w, e))]
+    text = (q.get("q") or "").strip().lower()
+    # a name or cuisine search looks across the whole city (nearest the map's centre first); otherwise the map's box
+    rows = [dict(r) for r in (db().execute("select * from food_places") if text else
+                              db().execute("select * from food_places where latitude between ? and ? and longitude between ? and ?",
+                                           (s, n, w, e)))]
     kind = q.get("kind") or ""
     if kind in EAT_KINDS:
         rows = [r for r in rows if r["kind"] in EAT_KINDS[kind]]
-    text = (q.get("q") or "").strip().lower()
     if text:
-        rows = [r for r in rows if text in (r["name"] or "").lower() or text in (r["cuisine"] or "").lower()]
+        words = text.split()
+        rows = [r for r in rows if all(wd in f"{r['name'] or ''} {r['cuisine'] or ''}".lower() for wd in words)]
     now = now_toronto()
     t, today = now.strftime("%H:%M"), DAYS[now.weekday()]
     to_h = lambda x: int(x[:2]) + int(x[3:5]) / 60
@@ -924,11 +927,16 @@ def api_eat(q):
         r["closes"] = next((b for a, b in (spans or []) if a <= t < b), None)
         r["opens"] = next((a for a, b in (spans or []) if a > t), None)
         r["km"] = round(km(origin, (r["latitude"], r["longitude"])), 2) if origin else None
+        # the whole week, Monday first, for the "Hours this week" list
+        r["week"] = ([[d, [[a, b] for a, b in sched["week"].get(d, [])]] for d in DAYS]
+                     if sched["kind"] in ("weekly", "always") else None)
     if q.get("open") == "1":
         rows = [r for r in rows if r["open_now"]]
     centre = origin or ((s + n) / 2, (w + e) / 2)
     rows.sort(key=lambda r: km(centre, (r["latitude"], r["longitude"])))
-    return {"places": rows[:400], "total": len(rows), "with_hours": sum(1 for r in rows if r["hours"]),
+    # every place found is sent: the list (in pages) and the map show the same places
+    return {"places": rows[:2500], "total": len(rows), "with_hours": sum(1 for r in rows if r["hours"]),
+            "searched_city": bool(text), "today": today,
             "origin": origin, "now": now.strftime("%H:%M"), "now_h": round(now.hour + now.minute / 60, 2)}
 
 

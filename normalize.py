@@ -2212,6 +2212,49 @@ NOT_EATERY = re.compile(r"(?i)\b(?:shoppers drug mart|drug ?mart|pharma\w*|rexal
                         r"walmart|dollarama|giant tiger|costco|real canadian|t ?& ?t supermarket|longo'?s|farm boy|whole foods|"
                         r"circle k|7-?eleven|mac'?s|petro-?canada|esso|ultramar|husky|variety|convenience|supermarket|"
                         r"grocery|groceries|the beer store|lcbo|wine rack|smoke shop|tobacco|metro inc|metro store|nutrition)\b")
+# cuisines a place's name or its OpenStreetMap cuisine tag points to ("Sushi Kaji" and cuisine=sushi are Japanese)
+CUISINES = [
+    ("japanese", r"japan|sushi|ramen|izakaya|udon|soba|teriyaki|tonkatsu|katsu|yakitori|bento|omakase|donburi|onigiri|tempura|matcha"),
+    ("chinese", r"chinese|dim ?sum|dumpling|szechuan|sichuan|hunan|cantonese|hot ?pot|wonton|congee|shanghai|peking|xi'?an|lanzhou|bbq house"),
+    ("korean", r"korea|bibimbap|bulgogi|kbbq|tofu house|pocha|seoul|tteok"),
+    ("vietnamese", r"vietnam|\bpho\b|banh ?mi|saigon|hanoi|bun bo"),
+    ("thai", r"\bthai|bangkok|pad thai|siam"),
+    ("indian", r"india|tandoor|curry|biryani|dosa|masala|punjab|bombay|delhi|mumbai|chaat|tiffin|sweets? (?:and|&) restaurant"),
+    ("pakistani", r"pakistan|karahi|nihari|lahore|karachi"),
+    ("sri lankan", r"sri lanka|lankan|kothu|hoppers"),
+    ("filipino", r"filipin|lechon|manila|pinoy|kamayan"),
+    ("middle eastern", r"shawarma|falafel|kebab|kabob|lebanese|persian|iranian|syrian|turkish|manakish|man'?oushe|mezze"),
+    ("greek", r"greek|souvlaki|gyro|taverna"),
+    ("italian", r"italian|trattoria|osteria|ristorante|pasta|pizzeria|gelato"),
+    ("pizza", r"pizz"),
+    ("mexican", r"mexic|taco|taqueria|burrito|cantina|quesadilla"),
+    ("latin american", r"latin|salvador|pupusa|colombian|peruvian|venezuelan|arepa|brazil"),
+    ("caribbean", r"caribbean|jamaica|jerk|roti|trinidad|guyan|island"),
+    ("ethiopian", r"ethiopia|eritrea|injera|habesha"),
+    ("african", r"africa|nigeria|ghana|somali|jollof|suya"),
+    ("portuguese", r"portugu|churrasq|piri|frango"),
+    ("burger", r"burger"),
+    ("chicken", r"chicken|wings?\b|fried chick"),
+    ("seafood", r"seafood|fish|oyster|lobster|crab"),
+    ("bakery", r"baker|patisserie|boulanger|pastr|croissant|bagel"),
+    ("coffee", r"coffee|espresso|caf[eé]\b|roaster"),
+    ("dessert", r"dessert|ice cream|gelato|bubble tea|boba|donut|doughnut|cake"),
+    ("vegetarian", r"vegan|vegetarian|plant[- ]based"),
+    ("halal", r"halal"),
+]
+CUISINE_RE = [(c, re.compile(rf"(?i){pat}")) for c, pat in CUISINES]
+
+
+def cuisines_of(name, tag):
+    """the cuisines a place is: its OpenStreetMap tag (sushi;ramen) and what its name says, in plain words"""
+    found = [t.strip().replace("_", " ") for t in str(tag or "").split(";") if t.strip()]
+    text = f"{name or ''} {tag or ''}".replace("_", " ")
+    for c, rx in CUISINE_RE:
+        if rx.search(text) and c not in found:
+            found.append(c)
+    return ", ".join(dict.fromkeys(found)) or None
+
+
 FOOD_KIND = {"restaurant": "Restaurant", "fast_food": "Take-out", "cafe": "Café", "bar": "Bar", "pub": "Pub",
              "ice_cream": "Ice cream", "food_court": "Food court", "biergarten": "Bar"}
 FOOD_LICENCE_KIND = {"EATING OR DRINKING ESTABLISHMENT": "Restaurant, café or bar",
@@ -2290,7 +2333,7 @@ def build_food_places(con):
         hours = o.opening_hours if o is not None and filled(o.opening_hours) else None
         out.append(dict(
             food_id=r.estId, name=TD_name(r.estName), kind=FOOD_KIND.get(o.kind) if o is not None else FOOD_LICENCE_KIND.get(l["category"]),
-            cuisine=(o.cuisine.replace("_", " ").replace(";", ", ") if o is not None and filled(o.cuisine) else None),
+            cuisine=cuisines_of(r.estName, o.cuisine if o is not None and filled(o.cuisine) else None),
             address=TD_street(r.street, r.postal_code), postal_code=r.postal_code, phone=r.phone if filled(r.phone) else (o.phone if o is not None else None),
             latitude=round(r.lat, 6), longitude=round(r.lon, 6), hours=hours,
             hours_source="OpenStreetMap (community-mapped, verify)" if hours else None,

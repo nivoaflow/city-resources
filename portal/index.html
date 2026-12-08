@@ -146,6 +146,14 @@ main{min-height:60vh;padding-bottom:72px}
 input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel],input[type=date],select.box,textarea{background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;padding:11px 14px;font-size:15.5px;width:100%;min-width:0}
 input:focus,select:focus,textarea:focus{outline:2px solid transparent;border-color:var(--brand);box-shadow:var(--focus)}
 input::placeholder{color:var(--ink-5)}
+/* one look for every dropdown: the same box as the text fields, with a plum chevron (the sentence's own slots override this) */
+select{appearance:none;-webkit-appearance:none;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234A1D57' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center/16px;
+  border:1px solid var(--line-strong);border-radius:10px;padding:0 40px 0 14px;height:44px;font:inherit;font-size:15.5px;font-weight:500;color:var(--ink);width:100%;min-width:0;cursor:pointer}
+select:hover{border-color:var(--ink-4)} select.box{height:44px;padding:0 40px 0 14px}
+input[type=checkbox],input[type=radio]{accent-color:var(--brand);width:18px;height:18px;flex:none;margin:0}
+/* in a filter bar every control is 44 px tall, so the boxes and the buttons line up */
+.cbar .btn,.bar .btn,.searchbox .btn{height:44px;padding-top:0;padding-bottom:0}
+.cbar .chk{gap:10px;font-weight:600;color:var(--ink-2)}
 
 /* ---- sentence search ---- */
 .sentence{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--surface);border:1px solid var(--line-strong);border-radius:18px;padding:22px 22px 22px 30px}
@@ -390,6 +398,18 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
 .insp.ok{background:var(--ok-wash);color:var(--ok)} .insp.cond{background:var(--amber-wash);color:var(--amber)} .insp.closed{background:var(--red-wash);color:var(--red)}
 .eat .links{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:14.5px;font-weight:700}
 .zoomin{padding:14px 16px;border:1px dashed var(--line-strong);border-radius:14px;color:var(--ink-3)}
+.eat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:start}
+.eat .eat-side{text-align:right} .eat .insp{margin-top:2px}
+.eat .eatwk,.eat .links{grid-column:1/-1}
+.eatwk{margin-top:8px;font-size:14.5px} .eatwk summary{cursor:pointer;font-weight:700;color:var(--brand)}
+.eatwk dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 18px;margin:8px 0 4px}
+.eatwk dl div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line-soft)}
+.eatwk dt{color:var(--ink-3);margin:0} .eatwk dd{margin:0;text-align:right;color:var(--ink)}
+.eatwk dl div.today dt,.eatwk dl div.today dd{font-weight:800;color:var(--brand)}
+.pager{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0 4px}
+.pager .pg{min-width:40px;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);font:inherit;font-size:14.5px;font-weight:700;color:var(--ink-2);cursor:pointer}
+.pager .pg:hover:not([disabled]){border-color:var(--brand);color:var(--brand)} .pager .pg.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.pager .pg[disabled]{opacity:.45;cursor:default} .pager .gap{color:var(--ink-4);padding:0 2px} .pager .pginfo{margin-left:auto;font-size:13.5px;color:var(--ink-4)}
 .qsum{display:none} .safety .sh{display:none} .quick{display:none}
 
 /* ---- smaller screens ---- */
@@ -587,7 +607,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
     <label class="chk"><input type="checkbox" name="open" value="1"> Open now</label>
   </form>
   <div class="clay">
-    <div><div class="summary"><span id="eatSummary"></span></div><div class="list" id="eatList"></div></div>
+    <div><div class="summary"><span id="eatSummary"></span></div><div class="list" id="eatList"></div><div id="eatPager"></div></div>
     <div class="cmap"><div id="emap" aria-label="Map of places to eat"></div></div>
   </div>
   <div class="cnote" id="eatNote"><details class="more-text"><summary>Where this comes from</summary>
@@ -1308,7 +1328,9 @@ function careMap(d){if(typeof L==='undefined')return;
   if(d.origin){L.marker(d.origin,{icon:L.divIcon({className:'',html:'<div class="mk me"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(CLAYER);pts.push(d.origin)}
   setTimeout(()=>{CMAP.invalidateSize();if(pts.length)CMAP.fitBounds(pts,{padding:[30,30],maxZoom:13});else CMAP.setView([43.70,-79.40],10)},30)}
 /* ---------- places to eat (a map of DineSafe premises; not help listings) ---------- */
-let EMAP=null,ELAYER=null,eatTimer=0,eatSeq=0;
+let EMAP=null,ELAYER=null,eatTimer=0,eatSeq=0,EAT={places:[],page:0,now:0,d:null},EMARK={},eatFit=false;
+const EAT_PAGE=10;
+const DAYNAME={mon:'Monday',tue:'Tuesday',wed:'Wednesday',thu:'Thursday',fri:'Friday',sat:'Saturday',sun:'Sunday'};
 const t12=x=>{if(x==null)return'';const h=typeof x==='string'?(+x.slice(0,2))+(+x.slice(3,5))/60:x;const H=Math.floor(h)%24,M=Math.round((h-Math.floor(h))*60);
   return (H===0?12:H>12?H-12:H)+(M?':'+String(M).padStart(2,'0'):'')+(H<12?' am':' pm')};
 function eatStrip(p,now){if(!p.today)return'';const a=6,b=24,pct=h=>((Math.min(Math.max(h,a),b)-a)/(b-a)*100).toFixed(2)+'%';
@@ -1320,16 +1342,22 @@ function eatState(p,now){if(p.today==null)return'<span class="tstate none">Hours
     return `<span class="tstate ${soon?'soon':'ok'}">${soon?'Closes soon':'Open now'}${p.closes?' · until '+t12(p.closes):''}</span>`}
   if(!p.today.length)return'<span class="tstate shut">Closed today</span>';
   return `<span class="tstate shut">Closed now${p.opens?' · opens at '+t12(p.opens):''}</span>`}
+function eatWeek(p,today){if(!p.week)return'';
+  const span=([a,b])=>a==='00:00'&&(b==='24:00'||b==='23:59')?'Open 24 hours':`${t12(a)} – ${t12(b==='24:00'?'00:00':b)}`;
+  return `<details class="eatwk"><summary>Hours this week</summary><dl>${p.week.map(([d,sp])=>`<div class="${d===today?'today':''}"><dt>${DAYNAME[d]}</dt><dd>${sp.length?sp.map(span).join(', '):'Closed'}</dd></div>`).join('')}</dl>
+    <p class="small muted">From OpenStreetMap, mapped by volunteers. Call to check before you go.</p></details>`}
 const inspDate=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'})}catch(e){return d}};
 function inspBadge(p){const s=p.inspection_status||'';const when=p.inspection_date?' · '+inspDate(p.inspection_date):'';
   if(/^closed/i.test(s))return`<span class="insp closed">Closed by Public Health${when}</span>`;
   if(/conditional/i.test(s))return`<span class="insp cond">Conditional pass${when}</span>`;
   return`<span class="insp ok">Passed inspection${when}</span>`}
-function eatCard(p,now){const dir=dirURL({address:p.address,latitude:p.latitude,longitude:p.longitude});
-  const meta=[p.kind,p.cuisine?p.cuisine.replace(/^./,c=>c.toUpperCase()):''].filter(Boolean).join(' · ');
-  return `<article class="er eat" id="eat-${esc(p.food_id)}" data-id="${esc(p.food_id)}"><h3>${esc(p.name)}</h3>
+const cap=t=>String(t||'').replace(/(^|, )(\w)/g,(m,a,b)=>a+b.toUpperCase());
+function eatCard(p,now,today){const dir=dirURL({address:p.address,latitude:p.latitude,longitude:p.longitude});
+  const meta=[p.kind,p.cuisine?cap(p.cuisine):''].filter(Boolean).join(' · ');
+  return `<article class="er eat" id="eat-${esc(p.food_id)}" data-id="${esc(p.food_id)}"><div class="eat-main"><h3>${esc(p.name)}</h3>
     <div class="meta2">${esc(meta)}</div><div class="where">${esc(p.address||'')}${p.km!=null?` · ${p.km} km`:''}</div>
-    ${eatStrip(p,now)}${eatState(p,now)}<div>${inspBadge(p)}</div>
+    ${eatStrip(p,now)}${eatState(p,now)}</div><div class="eat-side">${inspBadge(p)}</div>
+    ${eatWeek(p,today)}
     <div class="links">${p.phone?`<a href="tel:${tel(p.phone)}">Call ${esc(phoneText(p.phone))}</a>`:''}${dir?`<a href="${dir}" target="_blank" rel="noopener">Directions</a>`:''}${p.website?`<a href="${esc(p.website)}" target="_blank" rel="noopener">Website</a>`:''}</div></article>`}
 function eatFilters(){const f=$('#eatForm'),q={};if(f.q.value.trim())q.q=f.q.value.trim();if(f.kind.value)q.kind=f.kind.value;if(f.open.checked)q.open='1';return q}
 function eatQuery(){const f=$('#eatForm'),q=eatFilters();const near=f.near.value.trim();
@@ -1339,33 +1367,47 @@ async function loadEat(q){const f=$('#eatForm');
     f.onsubmit=e=>{e.preventDefault();go('eat',eatQuery())};
     f.kind.onchange=f.open.onchange=()=>go('eat',eatQuery());
     f.q.onchange=f.near.onchange=()=>go('eat',eatQuery());
-    $('#eatLoc').onclick=()=>locate($('#eatLoc'),()=>{f.near.value='my location';go('eat',eatQuery())})}
+    $('#eatLoc').onclick=()=>locate($('#eatLoc'),()=>{f.near.value='my location';go('eat',eatQuery())});
+    $('#eatPager').addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(!b)return;eatPage(+b.dataset.pg,true)})}
   f.q.value=q.q||'';f.kind.value=q.kind||'';f.open.checked=q.open==='1';
   f.near.value=q.near||(q.lat?'my location':'');
   if(typeof L!=='undefined'&&!EMAP){EMAP=L.map('emap',{zoomControl:true,scrollWheelZoom:false,preferCanvas:true});
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© OpenStreetMap contributors'}).addTo(EMAP);
     ELAYER=L.layerGroup().addTo(EMAP);
-    EMAP.on('moveend',()=>{clearTimeout(eatTimer);eatTimer=setTimeout(eatArea,250)});
+    EMAP.on('moveend',()=>{if(eatFit){eatFit=false;return}if(eatFilters().q)return;clearTimeout(eatTimer);eatTimer=setTimeout(eatArea,250)});
     $('#eatList').addEventListener('mouseover',e=>{const c=e.target.closest('.eat');if(c)eatFlash(c.dataset.id)})}
   let d;try{d=await api('/api/eat',q)}catch(e){$('#eatList').innerHTML='<p class="muted">Places could not be loaded. Try again in a minute.</p>';return}
+  if(q.q){eatRender(d);if(EMAP&&d.places.length){const pts=d.places.slice(0,40).map(p=>[p.latitude,p.longitude]);if(d.origin)pts.push(d.origin);
+      setTimeout(()=>{EMAP.invalidateSize();eatFit=true;EMAP.fitBounds(pts,{padding:[30,30],maxZoom:16})},30)}return}
   const centre=d.origin||(d.places[0]?[d.places[0].latitude,d.places[0].longitude]:[43.6532,-79.3832]);
-  if(EMAP){setTimeout(()=>{EMAP.invalidateSize();EMAP.setView(centre,15)},30)}else eatRender(d)}
+  if(EMAP){setTimeout(()=>{EMAP.invalidateSize();EMAP.setView(centre,16)},30)}else eatRender(d)}
 async function eatArea(){if(!EMAP||parse().path!=='eat')return;const seq=++eatSeq;
-  if(EMAP.getZoom()<14){ELAYER.clearLayers();$('#eatSummary').textContent='';$('#eatList').innerHTML='<p class="zoomin">Zoom in on the map to see the places to eat there.</p>';return}
+  if(EMAP.getZoom()<14){ELAYER.clearLayers();$('#eatSummary').textContent='';$('#eatPager').innerHTML='';$('#eatList').innerHTML='<p class="zoomin">Zoom in on the map to see the places to eat there.</p>';return}
   const b=EMAP.getBounds(),q=Object.assign(eatQuery(),{s:b.getSouth().toFixed(5),w:b.getWest().toFixed(5),n:b.getNorth().toFixed(5),e:b.getEast().toFixed(5)});
   let d;try{d=await api('/api/eat',q)}catch(e){return}
   if(seq===eatSeq)eatRender(d)}
-function eatRender(d){const now=d.now_h;
-  $('#eatSummary').innerHTML=`${fmt(d.total)} places to eat in this part of the map${d.total>d.places.length?`, the ${fmt(d.places.length)} nearest the centre shown`:''} · hours known for ${fmt(d.with_hours)}`;
-  const shown=d.places.slice(0,80);
-  $('#eatList').innerHTML=shown.length?shown.map(p=>eatCard(p,now)).join('')+(d.places.length>shown.length?`<p class="muted small">Move or zoom the map to see the rest.</p>`:''):'<p class="muted">No places match here. Try another name or kind, or move the map.</p>';
-  if(!ELAYER)return;ELAYER.clearLayers();
-  d.places.forEach(p=>{const col=/^closed/i.test(p.inspection_status||'')?'#A12A1E':p.open_now?'#1E7A4C':p.today==null?'#9C83A8':'#A49CA9';
-    const m=L.circleMarker([p.latitude,p.longitude],{radius:6,weight:1.5,color:'#fff',fillColor:col,fillOpacity:.95});
-    m.bindTooltip(esc(p.name)+(p.open_now?' · open now':''));m.on('click',()=>{const c=$('#eat-'+CSS.escape(p.food_id));if(c){c.scrollIntoView({behavior:'smooth',block:'center'});eatFlash(p.food_id)}});
-    ELAYER.addLayer(m)});
-  if(d.origin)L.circleMarker(d.origin,{radius:7,weight:3,color:'#fff',fillColor:'#4A1D57',fillOpacity:1}).addTo(ELAYER)}
-function eatFlash(id){$$('.eat.hl').forEach(c=>c.classList.remove('hl'));const c=$('#eat-'+CSS.escape(id));if(c)c.classList.add('hl')}
+function eatRender(d){EAT={places:d.places,page:0,now:d.now_h,d};
+  const where=d.searched_city?`in Toronto for “${esc(eatFilters().q)}”, nearest first`:'in this part of the map, nearest the centre first';
+  $('#eatSummary').innerHTML=`${fmt(d.total)} places to eat ${where} · hours known for ${fmt(d.with_hours)}`;
+  if(ELAYER){ELAYER.clearLayers();EMARK={};
+    d.places.forEach((p,i)=>{const col=/^closed/i.test(p.inspection_status||'')?'#A12A1E':p.open_now?'#1E7A4C':p.today==null?'#9C83A8':'#A49CA9';
+      const m=L.circleMarker([p.latitude,p.longitude],{radius:6,weight:1.5,color:'#fff',fillColor:col,fillOpacity:.95});
+      m.bindTooltip(esc(p.name)+(p.open_now?' · open now':''));
+      m.on('click',()=>{eatPage(Math.floor(i/EAT_PAGE),false);const c=$('#eat-'+CSS.escape(p.food_id));if(c){c.scrollIntoView({behavior:'smooth',block:'center'});eatFlash(p.food_id)}});
+      ELAYER.addLayer(m);EMARK[p.food_id]=m});
+    if(d.origin)L.circleMarker(d.origin,{radius:7,weight:3,color:'#fff',fillColor:'#4A1D57',fillOpacity:1}).addTo(ELAYER)}
+  eatPage(0,false)}
+function eatPage(n,scroll){const P=EAT.places,pages=Math.max(1,Math.ceil(P.length/EAT_PAGE));n=Math.min(Math.max(0,n),pages-1);EAT.page=n;
+  const part=P.slice(n*EAT_PAGE,(n+1)*EAT_PAGE);
+  $('#eatList').innerHTML=part.length?part.map(p=>eatCard(p,EAT.now,EAT.d&&EAT.d.today)).join(''):'<p class="muted">No places match here. Try another name or kind, or move the map.</p>';
+  const btn=(pg,label,dis,cur)=>`<button type="button" class="pg${cur?' on':''}" data-pg="${pg}"${dis?' disabled':''}${cur?' aria-current="page"':''}>${label}</button>`;
+  let nums=[];for(let i=0;i<pages;i++){if(i===0||i===pages-1||Math.abs(i-n)<=1)nums.push(i);else if(nums[nums.length-1]!=='…')nums.push('…')}
+  $('#eatPager').innerHTML=pages>1?`<nav class="pager" aria-label="Pages">${btn(n-1,'‹ Previous',n===0)}${nums.map(i=>i==='…'?'<span class="gap">…</span>':btn(i,i+1,false,i===n)).join('')}${btn(n+1,'Next ›',n===pages-1)}
+    <span class="pginfo">${fmt(n*EAT_PAGE+1)}–${fmt(Math.min(P.length,(n+1)*EAT_PAGE))} of ${fmt(P.length)}</span></nav>`:'';
+  if(EMAP)Object.entries(EMARK).forEach(([id,m])=>{const on=part.some(p=>p.food_id===id);m.setRadius(on?7:5);m.setStyle({weight:on?2.5:1})});
+  if(scroll)$('#eatSummary').scrollIntoView({behavior:'smooth',block:'start'})}
+function eatFlash(id){$$('.eat.hl').forEach(c=>c.classList.remove('hl'));const c=$('#eat-'+CSS.escape(id));if(c)c.classList.add('hl');
+  const m=EMARK[id];if(m){m.bringToFront();m.openTooltip()}}
 function erFlash(id){$$('.er.hl').forEach(c=>c.classList.remove('hl'));const c=$('#er-'+CSS.escape(id));if(c)c.classList.add('hl');
   $$('#cmap .mk.on').forEach(m=>m.classList.remove('on'));const m=document.querySelector(`#cmap .mk[data-er="${CSS.escape(id)}"]`);if(m)m.classList.add('on')}
 
