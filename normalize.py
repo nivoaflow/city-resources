@@ -426,6 +426,16 @@ def source_conflicts(group, kept):
     return json.dumps(out) if out else None
 
 
+def hours_rank(r):
+    """how far a record's hours can be trusted: 3 recent published hours, 2 read off the organization's website by
+    a person, 1 pattern-matched off a website or OpenStreetMap, 0 published hours more than two years old"""
+    src = r.get("hours_source") or "source"
+    if src == "source":
+        year = str(r.get("last_updated") or "")[:4]
+        return 3 if not year.isdigit() or int(year) >= dt.date.today().year - 2 else 0
+    return 2 if src.startswith("agency website (read") else 1
+
+
 def dedupe(df):
     """Find the same organization or place listed more than once, by any source, and merge it into one listing.
 
@@ -436,6 +446,7 @@ def dedupe(df):
        programs there (same website, phone or leading name word) show on one card instead of as separate places.
     Records merged away get is_duplicate=1 and dup_group = the kept record's index."""
     df = df.copy()
+    df["hours_updated"] = None  # when merged hours come from another source than the kept record
     df["street_key"] = df.address.map(street_key)
     df["dup_group"] = df.index
     recs = df.to_dict("index")
@@ -486,11 +497,14 @@ def dedupe(df):
                     k[f] = v
                     if f == "latitude":
                         k["longitude"] = next(recs[i]["longitude"] for i in rest if present(recs[i].get("latitude")))
-        # hours: published hours beat hours read off a website; any hours beat none
+        # hours: recent published hours first, then hours read off the organization's own website (by a person,
+        # then by pattern), and published hours from an old list (2020's children's mental health list) only last;
+        # among equals, the most recently updated source
         hrs = [recs[i] for i in rs if filled(recs[i].get("hours"))]
         if hrs:
-            best = next((r for r in hrs if r.get("hours_source") == "source"), hrs[0])
+            best = max(hrs, key=lambda r: (hours_rank(r), str(r.get("last_updated") or "")))
             k["hours"], k["hours_source"] = best["hours"], best.get("hours_source")
+            k["hours_updated"] = best.get("last_updated") if (best.get("hours_source") or "source") == "source" else None
             same = {re.sub(r"\W+", " ", str(recs[i]["name"]).lower()).strip() for i in rs}
             sessions = list(dict.fromkeys(r["hours"].strip() for r in hrs if r["source_id"] == best["source_id"]))
             if len(same) == 1 and len(sessions) > 1:  # one program listed once per session: keep every session's times

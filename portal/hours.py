@@ -112,6 +112,8 @@ def _range(text: str):
     h2, m2 = _to24(hb, mb, rb) if hb <= 12 else (hb, mb)
     if (h2, m2) == (0, 0):
         h2, m2 = 24, 0
+    if h1 == 0 and ra == "am" and ha == 12 and 13 <= h2 < 23:
+        h1 = 12                             # "12:30 a.m. to 8:30 p.m." is a typo for 12:30 pm, not a 20-hour day
     if (h2, m2) <= (h1, m1) and not (h1 >= 15 and h2 <= 6):  # overnight ranges (e.g. 6pm-2am) are allowed
         return None
     return [f"{h1:02d}:{m1:02d}", f"{h2:02d}:{m2:02d}"]

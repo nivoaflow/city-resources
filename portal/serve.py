@@ -32,7 +32,7 @@ SERVICE_COLS = ("service_id, name, program, need, also_needs, address, city, pos
                 "website_status, has_availability, available_units, location_id, merged_sources, street_key, is_toronto, "
                 "description_source, application_source, neighbourhood, ward, near_station, near_stop, "
                 "charity_bn, charity_name, charity_category, charity_programs, charity_year, forms, conflicts, history_key, "
-                "site_checked, site_note")
+                "site_checked, site_note, hours_updated")
 _local = threading.local()
 _addr_index = None
 _addr_lock = threading.Lock()
@@ -213,7 +213,22 @@ def now_toronto():
         return __import__("datetime").datetime.now()
 
 
-def open_now(hours, now):
+STALE_YEARS = 2  # hours a source published longer ago than this are shown, but not trusted for "open now"
+
+
+def hours_schedule(r):
+    """the parsed hours, marked 'stale' (with the year) when they come from an old list rather than a recent
+    source, the organization's website or OpenStreetMap"""
+    sched = parse_hours(r.get("hours"))
+    year = str(r.get("hours_updated") or r.get("last_updated") or "")[:4]
+    if sched["kind"] in ("weekly", "always", "monthly") and (r.get("hours_source") or "source") == "source" and year.isdigit()             and int(year) <= now_toronto().year - STALE_YEARS:
+        sched = dict(sched, kind="stale", shape=sched["kind"], year=int(year))
+    return sched
+
+
+def open_now(hours, now, row=None):
+    if row is not None and hours_schedule(row)["kind"] == "stale":
+        return False
     sched = parse_hours(hours)
     if sched["kind"] not in ("weekly", "always"):
         return False
@@ -410,7 +425,7 @@ def api_services(q):
         rows = [r for r in rows if r.get("hours")]
     if q.get("open") == "1":
         now = now_toronto()
-        rows = [r for r in rows if open_now(r["hours"], now)]
+        rows = [r for r in rows if open_now(r["hours"], now, r)]
     if q.get("free") == "1":
         rows = [r for r in rows if re.search(r"(?i)\bfree\b|no cost|no fee", " ".join(str(r.get(k) or "") for k in ("cost", "program", "eligibility")))]
     origin = locate(q)
@@ -485,7 +500,7 @@ def api_services(q):
         if m not in matched[loc]:  # label the card by what matched (a newcomer job program), not the place's main listing
             card["need"] = matched[loc][0]["need"]
         card["eligibility"] = clean_eligibility(card.get("eligibility"))
-        card["schedule"] = parse_hours(card["hours"])
+        card["schedule"] = hours_schedule(card)
         card["website"] = fix_link(card["website"])
         mm = meta.get(card["source_id"], {})
         card["source_name"] = source_label(card["source_id"], mm)
@@ -710,7 +725,7 @@ def enrich(r):
     meta = source_meta().get(r["source_id"], {})
     r["eligibility"] = clean_eligibility(r.get("eligibility"))
     tidy_labels(r)
-    r["schedule"] = parse_hours(r["hours"])
+    r["schedule"] = hours_schedule(r)
     r["website"] = fix_link(r["website"])
     r["source_name"], r["source_url"] = source_label(r["source_id"], meta), meta.get("landing_url")
     return r
@@ -741,7 +756,8 @@ def api_service(q):
     if not r.get("hours"):
         h = next((x for x in here if x.get("hours")), None)
         if h:
-            r["hours"], r["hours_source"], r["schedule"] = h["hours"], h.get("hours_source"), parse_hours(h["hours"])
+            r["hours"], r["hours_source"] = h["hours"], h.get("hours_source")
+            r["schedule"] = hours_schedule(r)
     elsewhere, related = [], []
     dom = domain(r["website"] or "")
     if dom and dom not in ("toronto.ca", "ontario.ca", "canada.ca", "google.com", "facebook.com", "navigi.ca"):
