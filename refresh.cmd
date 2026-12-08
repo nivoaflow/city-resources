@@ -53,6 +53,9 @@ goto end
 %PY% -I normalize.py >> %LOG% 2>&1
 call "%~dp0deploy\sync_to_server.cmd" >> %LOG% 2>&1
 
+rem copy what exists only on the server (wait history, what people sent) to data\server_backup, 14 days kept
+%PY% -I backup_server.py >> %LOG% 2>&1
+
 goto end
 
 

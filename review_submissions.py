@@ -129,18 +129,26 @@ def feedback():
         print(f"  {t['no']:3} {t['yes']:4}  {t['name']}  #/service/{t['id']}  last answer {t['last'][:10]}")
 
 
-def purge(items=None, now=None):
+def purge(items=None, now=None, folder=None):
     """the retention promised in the privacy notice: contact details of decided submissions are removed after 180 days,
     rejected and reverted submissions are deleted after 180 days, 'Suggest an update' notes after 365 days.
     Runs where the files are written (the server does it every day); the files are read and rewritten under the
-    same lock the site holds while saving a new one, so nothing sent at that moment is lost."""
+    same lock the site holds while saving a new one, so nothing sent at that moment is lost.
+    folder: apply the same schedule to a copy of the files kept elsewhere (the PC's nightly backups)."""
     import json
     now = now or dt.datetime.now()
     def decided(x):  # "approved 2026-12-07T14:00:00" / "rejected 2026-12-07T14:00:00: reason"
         parts = str(x.get("review") or "").split(" ", 2)
         return dt.datetime.fromisoformat(parts[1].rstrip(":")) if len(parts) > 1 else None
+    if folder is not None:  # a backup copy: the same rules, on that folder's files
+        sub_file, sfile = Path(folder) / "submissions.jsonl", Path(folder) / "suggestions.jsonl"
+        load = lambda: [json.loads(x) for x in sub_file.read_text(encoding="utf-8").splitlines() if x.strip()] if sub_file.exists() else []
+        def save(rows):
+            sub_file.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows), encoding="utf-8")
+    else:
+        sub_file, sfile, load, save = SUB.FILE, ROOT / "data" / "suggestions.jsonl", SUB.load, SUB.save_all
     with SUB._lock:
-        items = SUB.load() if items is None else items
+        items = load() if items is None else items
         keep, scrubbed, dropped = [], 0, 0
         for x in items:
             when = decided(x) if x["status"] != "pending" else None
@@ -152,9 +160,8 @@ def purge(items=None, now=None):
                 x["fields"] = {k: v for k, v in x["fields"].items() if not k.startswith("contact_")}
                 scrubbed += 1
             keep.append(x)
-        if items or SUB.FILE.exists():
-            SUB.save_all(keep)
-        sfile = ROOT / "data" / "suggestions.jsonl"
+        if (scrubbed or dropped) and (items or sub_file.exists()):
+            save(keep)
         n_s = 0
         if sfile.exists():
             rows = [json.loads(l) for l in sfile.read_text(encoding="utf-8").splitlines() if l.strip()]
