@@ -2208,6 +2208,127 @@ def build_gap_claims(con, services, opps, cov, fresh):
     return df
 
 
+NOT_EATERY = re.compile(r"(?i)\b(?:shoppers drug mart|drug ?mart|pharma\w*|rexall|no frills|loblaws?|food basics|sobeys|freshco|"
+                        r"walmart|dollarama|giant tiger|costco|real canadian|t ?& ?t supermarket|longo'?s|farm boy|whole foods|"
+                        r"circle k|7-?eleven|mac'?s|petro-?canada|esso|ultramar|husky|variety|convenience|supermarket|"
+                        r"grocery|groceries|the beer store|lcbo|wine rack|smoke shop|tobacco|metro inc|metro store|nutrition)\b")
+FOOD_KIND = {"restaurant": "Restaurant", "fast_food": "Take-out", "cafe": "Café", "bar": "Bar", "pub": "Pub",
+             "ice_cream": "Ice cream", "food_court": "Food court", "biergarten": "Bar"}
+FOOD_LICENCE_KIND = {"EATING OR DRINKING ESTABLISHMENT": "Restaurant, café or bar",
+                     "TAKE-OUT OR RETAIL FOOD ESTABLISHMENT": "Take-out or food shop"}
+
+
+def build_food_places(con):
+    """Places to eat: a separate map, not part of the help directory. Every food premises Toronto Public Health
+    inspects (DineSafe) that is a place people go to eat: it matches a restaurant, café, take-out, bar or pub in
+    OpenStreetMap, or holds an eating or take-out business licence (school, hospital and daycare kitchens drop out).
+    OpenStreetMap adds the kind, cuisine and opening hours; DineSafe gives the latest inspection."""
+    if not has(con, "raw_tor_dinesafe"):
+        return pd.DataFrame()
+    import math
+    ds = q(con, "select * from raw_tor_dinesafe").rename(columns={"estid": "estId", "estname": "estName", "inspectionstatus": "inspectionStatus",
+        "inspectiondate": "inspectionDate", "deficiencydesc": "deficiencyDesc", "outcomedesc": "OutcomeDesc"})
+    ds["inspectionDate"] = ds.inspectionDate.astype(str)
+    latest = ds.sort_values("inspectionDate").groupby("estId").tail(1).set_index("estId")
+    # findings in each place's latest inspection
+    last_date = latest.inspectionDate.to_dict()
+    found = ds[ds.apply(lambda r: r.inspectionDate == last_date.get(r.estId) and filled(r.deficiencyDesc), axis=1)]
+    n_found = found.groupby("estId").deficiencyDesc.nunique().to_dict()
+    crucial = found[found.severity.fillna("").str.startswith("C")].groupby("estId").size().to_dict()
+    places = latest.reset_index()
+    places["address"] = places.address.fillna("").str.replace(r"\s+None\b", "", regex=True).str.strip()
+    places["postal_code"] = places.address.str.extract(r"([A-Z]\d[A-Z] ?\d[A-Z]\d)\s*$", expand=False)
+    places["street"] = places.address.str.replace(r"\s*[A-Z]\d[A-Z] ?\d[A-Z]\d\s*$", "", regex=True).str.strip()
+    places["lat"], places["lon"] = pd.to_numeric(places.latitude, errors="coerce"), pd.to_numeric(places.longitude, errors="coerce")
+    places = places[places.lat.notna()]
+
+    words = lambda n: {w for w in re.findall(r"[a-z0-9]+", str(n).lower().replace("&", " and ")) if len(w) > 2
+                       and w not in ("the", "and", "restaurant", "cafe", "inc", "ltd", "limited", "toronto", "bar", "grill", "kitchen", "food", "foods")}
+    # OpenStreetMap places, in a grid of about 100 m cells for the distance search
+    osm = q(con, "select * from raw_osm_food") if has(con, "raw_osm_food") else pd.DataFrame()
+    cell = lambda la, lo: (int(la * 900), int(lo * 650))
+    grid = {}
+    for r in osm.itertuples():
+        grid.setdefault(cell(r.latitude, r.longitude), []).append(r)
+
+    def osm_match(r):
+        a, b = cell(r.lat, r.lon)
+        mine, best, best_s = words(r.estName), None, 0
+        for da in (-1, 0, 1):
+            for db in (-1, 0, 1):
+                for o in grid.get((a + da, b + db), []):
+                    d = math.hypot((o.latitude - r.lat) * 111_000, (o.longitude - r.lon) * 80_000)
+                    if d > 80:
+                        continue
+                    theirs = words(o.name)
+                    s = len(mine & theirs) / max(1, min(len(mine), len(theirs))) if mine and theirs else 0
+                    if s >= 0.5 and s - d / 1000 > best_s:
+                        best, best_s = o, s - d / 1000
+        return best
+
+    lic = q(con, "select * from raw_tor_food_licences") if has(con, "raw_tor_food_licences") else pd.DataFrame()
+    by_street = {}
+    for r in lic.to_dict("records"):
+        by_street.setdefault(street_key(r.get("licence_address_line_1") or ""), []).append(r)
+
+    def lic_match(r):
+        cands = by_street.get(street_key(r.street) or "-", [])
+        if not cands:
+            return None
+        mine = words(r.estName)
+        scored = [(len(mine & words(c.get("operating_name"))) / max(1, len(mine)), c) for c in cands]
+        s, c = max(scored, key=lambda x: x[0])
+        return c if s >= 0.5 or len(cands) == 1 else None
+
+    out = []
+    for r in places.itertuples():
+        o, l = osm_match(r), lic_match(r)
+        if o is None and l is None:
+            continue  # not a place people go to eat (institutional kitchens, groceries without a food licence)
+        if o is None and NOT_EATERY.search(str(r.estName)):
+            continue  # a drugstore, grocer, gas station or convenience store with a take-out food licence
+        hours = o.opening_hours if o is not None and filled(o.opening_hours) else None
+        out.append(dict(
+            food_id=r.estId, name=TD_name(r.estName), kind=FOOD_KIND.get(o.kind) if o is not None else FOOD_LICENCE_KIND.get(l["category"]),
+            cuisine=(o.cuisine.replace("_", " ").replace(";", ", ") if o is not None and filled(o.cuisine) else None),
+            address=TD_street(r.street, r.postal_code), postal_code=r.postal_code, phone=r.phone if filled(r.phone) else (o.phone if o is not None else None),
+            latitude=round(r.lat, 6), longitude=round(r.lon, 6), hours=hours,
+            hours_source="OpenStreetMap (community-mapped, verify)" if hours else None,
+            website=o.website if o is not None and filled(o.website) else None,
+            inspection_status=r.inspectionStatus, inspection_date=str(r.inspectionDate)[:10],
+            inspection_findings=int(n_found.get(r.estId, 0)), inspection_crucial=int(crucial.get(r.estId, 0)),
+            wheelchair=o.wheelchair if o is not None else None, takeaway=o.takeaway if o is not None else None,
+            halal=o.diet_halal if o is not None else None, vegetarian=o.diet_vegetarian if o is not None else None,
+            vegan=o.diet_vegan if o is not None else None,
+            licence=l["category"] if l is not None else None, osm_id=o.osm_id if o is not None else None))
+    df = pd.DataFrame(out)
+    # one place can have an old and a new DineSafe record (a new owner, a re-registration): keep the latest
+    # inspection of the same name within about 40 m
+    df["_k"] = df.name.str.lower().str.replace(r"[^a-z0-9]+", "", regex=True) + "|" + (df.latitude * 2500).round().astype(int).astype(str)         + "|" + (df.longitude * 1800).round().astype(int).astype(str)
+    before = len(df)
+    df = df.sort_values("inspection_date").drop_duplicates("_k", keep="last").drop(columns="_k")
+    print(f"places to eat: {before - len(df)} older records of the same place dropped")
+    df.to_sql("food_places", con, if_exists="replace", index=False)
+    con.execute("CREATE INDEX IF NOT EXISTS food_places_ll ON food_places(latitude, longitude)")
+    print(f"places to eat: {len(df)} of {len(places)} DineSafe premises; with hours {int(df.hours.notna().sum())}, "
+          f"cuisine {int(df.cuisine.notna().sum())}, matched to OpenStreetMap {int(df.osm_id.notna().sum())}")
+    return df
+
+
+def TD_street(a, pc):
+    import tidy as TD
+    if not isinstance(a, str) or not a:
+        return a
+    if sum(c.isupper() for c in a) > sum(c.islower() for c in a):  # '899 QUEEN ST E' -> '899 Queen St E'
+        a = a.title()
+    return TD.street(a, "Toronto", pc)[0]
+
+
+def TD_name(n):
+    import tidy as TD
+    return TD.name_case(n) if isinstance(n, str) else n
+
+
 def main():
     con = sqlite3.connect(DB)
     src = dict(con.execute("select source_id, publisher_last_updated from sources").fetchall())
@@ -2217,6 +2338,7 @@ def main():
     import build_jobs
     jobs = build_jobs.build(con)
     print(f"jobs table: {len(jobs)} postings")
+    build_food_places(con)
     fresh = build_freshness(con)
     cov = build_need_coverage(con, services, fresh, opps)
     claims = build_gap_claims(con, services, opps, cov, fresh)

@@ -889,7 +889,50 @@ def api_care(q):
     return r
 
 
-ROUTES = {"/api/care": api_care, "/api/names": api_names, "/api/topics": api_topics, "/api/service": api_service, "/api/jobs": api_jobs, "/api/services": api_services, "/api/needs": api_needs, "/api/opportunities": api_opportunities, "/api/stats": api_stats}
+EAT_KINDS = {"sit": ("Restaurant", "Restaurant, café or bar", "Pub", "Bar", "Food court"),
+             "take": ("Take-out", "Take-out or food shop"), "cafe": ("Café", "Ice cream")}
+
+
+def api_eat(q):
+    """Places to eat (food_places: DineSafe premises that are restaurants, cafés, take-outs, bars): a map, not
+    help listings. Those in the map's box (s, w, n, e), or within 2 km of a postal code or location; filter by kind,
+    open now, name or cuisine. Today's hours come back as spans for the today strip."""
+    if not db().execute("select 1 from sqlite_master where name='food_places'").fetchone():
+        return {"places": [], "total": 0}
+    origin = locate(q)
+    try:
+        s, w, n, e = (float(q[k]) for k in ("s", "w", "n", "e"))
+    except (KeyError, TypeError, ValueError):
+        la, lo = origin or (43.6532, -79.3832)  # Toronto City Hall when nothing is given
+        s, n, w, e = la - 0.018, la + 0.018, lo - 0.025, lo + 0.025
+    rows = [dict(r) for r in db().execute("select * from food_places where latitude between ? and ? and longitude between ? and ?",
+                                          (s, n, w, e))]
+    kind = q.get("kind") or ""
+    if kind in EAT_KINDS:
+        rows = [r for r in rows if r["kind"] in EAT_KINDS[kind]]
+    text = (q.get("q") or "").strip().lower()
+    if text:
+        rows = [r for r in rows if text in (r["name"] or "").lower() or text in (r["cuisine"] or "").lower()]
+    now = now_toronto()
+    t, today = now.strftime("%H:%M"), DAYS[now.weekday()]
+    to_h = lambda x: int(x[:2]) + int(x[3:5]) / 60
+    for r in rows:
+        sched = parse_hours(r["hours"]) if r["hours"] else {"kind": "none"}
+        spans = sched.get("week", {}).get(today, []) if sched["kind"] in ("weekly", "always") else None
+        r["today"] = [[to_h(a), min(24.0, to_h(b) if b > a else 24.0)] for a, b in spans] if spans is not None else None
+        r["open_now"] = open_now(r["hours"], now) if r["hours"] else None
+        r["closes"] = next((b for a, b in (spans or []) if a <= t < b), None)
+        r["opens"] = next((a for a, b in (spans or []) if a > t), None)
+        r["km"] = round(km(origin, (r["latitude"], r["longitude"])), 2) if origin else None
+    if q.get("open") == "1":
+        rows = [r for r in rows if r["open_now"]]
+    centre = origin or ((s + n) / 2, (w + e) / 2)
+    rows.sort(key=lambda r: km(centre, (r["latitude"], r["longitude"])))
+    return {"places": rows[:400], "total": len(rows), "with_hours": sum(1 for r in rows if r["hours"]),
+            "origin": origin, "now": now.strftime("%H:%M"), "now_h": round(now.hour + now.minute / 60, 2)}
+
+
+ROUTES = {"/api/eat": api_eat, "/api/care": api_care, "/api/names": api_names, "/api/topics": api_topics, "/api/service": api_service, "/api/jobs": api_jobs, "/api/services": api_services, "/api/needs": api_needs, "/api/opportunities": api_opportunities, "/api/stats": api_stats}
 STATIC = {"/": "index.html", "/index.html": "index.html"}
 
 

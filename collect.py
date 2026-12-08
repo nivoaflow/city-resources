@@ -1585,6 +1585,76 @@ def load_osm_hours():
                                         "OpenStreetMap contributors", "used only to add opening hours to listings")
 
 
+def load_tor_dinesafe():
+    """DineSafe: every food premises Toronto Public Health inspects (restaurants, take-outs, cafés, groceries, food
+    courts, institutions), one row per inspection finding; normalize.py keeps the latest inspection per place."""
+    df, info = load_toronto("tor_dinesafe", "dinesafe")
+    keep = [c for c in ("estId", "estName", "address", "phone", "inspectionStatus", "inspectionDate", "severity",
+                        "OutcomeDesc", "deficiencyDesc", "latitude", "longitude") if c in df.columns]
+    return df[keep], info
+
+
+def load_tor_food_licences():
+    """The City's business licences for eating or drinking establishments and take-out or retail food (active ones):
+    says what kind of place a DineSafe premises is."""
+    df, info = load_toronto("tor_food_licences", "municipal-licensing-and-standards-business-licences-and-permits",
+                            ["Business licences data"])
+    df = df[df["Category"].isin(["EATING OR DRINKING ESTABLISHMENT", "TAKE-OUT OR RETAIL FOOD ESTABLISHMENT"])]
+    df = df[df["Cancel Date"].fillna("").astype(str).str.strip() == ""]
+    keep = ["Category", "Licence No.", "Operating Name", "Business Phone", "Licence Address Line 1",
+            "Licence Address Line 2", "Ward", "Issued", "Endorsements"]
+    return df[[c for c in keep if c in df.columns]], info
+
+
+def load_osm_food():
+    """Restaurants, cafés, take-outs, bars, pubs, ice cream and food courts mapped in OpenStreetMap in Toronto
+    (community-mapped, ODbL): kind, cuisine and opening hours, matched to DineSafe premises by place and name."""
+    # Toronto in four tiles: one query for the whole city is too heavy for the public servers
+    tiles = [(43.58, -79.64, 43.72, -79.375), (43.58, -79.375, 43.72, -79.11),
+             (43.72, -79.64, 43.86, -79.375), (43.72, -79.375, 43.86, -79.11)]
+    elements, raw = {}, []
+    for (s, w, n, e_) in tiles:
+        q = (f'[out:json][timeout:200];nwr["amenity"~"^(restaurant|cafe|fast_food|bar|pub|ice_cream|food_court|biergarten)$"]'
+             f'["name"]({s},{w},{n},{e_});out center tags;')
+        b, last = None, None
+        for server in ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+                       "https://maps.mail.ru/osm/tools/overpass/api/interpreter"):
+            try:
+                req = urllib.request.Request(server, data=urllib.parse.urlencode({"data": q}).encode(),
+                                             headers={"User-Agent": "city-resources-research/0.2 (Toronto help directory; one query per refresh)"})
+                with urllib.request.urlopen(req, timeout=260) as r:
+                    b = r.read()
+                if not b.lstrip().startswith(b"{"):
+                    raise ValueError(f"{server} answered with an error page")
+                break
+            except Exception as ex:  # a busy public server: try the next one
+                b, last = None, ex
+                time.sleep(10)
+        if b is None:
+            raise last
+        raw.append(b)
+        for el in json.loads(b).get("elements", []):
+            elements[f"{el['type']}/{el['id']}"] = el
+        time.sleep(5)  # be polite between tiles
+    save_raw("osm_food", "overpass.json", b"[" + b",".join(raw) + b"]")
+    rows = []
+    for e in elements.values():
+        t = e.get("tags") or {}
+        lat = e.get("lat") or (e.get("center") or {}).get("lat")
+        lon = e.get("lon") or (e.get("center") or {}).get("lon")
+        if lat is None:
+            continue
+        rows.append(dict(osm_id=f"{e['type']}/{e['id']}", name=t.get("name"), latitude=lat, longitude=lon,
+                         kind=t.get("amenity"), cuisine=t.get("cuisine"), opening_hours=t.get("opening_hours"),
+                         website=t.get("website") or t.get("contact:website"), phone=t.get("phone") or t.get("contact:phone"),
+                         street=" ".join(x for x in (t.get("addr:housenumber"), t.get("addr:street")) if x) or None,
+                         wheelchair=t.get("wheelchair"), takeaway=t.get("takeaway"), delivery=t.get("delivery"),
+                         diet_halal=t.get("diet:halal"), diet_vegetarian=t.get("diet:vegetarian"), diet_vegan=t.get("diet:vegan")))
+    return pd.DataFrame(rows), info_for("https://www.openstreetmap.org/copyright", "Overpass API: food and drink places, Toronto",
+                                        "Open Database Licence (ODbL) - (c) OpenStreetMap contributors", "Live (on each run)",
+                                        "OpenStreetMap contributors", "kind, cuisine and opening hours for the food places map")
+
+
 def load_tor_neighbourhoods():
     """City of Toronto's 158 social planning neighbourhoods (boundaries), to say which neighbourhood a place is in."""
     df, info = load_toronto("tor_neighbourhoods", "neighbourhoods", ["Neighbourhoods"])
@@ -1880,6 +1950,13 @@ SOURCES = [
     ("tor_address_points", "Address points (City of Toronto) - geocoding reference", "reference", "", load_tor_address_points, ""),
     ("tor_neighbourhoods", "Neighbourhoods (City of Toronto, 158) - boundaries", "reference", "", load_tor_neighbourhoods, ""),
     ("osm_hours", "Opening hours from OpenStreetMap (Toronto)", "reference", "", load_osm_hours, "matched to listings by place and name"),
+    # places to eat: a separate map, not help listings (need "" keeps them out of the directory)
+    ("tor_dinesafe", "DineSafe: food premises and their inspections (Toronto Public Health)", "reference", "", load_tor_dinesafe,
+     "the places to eat map; latest inspection per place"),
+    ("tor_food_licences", "Eating, drinking and take-out food business licences (City of Toronto)", "reference", "",
+     load_tor_food_licences, "what kind of place a food premises is"),
+    ("osm_food", "Food and drink places in OpenStreetMap (Toronto)", "reference", "", load_osm_food,
+     "kind, cuisine and opening hours for the places to eat map"),
     ("tor_wards", "City wards (City of Toronto, 25) - boundaries", "reference", "", load_tor_wards, ""),
     ("ttc_stops", "TTC stops and stations (TTC GTFS)", "reference", "", load_ttc_stops, "nearest station and stop for each place"),
     ("on_hospitals", "General hospital locations (Ontario)", "directory", "health",
@@ -1989,6 +2066,9 @@ PROVENANCE = {
     "tor_rec_registered": ("City recreation registration system (ActiveNet)", "Programs scheduled by Parks & Recreation", "City staff", "Weekly", "no", "https://open.toronto.ca/dataset/registered-programs-and-drop-in-courses-offering/"),
     "tor_rec_dropin": ("City recreation registration system (ActiveNet)", "Programs scheduled by Parks & Recreation", "City staff", "Weekly", "no", "https://open.toronto.ca/dataset/registered-programs-and-drop-in-courses-offering/"),
     "tor_rec_facilities": ("City recreation facility inventory", "Administrative", "City staff", "Weekly", "no", "https://open.toronto.ca/dataset/registered-programs-and-drop-in-courses-offering/"),
+    "tor_dinesafe": ("Toronto Public Health (DineSafe inspection system)", "Every inspection of every food premises", "Public health inspectors", "Daily", "no", "https://open.toronto.ca/dataset/dinesafe/"),
+    "tor_food_licences": ("Municipal Licensing and Standards", "Business licence records", "City staff", "Daily", "no", "https://open.toronto.ca/dataset/municipal-licensing-and-standards-business-licences-and-permits/"),
+    "osm_food": ("OpenStreetMap", "Community-mapped places", "Volunteers", "Continuous", "no", "https://www.openstreetmap.org/copyright"),
     "tor_rec_locations": ("City recreation facility records", "Administrative", "City staff", "Weekly", "no", "https://open.toronto.ca/dataset/registered-programs-and-drop-in-courses-offering/"),
     "tor_events": ("City of Toronto events calendar", "Event organizers submit listings; City publishes", "City moderation", "Real-time", "no", "https://open.toronto.ca/dataset/festivals-events/"),
     "tor_earlyon": ("City Children's Services (EarlyON service system manager)", "Agencies report programs and hours to the City", "City consultants", "Daily", "no", "https://open.toronto.ca/dataset/earlyon-child-and-family-centres/"),

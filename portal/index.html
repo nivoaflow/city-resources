@@ -105,7 +105,7 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .cbar .chk{display:flex;align-items:center;gap:8px;height:44px;font-size:15px;white-space:nowrap}
 .clay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:24px;padding-top:20px;align-items:start}
 .cmap{position:sticky;top:16px;height:min(70vh,640px);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
-#cmap{width:100%;height:100%}
+#cmap,#emap{width:100%;height:100%}
 .er{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px}
 .er h3{font-size:17.5px;line-height:1.3;margin:0} .er .where{color:var(--ink-3);font-size:14.5px}
 .er .wait{text-align:right;min-width:150px} .er .wait b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.15}
@@ -118,7 +118,7 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .mk.w1{background:#2F6B4F} .mk.w2{background:var(--amber)} .mk.w3{background:var(--red)} .mk.w0{background:var(--ink-5)}
 .cnote{font-size:14.5px;color:var(--ink-3);max-width:880px} .cnote h2{font-size:18px;color:var(--ink);margin:26px 0 6px}
 @media (max-width:1100px){.copts{grid-template-columns:1fr 1fr}.clay{grid-template-columns:1fr}.cmap{position:static;height:340px;order:-1}}
-@media (max-width:860px){.copts{grid-template-columns:1fr}.cbar{grid-template-columns:1fr 1fr}.cbar .field{grid-column:1/-1}.cmap{order:1}
+@media (max-width:860px){.copts{grid-template-columns:1fr}.cbar{grid-template-columns:1fr 1fr}.cbar .field{grid-column:1/-1}.cmap{order:1}.ebar{grid-template-columns:1fr 1fr}
   .er{grid-template-columns:1fr}.er .wait{text-align:left}.c911{font-size:15.5px}}
 @media (max-width:860px){.choose{grid-template-columns:1fr}.sform{padding:20px}.sform .grid{grid-template-columns:1fr}}
 .forms{margin:4px 0 6px;padding-left:20px} .forms li{padding:3px 0}
@@ -380,6 +380,16 @@ footer{background:var(--brand);color:#E9DDED;padding:40px 0 48px;font-size:15px}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 40px}
 footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-decoration:underline;color:#fff}
 
+.ebar{grid-template-columns:1.1fr auto 1fr auto auto}
+.eat .meta2{font-size:14px;color:var(--ink-4);margin-top:2px}
+.tstrip{position:relative;height:10px;border-radius:5px;background:var(--sand-2);margin:12px 0 4px;max-width:420px}
+.tstrip .o{position:absolute;top:0;bottom:0;border-radius:5px;background:#CDB8D5} .tstrip .o.now{background:var(--ok)} .tstrip .o.now.soon{background:var(--amber)}
+.tstrip .nm{position:absolute;top:-5px;width:4px;height:20px;border-radius:2px;background:var(--mari);border:1px solid #fff}
+.tstate{font-size:14.5px;font-weight:700} .tstate.ok{color:var(--ok)} .tstate.soon{color:var(--amber)} .tstate.shut{color:var(--ink-4)} .tstate.none{color:var(--ink-4);font-weight:600}
+.insp{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;margin-top:10px}
+.insp.ok{background:var(--ok-wash);color:var(--ok)} .insp.cond{background:var(--amber-wash);color:var(--amber)} .insp.closed{background:var(--red-wash);color:var(--red)}
+.eat .links{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:14.5px;font-weight:700}
+.zoomin{padding:14px 16px;border:1px dashed var(--line-strong);border-radius:14px;color:var(--ink-3)}
 .qsum{display:none} .safety .sh{display:none} .quick{display:none}
 
 /* ---- smaller screens ---- */
@@ -470,7 +480,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
     <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <ul class="nf-list" id="nfList" role="listbox" aria-label="Places" hidden></ul></form>
   <nav class="main" aria-label="Main">
-    <a href="#/" data-r="home">Find help</a><a href="#/care" data-r="care">Getting care</a><a href="#/jobs" data-r="jobs">Jobs</a><a href="#/programs" data-r="programs">Programs</a><a href="#/about" data-r="about">About</a>
+    <a href="#/" data-r="home">Find help</a><a href="#/care" data-r="care">Getting care</a><a href="#/jobs" data-r="jobs">Jobs</a><a href="#/programs" data-r="programs">Programs</a><a href="#/eat" data-r="eat">Places to eat</a><a href="#/about" data-r="about">About</a>
   </nav>
 </div></header>
 
@@ -565,6 +575,25 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
     <div class="cmap"><div id="cmap" aria-label="Map of emergency departments"></div></div>
   </div>
   <div class="cnote" id="careNote"></div>
+</div></div>
+
+<div class="page" id="p-eat"><div class="wrap">
+  <div class="simple-head"><h1>Places to eat</h1><p>Restaurants, cafés, take-outs and bars in Toronto, with their latest public health inspection. Looking for a free meal? See <a href="#/search?topic=food.meals">free meals</a> and <a href="#/search?topic=food.banks">food banks</a>.</p></div>
+  <form class="cbar ebar" id="eatForm">
+    <label class="field">Near<input type="text" name="near" placeholder="Postal code or street address" autocomplete="postal-code"></label>
+    <button class="btn btn-line" type="button" id="eatLoc">Use my location</button>
+    <label class="field">Name or cuisine<input type="text" name="q" placeholder="e.g. pho, pizza, halal"></label>
+    <label class="field">Kind<select name="kind"><option value="">All</option><option value="sit">Restaurants and bars</option><option value="take">Take-out and food shops</option><option value="cafe">Cafés and ice cream</option></select></label>
+    <label class="chk"><input type="checkbox" name="open" value="1"> Open now</label>
+  </form>
+  <div class="clay">
+    <div><div class="summary"><span id="eatSummary"></span></div><div class="list" id="eatList"></div></div>
+    <div class="cmap"><div id="emap" aria-label="Map of places to eat"></div></div>
+  </div>
+  <div class="cnote" id="eatNote"><details class="more-text"><summary>Where this comes from</summary>
+    <p><b>Places</b> are the food premises Toronto Public Health inspects (DineSafe) that are restaurants, cafés, take-outs, bars or food shops: they appear in OpenStreetMap as one, or hold the City's eating or take-out food licence. <b>Inspections</b> are the latest result in DineSafe: a pass, a conditional pass, or closed by Public Health; see <a href="https://www.toronto.ca/community-people/health-wellness-care/health-inspections/dinesafe/" target="_blank" rel="noopener">DineSafe</a> for every finding.</p>
+    <p><b>Opening hours, kind and cuisine</b> come from OpenStreetMap, mapped by volunteers, and are known for only some places; please call to check before you go.</p>
+    <p class="credit">City of Toronto: DineSafe (Toronto Public Health) and business licences (Municipal Licensing and Standards), Open Government Licence – Toronto. © OpenStreetMap contributors, Open Database Licence.</p></details></div>
 </div></div>
 
 <div class="page" id="p-jobs"><div class="wrap">
@@ -745,13 +774,13 @@ const hoursFrom=r=>/^OpenStreetMap/.test(r.hours_source||'')?'Hours from OpenStr
 function parse(){const h=location.hash.replace(/^#\/?/,'');const [path,qs]=h.split('?');const q=Object.fromEntries(new URLSearchParams(qs||''));
   if((path||'').startsWith('service/')){q.id=path.split('/')[1];return{path:'service',q}}return{path:path||'home',q}}
 function go(path,q){location.hash='#/'+path+(q&&Object.keys(q).length?'?'+new URLSearchParams(q):'')}
-function route(){const {path,q}=parse();const page=['home','start','search','service','care','jobs','programs','about','submit','safety','privacy','terms'].includes(path)?path:'home';
+function route(){const {path,q}=parse();const page=['home','start','search','service','care','eat','jobs','programs','about','submit','safety','privacy','terms'].includes(path)?path:'home';
   setSensitive(page==='safety'||(page==='search'&&(/^(safety|housing\.(shelters|dropins)|mental\.crisis|legal\.family)/.test(q.topic||'')||q.who==='lgbtq'||SENSITIVE.test(q.q||''))));
   $$('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+page));
   $$('nav.main a').forEach(a=>a.classList.toggle('on',a.dataset.r===(['search','service','start'].includes(page)?'home':page)));
   window.scrollTo(0,0);
   if(page==='home')home(); if(page==='start')startPage(); if(page==='search')runSearch(q); if(page==='service')loadService(q.id);
-  if(page==='care')loadCare(q);
+  if(page==='care')loadCare(q); if(page==='eat')loadEat(q);
   if(page==='jobs')loadJobs(q); if(page==='programs')loadPrograms(); if(page==='about')loadAbout(); if(page==='submit')submitPage(q);}
 window.addEventListener('hashchange',route);
 
@@ -1278,6 +1307,65 @@ function careMap(d){if(typeof L==='undefined')return;
     m.bindTooltip(esc(s.name)+(s.live?' · about '+hm(s.live.minutes):''));m.on('click',()=>{const c=$('#er-'+s.id);if(c){c.scrollIntoView({behavior:'smooth',block:'center'});erFlash(s.id)}});CLAYER.addLayer(m);pts.push([s.lat,s.lon])});
   if(d.origin){L.marker(d.origin,{icon:L.divIcon({className:'',html:'<div class="mk me"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(CLAYER);pts.push(d.origin)}
   setTimeout(()=>{CMAP.invalidateSize();if(pts.length)CMAP.fitBounds(pts,{padding:[30,30],maxZoom:13});else CMAP.setView([43.70,-79.40],10)},30)}
+/* ---------- places to eat (a map of DineSafe premises; not help listings) ---------- */
+let EMAP=null,ELAYER=null,eatTimer=0,eatSeq=0;
+const t12=x=>{if(x==null)return'';const h=typeof x==='string'?(+x.slice(0,2))+(+x.slice(3,5))/60:x;const H=Math.floor(h)%24,M=Math.round((h-Math.floor(h))*60);
+  return (H===0?12:H>12?H-12:H)+(M?':'+String(M).padStart(2,'0'):'')+(H<12?' am':' pm')};
+function eatStrip(p,now){if(!p.today)return'';const a=6,b=24,pct=h=>((Math.min(Math.max(h,a),b)-a)/(b-a)*100).toFixed(2)+'%';
+  const sp=p.today.map(([o,c])=>`<span class="o${now>=o&&now<c?' now'+(c-now<=1?' soon':''):''}" style="left:${pct(o)};width:calc(${pct(c)} - ${pct(o)})"></span>`).join('');
+  return `<div class="tstrip" aria-hidden="true">${sp}<span class="nm" style="left:calc(${pct(now)} - 2px)"></span></div>`}
+function eatState(p,now){if(p.today==null)return'<span class="tstate none">Hours not listed · call to check</span>';
+  if(p.today.length===1&&p.today[0][0]===0&&p.today[0][1]>=24)return'<span class="tstate ok">Open 24 hours</span>';
+  if(p.open_now){const c=p.closes?(+p.closes.slice(0,2))+(+p.closes.slice(3,5))/60:null;const soon=c!=null&&c-now<=1;
+    return `<span class="tstate ${soon?'soon':'ok'}">${soon?'Closes soon':'Open now'}${p.closes?' · until '+t12(p.closes):''}</span>`}
+  if(!p.today.length)return'<span class="tstate shut">Closed today</span>';
+  return `<span class="tstate shut">Closed now${p.opens?' · opens at '+t12(p.opens):''}</span>`}
+const inspDate=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'})}catch(e){return d}};
+function inspBadge(p){const s=p.inspection_status||'';const when=p.inspection_date?' · '+inspDate(p.inspection_date):'';
+  if(/^closed/i.test(s))return`<span class="insp closed">Closed by Public Health${when}</span>`;
+  if(/conditional/i.test(s))return`<span class="insp cond">Conditional pass${when}</span>`;
+  return`<span class="insp ok">Passed inspection${when}</span>`}
+function eatCard(p,now){const dir=dirURL({address:p.address,latitude:p.latitude,longitude:p.longitude});
+  const meta=[p.kind,p.cuisine?p.cuisine.replace(/^./,c=>c.toUpperCase()):''].filter(Boolean).join(' · ');
+  return `<article class="er eat" id="eat-${esc(p.food_id)}" data-id="${esc(p.food_id)}"><h3>${esc(p.name)}</h3>
+    <div class="meta2">${esc(meta)}</div><div class="where">${esc(p.address||'')}${p.km!=null?` · ${p.km} km`:''}</div>
+    ${eatStrip(p,now)}${eatState(p,now)}<div>${inspBadge(p)}</div>
+    <div class="links">${p.phone?`<a href="tel:${tel(p.phone)}">Call ${esc(phoneText(p.phone))}</a>`:''}${dir?`<a href="${dir}" target="_blank" rel="noopener">Directions</a>`:''}${p.website?`<a href="${esc(p.website)}" target="_blank" rel="noopener">Website</a>`:''}</div></article>`}
+function eatFilters(){const f=$('#eatForm'),q={};if(f.q.value.trim())q.q=f.q.value.trim();if(f.kind.value)q.kind=f.kind.value;if(f.open.checked)q.open='1';return q}
+function eatQuery(){const f=$('#eatForm'),q=eatFilters();const near=f.near.value.trim();
+  if(/^my location$/i.test(near)&&coords){q.lat=coords[0];q.lon=coords[1]}else if(near)q.near=near;return q}
+async function loadEat(q){const f=$('#eatForm');
+  if(!f.dataset.ready){f.dataset.ready=1;
+    f.onsubmit=e=>{e.preventDefault();go('eat',eatQuery())};
+    f.kind.onchange=f.open.onchange=()=>go('eat',eatQuery());
+    f.q.onchange=f.near.onchange=()=>go('eat',eatQuery());
+    $('#eatLoc').onclick=()=>locate($('#eatLoc'),()=>{f.near.value='my location';go('eat',eatQuery())})}
+  f.q.value=q.q||'';f.kind.value=q.kind||'';f.open.checked=q.open==='1';
+  f.near.value=q.near||(q.lat?'my location':'');
+  if(typeof L!=='undefined'&&!EMAP){EMAP=L.map('emap',{zoomControl:true,scrollWheelZoom:false,preferCanvas:true});
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© OpenStreetMap contributors'}).addTo(EMAP);
+    ELAYER=L.layerGroup().addTo(EMAP);
+    EMAP.on('moveend',()=>{clearTimeout(eatTimer);eatTimer=setTimeout(eatArea,250)});
+    $('#eatList').addEventListener('mouseover',e=>{const c=e.target.closest('.eat');if(c)eatFlash(c.dataset.id)})}
+  let d;try{d=await api('/api/eat',q)}catch(e){$('#eatList').innerHTML='<p class="muted">Places could not be loaded. Try again in a minute.</p>';return}
+  const centre=d.origin||(d.places[0]?[d.places[0].latitude,d.places[0].longitude]:[43.6532,-79.3832]);
+  if(EMAP){setTimeout(()=>{EMAP.invalidateSize();EMAP.setView(centre,15)},30)}else eatRender(d)}
+async function eatArea(){if(!EMAP||parse().path!=='eat')return;const seq=++eatSeq;
+  if(EMAP.getZoom()<14){ELAYER.clearLayers();$('#eatSummary').textContent='';$('#eatList').innerHTML='<p class="zoomin">Zoom in on the map to see the places to eat there.</p>';return}
+  const b=EMAP.getBounds(),q=Object.assign(eatQuery(),{s:b.getSouth().toFixed(5),w:b.getWest().toFixed(5),n:b.getNorth().toFixed(5),e:b.getEast().toFixed(5)});
+  let d;try{d=await api('/api/eat',q)}catch(e){return}
+  if(seq===eatSeq)eatRender(d)}
+function eatRender(d){const now=d.now_h;
+  $('#eatSummary').innerHTML=`${fmt(d.total)} places to eat in this part of the map${d.total>d.places.length?`, the ${fmt(d.places.length)} nearest the centre shown`:''} · hours known for ${fmt(d.with_hours)}`;
+  const shown=d.places.slice(0,80);
+  $('#eatList').innerHTML=shown.length?shown.map(p=>eatCard(p,now)).join('')+(d.places.length>shown.length?`<p class="muted small">Move or zoom the map to see the rest.</p>`:''):'<p class="muted">No places match here. Try another name or kind, or move the map.</p>';
+  if(!ELAYER)return;ELAYER.clearLayers();
+  d.places.forEach(p=>{const col=/^closed/i.test(p.inspection_status||'')?'#A12A1E':p.open_now?'#1E7A4C':p.today==null?'#9C83A8':'#A49CA9';
+    const m=L.circleMarker([p.latitude,p.longitude],{radius:6,weight:1.5,color:'#fff',fillColor:col,fillOpacity:.95});
+    m.bindTooltip(esc(p.name)+(p.open_now?' · open now':''));m.on('click',()=>{const c=$('#eat-'+CSS.escape(p.food_id));if(c){c.scrollIntoView({behavior:'smooth',block:'center'});eatFlash(p.food_id)}});
+    ELAYER.addLayer(m)});
+  if(d.origin)L.circleMarker(d.origin,{radius:7,weight:3,color:'#fff',fillColor:'#4A1D57',fillOpacity:1}).addTo(ELAYER)}
+function eatFlash(id){$$('.eat.hl').forEach(c=>c.classList.remove('hl'));const c=$('#eat-'+CSS.escape(id));if(c)c.classList.add('hl')}
 function erFlash(id){$$('.er.hl').forEach(c=>c.classList.remove('hl'));const c=$('#er-'+CSS.escape(id));if(c)c.classList.add('hl');
   $$('#cmap .mk.on').forEach(m=>m.classList.remove('on'));const m=document.querySelector(`#cmap .mk[data-er="${CSS.escape(id)}"]`);if(m)m.classList.add('on')}
 
