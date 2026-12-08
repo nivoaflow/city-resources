@@ -565,7 +565,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
       <div class="res-head"><div><h1 id="resTitle">Searching…</h1><div class="sub2" id="resSub"></div></div><button class="btn btn-line btn-sm maptoggle" id="mapToggle">Show map</button></div>
       <div id="notices"></div>
       <div class="list" id="list"></div>
-      <button class="btn btn-line loadmore" id="more" hidden>Show more places</button>
+      <div id="pager"></div>
     </div>
     <div class="mapcol"><div id="rmap"></div></div>
   </div>
@@ -631,7 +631,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
     <div>
       <div class="summary"><span id="jobSummary"></span><span id="jobClear"></span></div>
       <div class="list" id="jobList"></div>
-      <button class="btn btn-line loadmore" id="jobMore" hidden>Show more jobs</button>
+      <div id="jobPager"></div>
       <div class="org-cta at-end"><p><b>Hiring in Toronto?</b> Post your job here for free. We check every posting before it appears.</p><a class="btn btn-line btn-sm" href="#/submit?kind=job">Post a job</a></div>
       <p class="credit">Jobs from Job Bank (Government of Canada), employers' own career sites, the City of Toronto, <a href="https://www.adzuna.ca" target="_blank" rel="noopener">Jobs by Adzuna</a>, Jooble and freehire. Always apply on the employer's or job site's page.</p>
     </div>
@@ -645,7 +645,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   <div class="kinds" id="kinds"></div>
   <div class="summary"><span id="progSummary"></span></div>
   <div class="rows" id="progRows"></div>
-  <button class="btn btn-line loadmore" id="progMore" hidden>Show more</button>
+  <div id="progPager"></div>
   <div class="org-cta at-end"><p><b>Run a program or need volunteers?</b> List a program or post a volunteer role for free.</p><span><a class="btn btn-line btn-sm" href="#/submit?kind=program">List a program</a> <a class="btn btn-line btn-sm" href="#/submit?kind=volunteer">Post a volunteer role</a></span></div>
 </div></div>
 
@@ -902,8 +902,15 @@ function startPage(){if(!TOPICS)return;
 
 /* ---------- results ---------- */
 let offset=0,lastQ={},MAP=null,LAYER=null,SHOWN=[];
-function runSearch(q,more){
-  if(!TOPICS)return; lastQ=q; offset=more?offset+20:0;
+function pagerHTML(n,pages,size,total){if(pages<=1)return'';
+  const btn=(pg,label,dis,cur)=>`<button type="button" class="pg${cur?' on':''}" data-pg="${pg}"${dis?' disabled':''}${cur?' aria-current="page"':''}>${label}</button>`;
+  const nums=[];for(let i=0;i<pages;i++){if(i===0||i===pages-1||Math.abs(i-n)<=1)nums.push(i);else if(nums[nums.length-1]!=='…')nums.push('…')}
+  return `<nav class="pager" aria-label="Pages">${btn(n-1,'‹ Previous',n===0)}${nums.map(i=>i==='…'?'<span class="gap">…</span>':btn(i,i+1,false,i===n)).join('')}${btn(n+1,'Next ›',n===pages-1)}
+    <span class="pginfo">${fmt(n*size+1)}–${fmt(Math.min(total,(n+1)*size))} of ${fmt(total)}</span></nav>`}
+function onPager(sel,fn){const el=$(sel);if(el&&!el.dataset.ready){el.dataset.ready=1;el.addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(b&&!b.disabled)fn(+b.dataset.pg)})}}
+function runSearch(q){
+  if(!TOPICS)return; lastQ=q; const pg=Math.max(1,parseInt(q.page)||1); offset=(pg-1)*20;
+  onPager('#pager',n=>{const x={...lastQ};if(n>0)x.page=n+1;else delete x.page;go('search',x)});
   bindSentence($('#p-search [data-sentence]'),q);
   const t=q.topic?(SUB[q.topic]||SIT[q.topic]):null, sit=q.topic?SIT[q.topic.split('.')[0]]:null;
   const what=q.name?`named “${q.name}”`:q.q?`“${q.q}”`:t?t.label:q.sit?q.sit.split(',').map(x=>SIT[x]?SIT[x].label:x).join(', '):'Any kind of help';
@@ -912,7 +919,7 @@ function runSearch(q,more){
   $('#qsum').onclick=()=>{$('#rtop').classList.add('editing');$('#qsum').setAttribute('aria-expanded','true');const f=$('#p-search [data-sentence]');(f.topic.parentNode.hidden?f.q:f.topic).focus()};
   $('#crumbs').innerHTML=q.name?`<a href="#/">Find help</a> / Search by name`:`<a href="#/">Find help</a>${sit?` / <a href="#/search?topic=${sit.id}">${esc(sit.label)}</a>`:''}${t&&t!==sit?` / ${esc(t.label)}`:''}`;
   const hasLoc=!!(q.near||q.lat);
-  const set=(k,v)=>{const n={...q};if(v)n[k]=v;else delete n[k];go('search',n)};
+  const set=(k,v)=>{const n={...q};delete n.page;if(v)n[k]=v;else delete n[k];go('search',n)};
   [['#fOpen','open'],['#fHours','hours'],['#fFree','free']].forEach(([s,k])=>{$(s).checked=q[k]==='1';$(s).onchange=()=>set(k,$(s).checked?'1':'')});
   $('#fGta').checked=q.area==='gta';$('#fGta').onchange=()=>set('area',$('#fGta').checked?'gta':'');
   const curSort=hasLoc?(q.sort||''):(q.sort||'best');
@@ -930,14 +937,14 @@ function runSearch(q,more){
   $('#activeFilters').innerHTML=act.map(([l,k])=>`<button data-k="${k}" title="Remove">${esc(l)}</button>`).join('');
   $$('#activeFilters button').forEach(b=>b.onclick=()=>set(b.dataset.k,''));
   if(innerWidth<860)$('#fwrap').open=false;
-  if(!more){$('#list').innerHTML='';$('#resTitle').textContent='Searching…';$('#resSub').textContent=''}
+  $('#list').innerHTML='';$('#pager').innerHTML='';$('#resTitle').textContent='Searching…';$('#resSub').textContent='';
   api('/api/services',{...q,offset}).then(d=>{
     // kind of help: the kinds within this situation, or the situations themselves
     if(sit&&d.facets.topics){$('#kindTitle').textContent='Kind of help';
       $('#kindList').innerHTML=[`<button data-t="${sit.id}" class="${q.topic===sit.id?'on':''}"><span>All ${esc(sit.label.toLowerCase())}</span></button>`].concat(d.facets.topics.map(x=>`<button data-t="${x.id}" class="${q.topic===x.id?'on':''}"><span>${esc(x.label)}</span><span class="c">${fmt(x.n)}</span></button>`)).join('')}
     else{$('#kindTitle').textContent='Type of help';
       $('#kindList').innerHTML=TOPICS.situations.map(s=>`<button data-t="${s.id}"><span>${esc(s.label)}</span><span class="c">${fmt(s.n)}</span></button>`).join('')}
-    $$('#kindList button').forEach(b=>b.onclick=()=>{const n={...q,topic:b.dataset.t};delete n.sit;go('search',n)});
+    $$('#kindList button').forEach(b=>b.onclick=()=>{const n={...q,topic:b.dataset.t};delete n.sit;delete n.page;go('search',n)});
     const what=t?t.label.toLowerCase():q.sit?q.sit.split(',').map(x=>SIT[x]?SIT[x].label.toLowerCase():x).join(', '):q.q?`“${q.q}”`:'all kinds of help';
     const who=q.who&&PEOPLE[q.who]?` for ${PEOPLE[q.who].label.toLowerCase()}`:'';
     $('#resTitle').innerHTML=q.name&&!t&&!q.sit&&!q.q?`${fmt(d.total)} ${d.total===1?'place':'places'} named “${esc(q.name)}”${esc(who)}`
@@ -946,16 +953,14 @@ function runSearch(q,more){
     let notes='';
     if(d.near_found===false)notes+=`<div class="notice warn">We couldn't find “${esc(q.near||'that location')}”. Try a postal code like M5V 2T6 or a full street address.</div>`;
     if(/^housing/.test(q.topic||'')||q.need==='housing_shelter')notes+=`<div class="notice info">To get a shelter bed tonight, call Central Intake at <a href="tel:4163384766">416-338-4766</a>, 24 hours. Shelters take people through Central Intake.</div>`;
-    if(!more)$('#notices').innerHTML=notes;
-    const start=more?SHOWN.length:0; if(!more)SHOWN=[];
-    const html=d.items.map((r,i)=>card(r,start+i+1)).join('');SHOWN=SHOWN.concat(d.items);
-    if(more)$('#list').insertAdjacentHTML('beforeend',html);
-    else $('#list').innerHTML=html||`<div class="empty"><b>Nothing matches yet.</b><br>Try “anything”, a different word, or remove a filter.</div>`;
-    $('#more').hidden=offset+20>=d.total;
+    $('#notices').innerHTML=pg===1?notes:'';
+    SHOWN=d.items;
+    const html=d.items.map((r,i)=>card(r,offset+i+1)).join('');
+    $('#list').innerHTML=html||`<div class="empty"><b>Nothing matches yet.</b><br>Try “anything”, a different word, or remove a filter.</div>`;
+    $('#pager').innerHTML=pagerHTML(pg-1,Math.ceil(d.total/20),20,d.total);
     drawMap(d.origin);
   }).catch(()=>{$('#resTitle').textContent='Something went wrong';$('#list').innerHTML='<div class="empty">Please try again.</div>'});
 }
-$('#more').onclick=()=>runSearch(lastQ,true);
 $('#mapToggle').onclick=()=>{const r=$('#res');r.classList.toggle('showmap');$('#mapToggle').textContent=r.classList.contains('showmap')?'Hide map':'Show map';if(MAP)setTimeout(()=>MAP.invalidateSize(),50)};
 function askLocation(n){const hint=$('#distHint');hint.hidden=false;hint.className='hint ask';hint.textContent='Finding your location…';
   const fallback=()=>{hint.textContent='Type a postal code or address in the search above, then press Find help.';const f=$('#p-search [name=near]');f.focus()};
@@ -1205,16 +1210,17 @@ const JOB_GROUPS=[['mode','Work type',['In person','Hybrid','Remote','Not stated
 const PROV={ON:'Ontario',QC:'Quebec',BC:'British Columbia',AB:'Alberta',MB:'Manitoba',SK:'Saskatchewan',NS:'Nova Scotia',NB:'New Brunswick',NL:'Newfoundland and Labrador',PE:'Prince Edward Island',YT:'Yukon',NT:'Northwest Territories',NU:'Nunavut'};
 let joff=0,jstate={};
 const JOB_PICKS=[['starter','No experience needed'],['nodegree','No degree needed'],['pay20','$20+ an hour'],['parttime','Part-time'],['remote','Work from home'],['week','Posted this week']];
-$('#jobForm').onsubmit=e=>{e.preventDefault();const n={...jstate};const t=e.target.q.value.trim(),c=e.target.city.value.trim();
+$('#jobForm').onsubmit=e=>{e.preventDefault();const n=jnext();const t=e.target.q.value.trim(),c=e.target.city.value.trim();
   if(t)n.q=t;else delete n.q; if(c)n.city=c;else delete n.city; go('jobs',n)};
-$('#jobMore').onclick=()=>loadJobs(jstate,true);
-function setJob(key,val,on){const n={...jstate};const cur=(n[key]||'').split('|').filter(Boolean);
+const jnext=()=>{const n={...jstate};delete n.page;return n};
+onPager('#jobPager',n=>{const x={...jstate};if(n>0)x.page=n+1;else delete x.page;go('jobs',x)});
+function setJob(key,val,on){const n=jnext();const cur=(n[key]||'').split('|').filter(Boolean);
   const next=on?[...new Set([...cur,val])]:cur.filter(v=>v!==val); if(next.length)n[key]=next.join('|');else delete n[key]; go('jobs',n)}
 function ago(d){if(!d||!/^20\d\d-\d\d-\d\d/.test(d))return'';const days=Math.floor((Date.now()-new Date(d.slice(0,10)+'T12:00:00'))/864e5);
   return days<=0?'Posted today':days===1?'Posted yesterday':days<30?`Posted ${days} days ago`:`Posted ${dateText(d)}`}
-function loadJobs(q,more){jstate=q;joff=more?joff+30:0;
+function loadJobs(q){jstate=q;const jpg=Math.max(1,parseInt(q.page)||1);joff=(jpg-1)*30;
   const f=$('#jobForm');f.q.value=q.q||'';f.city.value=q.city||'';
-  if(!more){$('#jobList').innerHTML='';$('#jobSummary').textContent='Searching…'}
+  $('#jobList').innerHTML='';$('#jobPager').innerHTML='';$('#jobSummary').textContent='Searching…';
   api('/api/jobs',{...q,offset:joff}).then(d=>{
     const fc=d.facets;
     $('#cityList').innerHTML=(fc.city||[]).map(c=>`<option value="${esc(c.v)}">`).join('');
@@ -1224,19 +1230,19 @@ function loadJobs(q,more){jstate=q;joff=more?joff+30:0;
     for(const [k,label,order] of JOB_GROUPS){let opts=fc[k]||[];if(order)opts=order.map(v=>opts.find(o=>o.v===v)||{v,n:0}).filter(o=>o.n||sel(k).includes(o.v));
       html+=`<div class="fgroup"><h3>${label}</h3>${opts.map(o=>`<label class="opt"><span><input type="checkbox" data-k="${k}" value="${esc(o.v)}" ${sel(k).includes(o.v)?'checked':''}>${esc(k==='province'?(PROV[o.v]||o.v):o.v)}</span><span class="c">${fmt(o.n)}</span></label>`).join('')}</div>`}
     html+=`<div class="fgroup"><h3>Posted</h3>${[['','Any time'],['3','Last 3 days'],['7','Last 7 days'],['30','Last 30 days']].map(([v,l])=>`<label class="opt"><span><input type="radio" name="days" value="${v}" ${(q.days||'')===v?'checked':''}>${l}</span></label>`).join('')}</div>`;
-    if(!more){$('#jobFilters').innerHTML=html;
-      const nOn=Object.keys(q).filter(k=>!['q','city'].includes(k)).length;
+    {$('#jobFilters').innerHTML=html;
+      const nOn=Object.keys(q).filter(k=>!['q','city','page'].includes(k)).length;
       $('#jobFiltWrap>summary').textContent=nOn?`Filters (${nOn})`:'Filters';
       if(innerWidth<860&&!jobFiltTouched)$('#jobFiltWrap').open=false;
       $$('#jobFilters input[type=checkbox]').forEach(i=>i.onchange=()=>setJob(i.dataset.k,i.value,i.checked));
-      $('#jPay').onchange=e=>{const n={...jstate};if(e.target.checked)n.pay='1';else delete n.pay;go('jobs',n)};
-      $$('#jobFilters input[name=jsort]').forEach(i=>i.onchange=()=>{const n={...jstate};if(i.value)n.sort=i.value;else delete n.sort;if(i.value==='pay')n.pay='1';go('jobs',n)});
-      $$('#jobFilters input[name=days]').forEach(i=>i.onchange=()=>{const n={...jstate};if(i.value)n.days=i.value;else delete n.days;go('jobs',n)})}
+      $('#jPay').onchange=e=>{const n=jnext();if(e.target.checked)n.pay='1';else delete n.pay;go('jobs',n)};
+      $$('#jobFilters input[name=jsort]').forEach(i=>i.onchange=()=>{const n=jnext();if(i.value)n.sort=i.value;else delete n.sort;if(i.value==='pay')n.pay='1';go('jobs',n)});
+      $$('#jobFilters input[name=days]').forEach(i=>i.onchange=()=>{const n=jnext();if(i.value)n.days=i.value;else delete n.days;go('jobs',n)})}
     const picks=fc.picks||{};
     $('#jobPicks').innerHTML=JOB_PICKS.filter(([k])=>k in picks).map(([k,l])=>`<button type="button" data-p="${k}" aria-pressed="${q[k]==='1'}">${l}<span>${fmt(picks[k])}</span></button>`).join('');
-    $$('#jobPicks button').forEach(b=>b.onclick=()=>{const n={...jstate};if(n[b.dataset.p]==='1')delete n[b.dataset.p];else n[b.dataset.p]='1';
+    $$('#jobPicks button').forEach(b=>b.onclick=()=>{const n=jnext();if(n[b.dataset.p]==='1')delete n[b.dataset.p];else n[b.dataset.p]='1';
       if(b.dataset.p==='week')delete n.days;go('jobs',n)});
-    const active=Object.keys(q).length;
+    const active=Object.keys(q).filter(k=>k!=='page').length;
     $('#jobSummary').innerHTML=`<span><b>${fmt(d.total)}</b> jobs${q.q?` for “${esc(q.q)}”`:''}${q.city?` in ${esc(q.city)}`:''}</span>`;
     $('#jobClear').innerHTML=active?'<button class="linkbtn" id="clearJobs">Clear all filters</button>':'';
     if(active)$('#clearJobs').onclick=()=>go('jobs',{});
@@ -1248,8 +1254,8 @@ function loadJobs(q,more){jstate=q;joff=more?joff+30:0;
         <div class="tags">${r.starter?'<span class="tag ok">Good first job</span>':''}${r.no_degree?'<span class="tag ok">No degree needed</span>':''}${r.type&&r.type!=='Not stated'?`<span class="tag">${esc(r.type)}</span>`:''}${r.mode&&r.mode!=='Not stated'?`<span class="tag ${r.mode!=='In person'?'remote':''}">${esc(r.mode)}</span>`:''}${r.category?`<span class="tag">${esc(r.category)}</span>`:''}</div>
         ${facts.length?`<dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>`:''}</div>
         <div class="side"><span class="when">${esc(ago(r.posted))}</span>${r.url?`<a class="btn ${r.url_kind==='search'?'btn-line':'btn-green'} btn-sm" href="${esc(r.url)}" target="_blank" rel="noopener">${r.url_kind==='search'?'Find on Job Bank':'View and apply'}</a>`:''}<span class="src">${esc(r.source)}</span></div></article>`}).join('');
-    if(more)$('#jobList').insertAdjacentHTML('beforeend',out);else $('#jobList').innerHTML=out||'<div class="empty"><b>No jobs match.</b><br>Try fewer filters or a different word.</div>';
-    $('#jobMore').hidden=joff+30>=d.total;
+    $('#jobList').innerHTML=out||'<div class="empty"><b>No jobs match.</b><br>Try fewer filters or a different word.</div>';
+    $('#jobPager').innerHTML=pagerHTML(jpg-1,Math.ceil(d.total/30),30,d.total);
   }).catch(()=>{$('#jobSummary').textContent='';$('#jobList').innerHTML='<div class="empty">Something went wrong. Please try again.</div>'})}
 
 let jobFiltTouched=false;
@@ -1261,16 +1267,16 @@ const KINDS={'recreation drop-in':'Drop-in recreation','recreation course':'Recr
   'volunteer opportunity (organization)':'Volunteering','volunteer opportunity':'Volunteering','certification training (Working at Heights)':'Working at Heights training',
   'licence training (security guard)':'Security guard training','youth hiring program':'City youth hiring','Indigenous Institute program':'Indigenous Institute program'};
 const KIND_LABEL=k=>KINDS[k]||String(k||'').replace(/^./,c=>c.toUpperCase());
-$('#progForm').onsubmit=e=>{e.preventDefault();pq=$('#pq').value;loadPrograms(false,true)};
-$('#progMore').onclick=()=>loadPrograms(true,true);
-function loadPrograms(more,force){if(!force&&$('#progRows').innerHTML)return;poff=more?poff+40:0;
+$('#progForm').onsubmit=e=>{e.preventDefault();pq=$('#pq').value;loadPrograms(true,0)};
+onPager('#progPager',n=>{loadPrograms(true,n);$('#progSummary').scrollIntoView({behavior:'smooth',block:'start'})});
+function loadPrograms(force,page){if(!force&&$('#progRows').innerHTML)return;poff=(page||0)*40;
   api('/api/opportunities',{type:'programs',q:pq,kind:pkind,offset:poff}).then(d=>{
     if(!$('#kinds').innerHTML){$('#kinds').innerHTML=`<button class="on" data-k="">All</button>`+d.kinds.map(k=>`<button class="" data-k="${esc(k.k)}">${esc(KIND_LABEL(k.k))}</button>`).join('');
-      $$('#kinds button').forEach(c=>c.onclick=()=>{$$('#kinds button').forEach(x=>x.classList.remove('on'));c.classList.add('on');pkind=c.dataset.k;loadPrograms(false,true)})}
+      $$('#kinds button').forEach(c=>c.onclick=()=>{$$('#kinds button').forEach(x=>x.classList.remove('on'));c.classList.add('on');pkind=c.dataset.k;loadPrograms(true,0)})}
     $('#progSummary').innerHTML=`<b>${fmt(d.total)}</b> programs and activities`;
     const html=d.items.map(r=>`<div class="prow"><div>${r.service_id?`<a class="t" href="#/service/${r.service_id}">${esc(r.title)}</a>`:r.url?`<a class="t" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:`<span class="t">${esc(r.title)}</span>`}<div class="s">${esc(KIND_LABEL(r.kind))}${r.category?' · '+esc(r.category):''}${r.sessions>1?' · '+fmt(r.sessions)+' sessions':''}</div></div><div class="w">${esc(r.location||'')}</div><div class="d">${dateText(r.date)?'Next: '+dateText(r.date):''}</div></div>`).join('');
-    if(more)$('#progRows').insertAdjacentHTML('beforeend',html);else $('#progRows').innerHTML=html||'<div class="empty">Nothing matches. Try a different word.</div>';
-    $('#progMore').hidden=poff+40>=d.total;
+    $('#progRows').innerHTML=html||'<div class="empty">Nothing matches. Try a different word.</div>';
+    $('#progPager').innerHTML=pagerHTML(poff/40,Math.ceil(d.total/40),40,d.total);
   })}
 
 let aboutDone=false;
@@ -1400,10 +1406,7 @@ function eatRender(d){EAT={places:d.places,page:0,now:d.now_h,d};
 function eatPage(n,scroll){const P=EAT.places,pages=Math.max(1,Math.ceil(P.length/EAT_PAGE));n=Math.min(Math.max(0,n),pages-1);EAT.page=n;
   const part=P.slice(n*EAT_PAGE,(n+1)*EAT_PAGE);
   $('#eatList').innerHTML=part.length?part.map(p=>eatCard(p,EAT.now,EAT.d&&EAT.d.today)).join(''):'<p class="muted">No places match here. Try another name or kind, or move the map.</p>';
-  const btn=(pg,label,dis,cur)=>`<button type="button" class="pg${cur?' on':''}" data-pg="${pg}"${dis?' disabled':''}${cur?' aria-current="page"':''}>${label}</button>`;
-  let nums=[];for(let i=0;i<pages;i++){if(i===0||i===pages-1||Math.abs(i-n)<=1)nums.push(i);else if(nums[nums.length-1]!=='…')nums.push('…')}
-  $('#eatPager').innerHTML=pages>1?`<nav class="pager" aria-label="Pages">${btn(n-1,'‹ Previous',n===0)}${nums.map(i=>i==='…'?'<span class="gap">…</span>':btn(i,i+1,false,i===n)).join('')}${btn(n+1,'Next ›',n===pages-1)}
-    <span class="pginfo">${fmt(n*EAT_PAGE+1)}–${fmt(Math.min(P.length,(n+1)*EAT_PAGE))} of ${fmt(P.length)}</span></nav>`:'';
+  $('#eatPager').innerHTML=pagerHTML(n,pages,EAT_PAGE,P.length);
   if(EMAP)Object.entries(EMARK).forEach(([id,m])=>{const on=part.some(p=>p.food_id===id);m.setRadius(on?7:5);m.setStyle({weight:on?2.5:1})});
   if(scroll)$('#eatSummary').scrollIntoView({behavior:'smooth',block:'start'})}
 function eatFlash(id){$$('.eat.hl').forEach(c=>c.classList.remove('hl'));const c=$('#eat-'+CSS.escape(id));if(c)c.classList.add('hl');

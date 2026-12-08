@@ -2255,6 +2255,15 @@ def cuisines_of(name, tag):
     return ", ".join(dict.fromkeys(found)) or None
 
 
+# kitchens that serve their own people, not the public (often run by a caterer holding an eating licence)
+INSTITUTION = re.compile(r"(?i)\b(?:schools?|pre-?school|play-?school|collegiate|secondary|elementary|cafeteria|staff|snp|student nutrition|academy|"
+                         r"college|universit\w*|campus|residence|hospital|nursing|long[- ]term care|retirement|day ?care|"
+                         r"child ?care|nursery|montessori|church|synagogue|mosque|temple|seniors?|institute|"
+                         r"food services?|camp)\b")
+# even when OpenStreetMap maps it as a café ('Old School' is a restaurant; 'X Secondary School' is not)
+NOT_PUBLIC = re.compile(r"(?i)\b(?:(?:public|secondary|elementary|catholic|separate|junior|middle|high|prep|private|nursery)\s+school|"
+                        r"collegiate|cafeteria|staff|snp|student nutrition|pre-?school|play-?school|day ?care|child ?care|"
+                        r"nursery|montessori|campus|school age)\b|\b\w+ school - ")
 FOOD_KIND = {"restaurant": "Restaurant", "fast_food": "Take-out", "cafe": "Café", "bar": "Bar", "pub": "Pub",
              "ice_cream": "Ice cream", "food_court": "Food court", "biergarten": "Bar"}
 FOOD_LICENCE_KIND = {"EATING OR DRINKING ESTABLISHMENT": "Restaurant, café or bar",
@@ -2330,6 +2339,8 @@ def build_food_places(con):
             continue  # not a place people go to eat (institutional kitchens, groceries without a food licence)
         if o is None and NOT_EATERY.search(str(r.estName)):
             continue  # a drugstore, grocer, gas station or convenience store with a take-out food licence
+        if INSTITUTION.search(str(r.estName)) and (o is None or NOT_PUBLIC.search(str(r.estName))):
+            continue  # a school, staff or student cafeteria, hospital, care home or place of worship: not open to the public
         hours = o.opening_hours if o is not None and filled(o.opening_hours) else None
         out.append(dict(
             food_id=r.estId, name=TD_name(r.estName), kind=FOOD_KIND.get(o.kind) if o is not None else FOOD_LICENCE_KIND.get(l["category"]),
