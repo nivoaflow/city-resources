@@ -111,7 +111,7 @@ def show(x, con):
 def feedback():
     """'Was this right?' answers per listing: the ones most often marked wrong first"""
     import json
-    f = ROOT / "data" / "feedback.jsonl"
+    f = SUB.SITE_DATA / "feedback.jsonl"
     if not f.exists():
         print("no answers yet")
         return
@@ -146,7 +146,7 @@ def purge(items=None, now=None, folder=None):
         def save(rows):
             sub_file.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows), encoding="utf-8")
     else:
-        sub_file, sfile, load, save = SUB.FILE, ROOT / "data" / "suggestions.jsonl", SUB.load, SUB.save_all
+        sub_file, sfile, load, save = SUB.FILE, SUB.SITE_DATA / "suggestions.jsonl", SUB.load, SUB.save_all
     with SUB._lock:
         items = load() if items is None else items
         keep, scrubbed, dropped = [], 0, 0

@@ -1,14 +1,15 @@
-"""Nightly copy of what exists only on the server, so a failed disk or a bad deploy cannot lose it.
+"""Daily copy of what exists only in the website's data folder, so a failed disk or a bad deploy cannot lose it.
 
-Everything else on the server (the database, the website code) is rebuilt from this PC. Only these are written
-there: the emergency waits history (er_history.db), and what people send through the site (submissions,
-'Suggest an update' notes, 'Was this right?' answers).
+Everything else there (the database) is rebuilt by the pipeline. Only these are written by the site itself: the
+emergency waits history (er_history.db), and what people send through the site (submissions, 'Suggest an update'
+notes, 'Was this right?' answers).
 
-Copies go to data/server_backup/<date>/ and are kept 14 days. The privacy notice's deletion schedule is applied to
-every copy kept, each night, so a backup never holds contact details longer than the notice promises.
+The worker container (refresh.py daily) copies the website's data folder (/publish) to /backup, which
+docker-compose maps to /mnt/user/backups/city-resources on the array (appdata lives on the cache SSD, so the copy is
+on other disks). Copies are kept 14 days, one folder a day. The privacy notice's deletion schedule is applied to
+every copy kept, each day, so a backup never holds contact details longer than the notice promises.
 
-    python -I backup_server.py                    copy from Z:\\appdata\\city-resources\\data
-    python -I backup_server.py --from <folder>    copy from another folder
+    python -I backup_server.py --from <data folder> --to <backup folder>     the same by hand
 """
 from __future__ import annotations
 
@@ -23,21 +24,16 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import review_submissions as RS  # noqa: E402
 
-SERVER = Path(r"Z:\appdata\city-resources\data")
-DEST = ROOT / "data" / "server_backup"
 KEEP_DAYS = 14
 FILES = ("submissions.jsonl", "suggestions.jsonl", "feedback.jsonl")
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--from", dest="src", default=str(SERVER))
-    a = ap.parse_args(argv)
-    src = Path(a.src)
-    if not src.exists():
-        print(f"backup: {src} is not reachable; nothing copied")
+def run(src, dest):
+    src, dest = Path(src), Path(dest)
+    if not src.exists() or not dest.exists():
+        print(f"backup: {src if not src.exists() else dest} is not there; nothing copied", flush=True)
         return 1
-    today = DEST / dt.date.today().isoformat()
+    today = dest / dt.date.today().isoformat()
     today.mkdir(parents=True, exist_ok=True)
     copied = []
     hist = src / "er_history.db"
@@ -52,7 +48,7 @@ def main(argv=None):
     # keep 14 days; every copy kept follows the deletion schedule
     cutoff = dt.date.today() - dt.timedelta(days=KEEP_DAYS)
     removed = 0
-    for d in sorted(p for p in DEST.iterdir() if p.is_dir()):
+    for d in sorted(p for p in dest.iterdir() if p.is_dir()):
         try:
             day = dt.date.fromisoformat(d.name)
         except ValueError:
@@ -62,8 +58,17 @@ def main(argv=None):
             removed += 1
         else:
             RS.purge(folder=d)
-    print(f"backup: {', '.join(copied) or 'nothing to copy'} -> {today}; {removed} copies older than {KEEP_DAYS} days removed")
+    print(f"backup: {', '.join(copied) or 'nothing to copy'} -> {today}; {removed} copies older than {KEEP_DAYS} days removed",
+          flush=True)
     return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--from", dest="src", required=True)
+    ap.add_argument("--to", dest="dest", required=True)
+    a = ap.parse_args(argv)
+    return run(a.src, a.dest)
 
 
 if __name__ == "__main__":

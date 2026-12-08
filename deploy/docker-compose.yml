@@ -2,9 +2,10 @@
 #
 #   cd /mnt/user/appdata/city-resources-src/deploy && docker compose -p city-resources up -d --build
 #
-# The database and the files the site writes (submissions, feedback) live in
-# /mnt/user/appdata/city-resources/data. The PC copies a new database there after each rebuild
-# (deploy/sync_to_server.cmd); the site notices and reloads its search index by itself.
+# Everything runs here; no PC is involved. The project (code, data/, .env) is /mnt/user/appdata/city-resources-src.
+# The website reads /mnt/user/appdata/city-resources/data (the published database and the files the site writes:
+# submissions, feedback). The worker rebuilds the database in the project folder on its schedule and publishes it
+# there; the site notices a new database and reloads its search index by itself.
 services:
   portal:
     build:
@@ -38,6 +39,24 @@ services:
       - traefik.http.routers.city-resources-api.middlewares=securityHeaders@file
       - traefik.http.routers.city-resources-api.priority=100
       - traefik.http.routers.city-resources-api.service=city-resources
+
+  # the data pipeline on its schedule (scheduler.py: daily 07:30, Sundays 03:00, the 1st at 04:00, Toronto time):
+  # it rebuilds the database in the project folder, publishes it to the website's data folder, and backs that folder
+  # up to the array. No PC is involved.
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.worker
+    image: city-resources-worker:latest
+    container_name: city-resources-worker
+    restart: unless-stopped
+    environment:
+      SITE_DATA: /publish  # review_submissions.py reads what people sent from the website's data folder
+    volumes:
+      - /mnt/user/appdata/city-resources-src:/app
+      - /mnt/user/appdata/city-resources/data:/publish
+      - /mnt/user/backups/city-resources:/backup
+    networks: [lazypandas]
 
 networks:
   lazypandas:

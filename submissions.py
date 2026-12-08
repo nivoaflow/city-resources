@@ -18,7 +18,9 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-FILE = ROOT / "data" / "submissions.jsonl"
+# the website's data folder, where it saves what people send (in the worker container: /publish)
+SITE_DATA = Path(__import__("os").environ.get("SITE_DATA") or ROOT / "data")
+FILE = SITE_DATA / "submissions.jsonl"
 _lock = threading.RLock()  # also held by the server's 'Suggest an update' writes and the retention clean-up
 
 KINDS = ("job", "program", "update", "volunteer")
