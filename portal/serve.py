@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent))  # submissions.py
 from hours import DAYS, parse_hours  # noqa: E402
 import topics as T  # noqa: E402
+import er_live  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 DB = Path(sys.argv[2]) if len(sys.argv) > 2 else HERE.parent / "data" / "city_resources.db"  # optional: another copy of the database
@@ -220,8 +221,9 @@ def hours_schedule(r):
     """the parsed hours, marked 'stale' (with the year) when they come from an old list rather than a recent
     source, the organization's website or OpenStreetMap"""
     sched = parse_hours(r.get("hours"))
-    year = str(r.get("hours_updated") or r.get("last_updated") or "")[:4]
-    if sched["kind"] in ("weekly", "always", "monthly") and (r.get("hours_source") or "source") == "source" and year.isdigit()             and int(year) <= now_toronto().year - STALE_YEARS:
+    m = re.search(r"(?:19|20)\d\d", str(r.get("hours_updated") or r.get("last_updated") or ""))  # '2020-12-15' or '23/04/2018'
+    year = m.group() if m else ""
+    if sched["kind"] in ("weekly", "always", "monthly") and (r.get("hours_source") or "source") == "source" and year             and int(year) <= now_toronto().year - STALE_YEARS:
         sched = dict(sched, kind="stale", shape=sched["kind"], year=int(year))
     return sched
 
@@ -839,7 +841,31 @@ def save_suggestion(body):
     return {"ok": True}
 
 
-ROUTES = {"/api/names": api_names, "/api/topics": api_topics, "/api/service": api_service, "/api/jobs": api_jobs, "/api/services": api_services, "/api/needs": api_needs, "/api/opportunities": api_opportunities, "/api/stats": api_stats}
+def api_care(q):
+    """emergency departments and urgent care in Ontario: live waits, official monthly figures, nearest first"""
+    r = er_live.report()
+    origin = locate(q)
+    area = q.get("area") or "toronto"
+    for s in r["sites"]:
+        s["km"] = round(km(origin, (s["lat"], s["lon"])), 1) if origin and s["lat"] else None
+    if area != "ontario":
+        if origin and area == "near":
+            r["sites"] = [s for s in r["sites"] if s["km"] is not None and s["km"] <= 40]
+        else:
+            box = (43.40, 44.15, -80.10, -78.75) if area == "gta" else (43.58, 43.86, -79.64, -79.11)
+            r["sites"] = [s for s in r["sites"] if s["lat"] and box[0] <= s["lat"] <= box[1] and box[2] <= s["lon"] <= box[3]]
+    if q.get("kids") == "1":
+        r["sites"] = [s for s in r["sites"] if s["kids"]]
+    nowait = 10 ** 6
+    if origin:
+        r["sites"].sort(key=lambda s: (s["km"] is None, s["km"] or 0))
+    else:
+        r["sites"].sort(key=lambda s: (s["live"]["minutes"] if s["live"] else nowait, (s["official"] or {}).get("see_doctor_h") or 99, s["name"]))
+    r["origin"] = origin
+    return r
+
+
+ROUTES = {"/api/care": api_care, "/api/names": api_names, "/api/topics": api_topics, "/api/service": api_service, "/api/jobs": api_jobs, "/api/services": api_services, "/api/needs": api_needs, "/api/opportunities": api_opportunities, "/api/stats": api_stats}
 STATIC = {"/": "index.html", "/index.html": "index.html"}
 
 
@@ -910,5 +936,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"City Resources portal on http://{HOST}:{PORT}  (data: {DB})", flush=True)
-    threading.Thread(target=lambda: api_topics({}), daemon=True).start()  # build the search index now, not on the first visit
+    threading.Thread(target=lambda: api_topics({}), daemon=True).start()
+    er_live.start()  # emergency waits: live every 15 minutes, official monthly figures daily  # build the search index now, not on the first visit
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

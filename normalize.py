@@ -431,8 +431,8 @@ def hours_rank(r):
     a person, 1 pattern-matched off a website or OpenStreetMap, 0 published hours more than two years old"""
     src = r.get("hours_source") or "source"
     if src == "source":
-        year = str(r.get("last_updated") or "")[:4]
-        return 3 if not year.isdigit() or int(year) >= dt.date.today().year - 2 else 0
+        m = re.search(r"(?:19|20)\d\d", str(r.get("last_updated") or ""))  # '2020-12-15' or '23/04/2018'
+        return 3 if not m or int(m.group()) >= dt.date.today().year - 2 else 0
     return 2 if src.startswith("agency website (read") else 1
 
 

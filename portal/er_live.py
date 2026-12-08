@@ -1,0 +1,232 @@
+"""Emergency department waits for Ontario, kept fresh by the site itself (a background thread in serve.py).
+
+Live waits, every 15 minutes:
+  - first party: the hospital's own site, read directly (Trillium Health Partners' wait-time service; the Halton
+    Healthcare and London Health Sciences Centre wait pages);
+  - otherwise ER Compass (ercompass.ca/api/current), which gathers the waits hospitals post on their own sites.
+    Its public data is licensed CC BY-NC 4.0: free for non-commercial use with credit, which the page gives.
+Official monthly figures, once a day: Ontario Health's "Time spent in emergency departments" (drivepublic.hqontario.ca),
+the same data its public report page shows, by hospital site.
+
+Every number keeps where it came from and when; a live wait older than MAX_AGE is not shown.
+Sites (names, addresses, which source is which) come from er_sites.json, built by build_er_sites.py.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import html
+import json
+import re
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+UA = "TorontoHelpDirectory/0.3 (free, non-commercial community help directory; emergency wait times shown with credit)"
+LIVE_EVERY = 15 * 60
+OFFICIAL_EVERY = 24 * 3600
+MAX_AGE = dt.timedelta(hours=3)
+ERC = "https://ercompass.ca/api/current?province=ON"
+OH = "https://drivepublic.hqontario.ca/Report/GetTopHospitalsEDCombined?ResultType={}&org_ID=-354&fieldName=LOS_mean&lang=en"
+# hospitals that ask that their live wait not be republished: their own page is linked instead
+LINK_ONLY = {"Sunnybrook Health Sciences Centre"}
+
+_lock = threading.Lock()
+STATE = {"live": {}, "official": {}, "period": None, "live_at": None, "official_at": None, "errors": {}}
+
+
+def sites():
+    try:
+        return json.loads((HERE / "er_sites.json").read_text(encoding="utf-8"))["sites"]
+    except FileNotFoundError:
+        return []
+
+
+def now():
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def fetch(url, as_json=True, timeout=30):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json" if as_json else "text/html"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        body = r.read().decode("utf-8", "replace")
+    return json.loads(body) if as_json else body
+
+
+def text_of(page):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<script.*?</script>|<style.*?</style>|<[^>]+>", " ", page, flags=re.S)))
+
+
+def toronto_time(hm, ampm=None, day=None):
+    """'10:30', 'pm' -> today's (or the given day's) time in Toronto, as UTC"""
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo("America/Toronto")
+    h, m = (int(x) for x in hm.split(":"))
+    if ampm:
+        h = h % 12 + (12 if ampm.lower().startswith("p") else 0)
+    base = day or dt.datetime.now(tz)
+    t = base.replace(hour=h, minute=m, second=0, microsecond=0)
+    if t > dt.datetime.now(tz) + dt.timedelta(minutes=5):  # a time later than now was yesterday's
+        t -= dt.timedelta(days=1)
+    return t.astimezone(dt.timezone.utc)
+
+
+# ---------- first party ----------
+
+def thp():
+    out = {}
+    for code in ("MH", "CVH", "QHC"):
+        d = fetch(f"https://edwt-prd.thp.ca/waittimes/stats/{code}")
+        if d.get("averageTimeToSeeDoctor80th") is None or not d.get("lastUpdated"):
+            continue
+        out[f"thp:{code}"] = {"minutes": round(float(d["averageTimeToSeeDoctor80th"]) * 60),
+                              "measure": "8 in 10 patients see a doctor within this time",
+                              "waiting": d.get("patientsWaitingToSeeDoctor"),
+                              "as_of": dt.datetime.fromisoformat(d["lastUpdated"][:26] + d["lastUpdated"][-6:]).astimezone(dt.timezone.utc)}
+    return out
+
+
+def halton():
+    t = text_of(fetch("https://www.haltonhealthcare.on.ca/emergency-department", as_json=False))
+    m = re.search(r"Last Updated:\s*([A-Z][a-z]{2}) (\d{1,2}), (\d{1,2}:\d{2}) ([AP]M)", t)
+    if not m:
+        return {}
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo("America/Toronto")
+    today = dt.datetime.now(tz)
+    day = dt.datetime.strptime(f"{m.group(1)} {m.group(2)} {today.year}", "%b %d %Y").replace(tzinfo=tz)
+    if day.date() > today.date():
+        day = day.replace(year=today.year - 1)
+    as_of = toronto_time(m.group(3), m.group(4), day)
+    out = {}
+    for site in ("georgetown", "milton", "oakville"):
+        w = re.search(rf"{site}\s+(\d+)\s*Hour\(s\)\s*and\s*(\d+)\s*Minute\(s\)", t, re.I)
+        if w:
+            out[f"halton:{site}"] = {"minutes": int(w.group(1)) * 60 + int(w.group(2)),
+                                     "measure": "estimated wait to see a doctor", "as_of": as_of}
+    return out
+
+
+def lhsc():
+    t = text_of(fetch("https://www.lhsc.on.ca/adult-ed/emergency-department-wait-times", as_json=False))
+    out = {}
+    for site in ("University Hospital", "Victoria Hospital"):
+        w = re.search(rf"{site} Emergency Department Current wait time:\s*(\d+(?:\.\d+)?)\s*Hours?(?:\s*(?:and)?\s*(\d+)\s*Minutes?)?"
+                      rf".*?Last updated:\s*(\d{{1,2}}:\d{{2}})\s*([ap])\.?m", t, re.I)
+        if w:
+            out[f"lhsc:{site}"] = {"minutes": round(float(w.group(1)) * 60) + int(w.group(2) or 0),
+                                   "measure": "current wait to see a doctor", "as_of": toronto_time(w.group(3), w.group(4))}
+    return out
+
+
+FIRST_PARTY = {"thp": thp, "halton": halton, "lhsc": lhsc}
+
+
+# ---------- ER Compass ----------
+
+def ercompass():
+    d = fetch(ERC)
+    out = {}
+    for h in d.get("hospitals", []):
+        mins = h.get("wait_minutes")
+        if mins is None or mins < 0 or (h.get("wait_quality") or {}).get("label") == "frozen" or (h.get("wait_stale_hours") or 0) > 3:
+            continue
+        as_of = None
+        for k in ("as_of", "fetched_at"):
+            try:
+                as_of = dt.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", str(h.get(k))).replace("Z", "+00:00")).astimezone(dt.timezone.utc)
+                break
+            except (TypeError, ValueError):
+                continue
+        out[h["hospital"]] = {"minutes": round(mins), "measure": "the hospital's posted wait estimate", "as_of": as_of,
+                              "kids": h.get("pediatric")}
+    return out
+
+
+# ---------- refresh ----------
+
+def refresh_live():
+    live, errors = {}, {}
+    for name, fn in FIRST_PARTY.items():
+        try:
+            for k, v in fn().items():
+                live[k] = dict(v, source="hospital")
+        except Exception as e:  # noqa: BLE001  one hospital's page changing must not stop the others
+            errors[name] = f"{type(e).__name__}: {e}"[:200]
+    try:
+        for k, v in ercompass().items():
+            live[f"erc:{k}"] = dict(v, source="ercompass")
+    except Exception as e:  # noqa: BLE001
+        errors["ercompass"] = f"{type(e).__name__}: {e}"[:200]
+    with _lock:
+        STATE["live"], STATE["live_at"] = live, now()
+        STATE["errors"] = {k: v for k, v in STATE["errors"].items() if k.startswith("official")} | errors
+
+
+def refresh_official():
+    off, period = {}, None
+    try:
+        for kind in ("PIA", "L"):  # time to see a doctor; total time for low-urgency patients who went home
+            for x in fetch(OH.format(kind), timeout=60):
+                if x.get("SNum") == -354:
+                    off.setdefault("ontario", {})[kind] = x.get("LOS_mean")
+                else:
+                    off.setdefault(x["SNum"], {})[kind] = x.get("LOS_mean")
+                period = x.get("Key") or period
+    except Exception as e:  # noqa: BLE001
+        with _lock:
+            STATE["errors"]["official"] = f"{type(e).__name__}: {e}"[:200]
+        return
+    with _lock:
+        STATE["official"], STATE["period"], STATE["official_at"] = off, period, now()
+        STATE["errors"].pop("official", None)
+
+
+def loop():
+    last_official = 0
+    while True:
+        if time.time() - last_official > OFFICIAL_EVERY or not STATE["official"]:
+            refresh_official()
+            last_official = time.time()
+        refresh_live()
+        time.sleep(LIVE_EVERY)
+
+
+def start():
+    threading.Thread(target=loop, daemon=True, name="er-waits").start()
+
+
+def period_label(key):
+    try:
+        return dt.date(int(key[:4]), int(key[4:6]), 1).strftime("%B %Y")
+    except (TypeError, ValueError):
+        return None
+
+
+def report():
+    """every site with its live wait (if any, and recent) and its official monthly figures"""
+    with _lock:
+        live, off, period = dict(STATE["live"]), dict(STATE["official"]), STATE["period"]
+        live_at, errors = STATE["live_at"], dict(STATE["errors"])
+    t = now()
+    out = []
+    for s in sites():
+        w = None
+        if s["name"] not in LINK_ONLY:
+            w = (s.get("live") and live.get(s["live"])) or (s.get("erc") and live.get(f"erc:{s['erc']}"))
+        if w and w.get("as_of") and t - w["as_of"] > MAX_AGE:
+            w = None
+        o = off.get(s.get("oh")) or {}
+        if not (s.get("oh") or s.get("live") or s.get("known") or w):
+            continue  # on the live list once, but no emergency department reported, posted or known there now
+        out.append({
+            "id": s["id"], "name": s["name"], "city": s["city"], "address": s["address"], "lat": s["lat"], "lon": s["lon"],
+            "kind": s["kind"], "kids": s["kids"], "wait_page": s.get("wait_page"),
+            "live": w and {"minutes": w["minutes"], "measure": w["measure"], "source": w["source"],
+                           "as_of": w["as_of"] and w["as_of"].isoformat(), "waiting": w.get("waiting")},
+            "link_only": s["name"] in LINK_ONLY,
+            "official": o and {"see_doctor_h": o.get("PIA"), "low_urgency_total_h": o.get("L")},
+        })
+    return {"sites": out, "period": period_label(period), "ontario": off.get("ontario"),
+            "live_at": live_at and live_at.isoformat(), "errors": errors}

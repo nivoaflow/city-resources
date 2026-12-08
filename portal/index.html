@@ -92,6 +92,34 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .tag.ok{background:var(--ok-wash);color:var(--ok)}
 .job .hourly{font-weight:500;font-size:14px;color:var(--ink-4);margin-left:6px}
 @media (max-width:1100px){.choose{grid-template-columns:1fr 1fr}}
+/* getting care */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.c911{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;background:var(--red-wash);border:1px solid #F1C9C2;border-radius:14px;padding:14px 20px;margin:0 0 18px;font-size:16.5px;color:var(--ink)}
+.c911 a{color:var(--red);font-weight:800;font-size:20px}
+.copts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 26px}
+.copt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.copt b{font-size:16.5px} .copt p{margin:0;color:var(--ink-3);font-size:14.5px;flex:1} .copt a{font-weight:600}
+.copt .big{font-size:20px;font-weight:800;color:var(--brand);text-decoration:none}
+.cbar{display:grid;grid-template-columns:1.3fr auto auto auto;gap:12px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.cbar .field input,.cbar select{height:44px}
+.cbar .chk{display:flex;align-items:center;gap:8px;height:44px;font-size:15px;white-space:nowrap}
+.clay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:24px;padding-top:20px;align-items:start}
+.cmap{position:sticky;top:16px;height:min(70vh,640px);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+#cmap{width:100%;height:100%}
+.er{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px}
+.er h3{font-size:17.5px;line-height:1.3;margin:0} .er .where{color:var(--ink-3);font-size:14.5px}
+.er .wait{text-align:right;min-width:150px} .er .wait b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.15}
+.er .wait small{display:block;color:var(--ink-4);font-size:13px;line-height:1.35}
+.er .wait.none b{font-size:15px;font-weight:600;color:var(--ink-4)}
+.er .typ{grid-column:1/-1;font-size:14px;color:var(--ink-3);border-top:1px solid var(--line-soft);padding-top:8px;margin-top:6px}
+.er .links{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14.5px;font-weight:600}
+.er .tag{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:2px;background:var(--brand-wash);color:var(--brand)}
+.er.hl{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-wash)}
+.mk.w1{background:#2F6B4F} .mk.w2{background:var(--amber)} .mk.w3{background:var(--red)} .mk.w0{background:var(--ink-5)}
+.cnote{font-size:14.5px;color:var(--ink-3);max-width:880px} .cnote h2{font-size:18px;color:var(--ink);margin:26px 0 6px}
+@media (max-width:1100px){.copts{grid-template-columns:1fr 1fr}.clay{grid-template-columns:1fr}.cmap{position:static;height:340px;order:-1}}
+@media (max-width:860px){.copts{grid-template-columns:1fr}.cbar{grid-template-columns:1fr 1fr}.cbar .field{grid-column:1/-1}
+  .er{grid-template-columns:1fr}.er .wait{text-align:left}.c911{font-size:15.5px}}
 @media (max-width:860px){.choose{grid-template-columns:1fr}.sform{padding:20px}.sform .grid{grid-template-columns:1fr}}
 .forms{margin:4px 0 6px;padding-left:20px} .forms li{padding:3px 0}
 .safety-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:1100px;padding-bottom:40px}
@@ -442,7 +470,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
     <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <ul class="nf-list" id="nfList" role="listbox" aria-label="Places" hidden></ul></form>
   <nav class="main" aria-label="Main">
-    <a href="#/" data-r="home">Find help</a><a href="#/jobs" data-r="jobs">Jobs</a><a href="#/programs" data-r="programs">Programs</a><a href="#/about" data-r="about">About</a>
+    <a href="#/" data-r="home">Find help</a><a href="#/care" data-r="care">Getting care</a><a href="#/jobs" data-r="jobs">Jobs</a><a href="#/programs" data-r="programs">Programs</a><a href="#/about" data-r="about">About</a>
   </nav>
 </div></header>
 
@@ -514,6 +542,29 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
 </div>
 
 <div class="page" id="p-service"><div class="wrap" id="serviceBody"></div></div>
+
+<div class="page" id="p-care"><div class="wrap">
+  <div class="simple-head"><h1>Getting care</h1><p>How long the wait is at emergency departments across Ontario right now, and other ways to get care sooner.</p></div>
+  <div class="c911" role="note"><span><b>Emergency?</b> Call</span><a href="tel:911">911</a><span>Do not wait for a number on this page. People with the most urgent needs are always seen first.</span></div>
+  <div class="copts">
+    <div class="copt"><b>Not sure where to go?</b><p>Health811 connects you with a registered nurse for free, any time of day or night.</p><a class="big" href="tel:811">Call 811</a><span class="small muted">TTY <a href="tel:18667970007">1-866-797-0007</a> · <a href="https://health811.ontario.ca" target="_blank" rel="noopener">health811.ontario.ca</a></span></div>
+    <div class="copt"><b>Walk-in and urgent care</b><p>For things that cannot wait for your doctor but are not emergencies.</p><a href="#/search?q=walk-in%20clinic">Walk-in clinics near you</a><a href="#/search?q=urgent%20care">Urgent care centres</a></div>
+    <div class="copt"><b>Mental health crisis</b><p>Talk or text with someone now: <a href="tel:988">988</a>, the suicide crisis helpline, any time.</p><a href="#/search?topic=mental.crisis">Crisis lines and services</a></div>
+    <div class="copt"><b>No family doctor?</b><p>Community health centres and clinics that take new patients, many free without OHIP.</p><a href="#/search?topic=health.primary">Doctors and health centres</a></div>
+  </div>
+  <h2 class="sr-only">Emergency departments</h2>
+  <form class="cbar" id="careForm">
+    <label class="field">Near<input type="text" name="near" placeholder="Postal code or street address" autocomplete="postal-code"></label>
+    <button class="btn btn-line" type="button" id="careLoc">Use my location</button>
+    <label class="field">Show<select name="area"><option value="toronto">Toronto</option><option value="gta">Toronto and the GTA</option><option value="ontario">All of Ontario</option></select></label>
+    <label class="chk"><input type="checkbox" name="kids" value="1"> Children's emergency only</label>
+  </form>
+  <div class="clay">
+    <div><div class="summary"><span id="careSummary"></span></div><div class="list" id="careList"></div></div>
+    <div class="cmap"><div id="cmap" aria-label="Map of emergency departments"></div></div>
+  </div>
+  <div class="cnote" id="careNote"></div>
+</div></div>
 
 <div class="page" id="p-jobs"><div class="wrap">
   <div class="simple-head"><h1>Jobs</h1><p>Jobs you can start with, the pay up front, and free help getting hired. From Job Bank, employers' own career sites and job sites.</p></div>
@@ -693,12 +744,13 @@ const hoursFrom=r=>/^OpenStreetMap/.test(r.hours_source||'')?'Hours from OpenStr
 function parse(){const h=location.hash.replace(/^#\/?/,'');const [path,qs]=h.split('?');const q=Object.fromEntries(new URLSearchParams(qs||''));
   if((path||'').startsWith('service/')){q.id=path.split('/')[1];return{path:'service',q}}return{path:path||'home',q}}
 function go(path,q){location.hash='#/'+path+(q&&Object.keys(q).length?'?'+new URLSearchParams(q):'')}
-function route(){const {path,q}=parse();const page=['home','start','search','service','jobs','programs','about','submit','safety','privacy','terms'].includes(path)?path:'home';
+function route(){const {path,q}=parse();const page=['home','start','search','service','care','jobs','programs','about','submit','safety','privacy','terms'].includes(path)?path:'home';
   setSensitive(page==='safety'||(page==='search'&&(/^(safety|housing\.(shelters|dropins)|mental\.crisis|legal\.family)/.test(q.topic||'')||q.who==='lgbtq'||SENSITIVE.test(q.q||''))));
   $$('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+page));
   $$('nav.main a').forEach(a=>a.classList.toggle('on',a.dataset.r===(['search','service','start'].includes(page)?'home':page)));
   window.scrollTo(0,0);
   if(page==='home')home(); if(page==='start')startPage(); if(page==='search')runSearch(q); if(page==='service')loadService(q.id);
+  if(page==='care')loadCare(q);
   if(page==='jobs')loadJobs(q); if(page==='programs')loadPrograms(); if(page==='about')loadAbout(); if(page==='submit')submitPage(q);}
 window.addEventListener('hashchange',route);
 
@@ -1172,6 +1224,53 @@ function loadPrograms(more,force){if(!force&&$('#progRows').innerHTML)return;pof
 
 let aboutDone=false;
 const tip=$('#tip');const showTip=(e,h)=>{tip.innerHTML=h;tip.style.display='block';tip.style.left=Math.min(e.clientX+14,innerWidth-260)+'px';tip.style.top=(e.clientY+14)+'px'};const hideTip=()=>tip.style.display='none';
+/* ---------- getting care: emergency waits ---------- */
+let CMAP=null,CLAYER=null,careTimer=0;
+const hm=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?`${h} h${r?' '+r+' min':''}`:`${r} min`};
+const hrs=h=>h==null?'':(h<1?Math.round(h*60)+' min':String(+h.toFixed(1)).replace(/\.0$/,'')+' h');
+const erClock=iso=>{try{return new Date(iso).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit',timeZone:'America/Toronto'})}catch(e){return''}};
+const waitClass=s=>!s.live?'w0':s.live.minutes<120?'w1':s.live.minutes<300?'w2':'w3';
+function careQuery(){const f=$('#careForm'),q={area:f.area.value};if(f.kids.checked)q.kids='1';
+  const near=f.near.value.trim();if(/^my location$/i.test(near)&&coords){q.lat=coords[0];q.lon=coords[1]}else if(near)q.near=near;return q}
+async function loadCare(q){const f=$('#careForm');
+  if(!f.dataset.ready){f.dataset.ready=1;
+    f.onsubmit=e=>{e.preventDefault();go('care',careQuery())};
+    f.area.onchange=f.kids.onchange=()=>go('care',careQuery());
+    f.near.onchange=()=>go('care',careQuery());
+    $('#careLoc').onclick=()=>locate($('#careLoc'),()=>{f.near.value='my location';go('care',careQuery())})}
+  f.area.value=q.area||(q.near||q.lat?'gta':'toronto');f.kids.checked=q.kids==='1';
+  if(q.near)f.near.value=q.near;else if(q.lat)f.near.value='my location';
+  clearTimeout(careTimer);careTimer=setTimeout(()=>{if(parse().path==='care')loadCare(parse().q)},5*60*1000);
+  let d;try{d=await api('/api/care',q)}catch(e){$('#careList').innerHTML='<p class="muted">Wait times could not be loaded. Try again in a minute.</p>';return}
+  const live=d.sites.filter(s=>s.live).length;
+  $('#careSummary').innerHTML=`${fmt(d.sites.length)} emergency departments${q.kids==='1'?' for children':''}${d.origin?', nearest first':', shortest posted wait first'} · ${live} post a live wait`;
+  $('#careList').innerHTML=d.sites.length?d.sites.map(s=>erCard(s,d.period)).join(''):'<p class="muted">No emergency departments match. Try "All of Ontario".</p>';
+  careMap(d);
+  $('#careNote').innerHTML=`<h2>How to read these numbers</h2>
+    <p><b>Live waits</b> are each hospital's own estimate of how long most people wait to see a doctor, posted on the hospital's website. Hospitals measure this in different ways, and the wait can change quickly. The most urgent patients are seen first, so your wait may be shorter or longer. Waits older than three hours are not shown.</p>
+    <p><b>Typical</b> figures are the official monthly averages from Ontario Health${d.period?' for '+esc(d.period):''}: the average time from arriving to first seeing a doctor${d.ontario&&d.ontario.PIA?` (${hrs(d.ontario.PIA)} across Ontario)`:''}, and the average total visit for people with minor problems who went home${d.ontario&&d.ontario.L?` (${hrs(d.ontario.L)} across Ontario)`:''}.</p>
+    <p class="credit">Live waits read from the hospitals' own websites (Trillium Health Partners, Halton Healthcare, London Health Sciences Centre), and for other hospitals gathered from their websites by <a href="https://ercompass.ca" target="_blank" rel="noopener">ER Compass</a> (CC BY-NC 4.0). Typical figures: Ontario Health, <a href="https://www.ontariohealth.ca/system/reporting/performance/time-spent-in-emergency-departments" target="_blank" rel="noopener">Time Spent in Emergency Departments</a> (National Ambulatory Care Reporting System, Canadian Institute for Health Information). Hospital locations: Government of Ontario.</p>`}
+function erCard(s,period){
+  const w=s.live?`<div class="wait"><b>About ${hm(s.live.minutes)}</b><small>to see a doctor<br>${s.live.source==='hospital'?'posted by the hospital':'hospital estimate, via ER Compass'}${s.live.as_of?' · '+erClock(s.live.as_of):''}</small></div>`
+    :`<div class="wait none"><b>${s.link_only?'Live wait on the hospital\'s site':'No live wait posted'}</b></div>`;
+  const o=s.official||{};
+  const typ=o.see_doctor_h!=null?`<div class="typ">Typical${period?' in '+esc(period):''}: ${hrs(o.see_doctor_h)} to see a doctor${o.low_urgency_total_h!=null?` · ${hrs(o.low_urgency_total_h)} for a whole visit with a minor problem`:''}</div>`:'';
+  const dir=dirURL({address:s.address,city:s.city,latitude:s.lat,longitude:s.lon});
+  return `<article class="er" id="er-${esc(s.id)}" data-id="${esc(s.id)}"><div><h3>${esc(s.name)}${s.kids?'<span class="tag">Children</span>':''}${s.kind==='urgent'?'<span class="tag">Urgent care</span>':''}</h3>
+    <div class="where">${esc([s.address,s.city].filter(Boolean).join(', '))}${s.km!=null?` · ${s.km} km`:''}</div></div>${w}${typ}
+    <div class="links">${s.wait_page?`<a href="${esc(s.wait_page)}" target="_blank" rel="noopener">Hospital's wait page</a>`:''}${dir?`<a href="${dir}" target="_blank" rel="noopener">Directions</a>`:''}</div></article>`}
+function careMap(d){if(typeof L==='undefined')return;
+  if(!CMAP){CMAP=L.map('cmap',{zoomControl:true,scrollWheelZoom:false});
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© OpenStreetMap contributors'}).addTo(CMAP);CLAYER=L.layerGroup().addTo(CMAP);
+    $('#careList').addEventListener('mouseover',e=>{const c=e.target.closest('.er');if(c)erFlash(c.dataset.id)})}
+  CLAYER.clearLayers();const pts=[];
+  d.sites.forEach(s=>{if(!s.lat)return;const m=L.marker([s.lat,s.lon],{icon:L.divIcon({className:'',html:`<div class="mk ${waitClass(s)}" data-er="${esc(s.id)}">${s.live?Math.round(s.live.minutes/60):'–'}</div>`,iconSize:[26,26],iconAnchor:[13,13]})});
+    m.bindTooltip(esc(s.name)+(s.live?' · about '+hm(s.live.minutes):''));m.on('click',()=>{const c=$('#er-'+s.id);if(c){c.scrollIntoView({behavior:'smooth',block:'center'});erFlash(s.id)}});CLAYER.addLayer(m);pts.push([s.lat,s.lon])});
+  if(d.origin){L.marker(d.origin,{icon:L.divIcon({className:'',html:'<div class="mk me"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(CLAYER);pts.push(d.origin)}
+  setTimeout(()=>{CMAP.invalidateSize();if(pts.length)CMAP.fitBounds(pts,{padding:[30,30],maxZoom:13});else CMAP.setView([43.70,-79.40],10)},30)}
+function erFlash(id){$$('.er.hl').forEach(c=>c.classList.remove('hl'));const c=$('#er-'+CSS.escape(id));if(c)c.classList.add('hl');
+  $$('#cmap .mk.on').forEach(m=>m.classList.remove('on'));const m=document.querySelector(`#cmap .mk[data-er="${CSS.escape(id)}"]`);if(m)m.classList.add('on')}
+
 function loadAbout(){if(aboutDone)return;aboutDone=true;
  api('/api/stats').then(S=>{const T=S.totals;const pct=v=>Math.round(100*v/T.services);
   $('#aboutLede').textContent=`This directory lists ${fmt(T.places)} places in Toronto offering ${fmt(T.services)} services and programs, along with ${fmt(T.jobs_showable)} current job postings and ${fmt(T.programs)} programs and activities. All of it comes from public sources and is refreshed every week.`;

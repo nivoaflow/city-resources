@@ -59,6 +59,10 @@ goto end
 
 :monthly
 
+rem emergency departments: names, addresses and which wait source is which (the waits themselves the site fetches)
+%PY% -I build_er_sites.py >> %LOG% 2>&1
+if exist "Z:\appdata\city-resources-src\portal" copy /y "%~dp0portal\er_sites.json" "Z:\appdata\city-resources-src\portal\" >> %LOG% 2>&1
+
 %PY% -I collect.py --only ats_boards --ats-full >> %LOG% 2>&1
 
 %PY% -I normalize.py >> %LOG% 2>&1
