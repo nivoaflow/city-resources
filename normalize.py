@@ -1073,12 +1073,25 @@ def site_checks(df):
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.strip():
             a = json.loads(line)
-            ans[a["website"]] = a  # a later reading of the same site replaces an earlier one
+            ans.setdefault(a["website"], []).append(a)
     auto = lambda s: isinstance(s, str) and ("auto-" in s or s.startswith("OpenStreetMap"))
     n = {"hours": 0, "application": 0, "eligibility": 0, "description": 0, "cost": 0, "languages": 0, "email": 0, "notes": 0}
     for i in df.index[df.website.isin(ans.keys())]:
-        a = ans[df.at[i, "website"]]
+        # one site can have an answer per program ('only': the listings it is about); a later reading replaces an earlier one
+        fits = [a for a in ans[df.at[i, "website"]] if not a.get("only") or df.at[i, "name"] in a["only"]]
+        if not fits:
+            continue
+        a = fits[-1]
         df.at[i, "site_checked"] = f"{a['checked']}|{a.get('url') or a['website']}|{a.get('status')}"
+        if a.get("status") == "bad site":  # the address now shows something else (spam, a parked domain)
+            df.at[i, "website"] = None
+            df.at[i, "site_note"] = "Their old website now shows unrelated content, so we removed the link."
+            n["notes"] += 1
+            continue
+        if a.get("status") == "not toronto":  # the site shows the place is elsewhere ('Hamiota, Manitoba')
+            df.at[i, "is_toronto"] = 0
+            n["notes"] += 1
+            continue
         if a.get("status") in ("closed", "moved") or a.get("address_on_site"):
             df.at[i, "site_note"] = (a.get("note") or "") + (f": {a['address_on_site']}" if a.get("address_on_site") else "")
             n["notes"] += 1

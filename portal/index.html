@@ -886,6 +886,7 @@ function card(r,n){
   const plist=[...hit,...progs.filter(p=>!hit.includes(p))];
   const progLine=plist.length?`<div class="progs"><b>${plist.length+1} services here:</b> ${plist.slice(0,3).map(p=>hit.includes(p)?`<span class="m">${esc(p)}</span>`:esc(p)).join(' · ')}${plist.length>3?` · +${plist.length-3} more`:''}</div>`:'';
   const note=avail?`<div class="note">${r.available_units>0?`<span class="ok">${fmt(r.available_units)} beds or rooms empty</span>`:'<span class="full">Full</span>'} at the City's 4 a.m. count, ${esc(dateText(r.last_updated))}</div>`
+    :r.site_note&&/closed|moved|different address/i.test(r.site_note)?`<div class="note">${/closed/i.test(r.site_note)?'Their website says this is closed.':'Their website gives a different address.'} Please call before you go.</div>`
     :old?`<div class="note">Last confirmed ${esc(dateText(r.last_updated)||'over two years ago')}. Please call before you go.</div>`
     :autoHours(r)&&r.hours&&readable(r.schedule)?`<div class="note">${hoursFrom(r)} Please call to confirm.</div>`:'';
   const dir=dirURL(r);
