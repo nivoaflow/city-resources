@@ -55,8 +55,10 @@ MATCH = [
 # emergency departments that Ontario Health's monthly report leaves out and that post no wait: shown anyway
 KNOWN_ED = {"Mount Sinai Hospital", "Queensway Carleton Hospital"}
 # where the geocoder finds nothing: the hospital's point in Statistics Canada's Open Database of Healthcare Facilities
-# (raw_health_odhf; looked up 2026-12-08). Weeneebayko (Moose Factory) has no point there and stays off the map.
-ODHF_POINTS = {"Brockville General Hospital": (44.597394, -75.681314),  # 75 Charles St
+# (raw_health_odhf; looked up 2026-12-08). Weeneebayko (Moose Factory) has none there: its emergency department
+# entrance as mapped in OpenStreetMap (19 Hospital Drive; looked up by name 2026-12-08).
+ODHF_POINTS = {"Weeneebayko General Hospital": (51.2503482, -80.6173727),
+               "Brockville General Hospital": (44.597394, -75.681314),  # 75 Charles St
                "Chesley Hospital": (44.298492, -81.093232),
                "The Lady Minto Hospital": (49.070779, -81.021531),
                "Niagara-on-the-Lake Hospital": (43.2532233, -79.0661169),

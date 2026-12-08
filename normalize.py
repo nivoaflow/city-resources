@@ -1855,6 +1855,8 @@ def build_services(con, src):
             d, a = fix(d), fix(a)
             if d and re.search(r"(?i)\bcookies?\b|visitor.s experience|privacy policy|^hours & information", d):
                 d = None  # a cookie notice or a page header, not what the organization does
+            if d and re.search(r"(?i)/events?/|/category/|/calendar\b", str(don or df.at[i, "website"])):
+                d = None  # an events or category page's summary is the whole site's, not this program's
             if d and d not in dup and not filled(df.at[i, "description"]):
                 df.at[i, "description"], df.at[i, "description_source"] = d, f"agency website (auto-read, verify): {don}"
                 n_d += 1
