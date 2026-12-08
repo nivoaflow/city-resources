@@ -26,7 +26,7 @@ if /i "%1"=="daily" goto daily
 
 
 
-%PY% -I collect.py >> %LOG% 2>&1
+%PY% -I collect.py --ats-known >> %LOG% 2>&1
 
 %PY% -I normalize.py >> %LOG% 2>&1
 

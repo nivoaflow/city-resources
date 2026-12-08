@@ -25,7 +25,7 @@ Keys live in `.env` (never committed; template in `.env.example`). Adzuna's test
 
 | Area | Sources |
 | --- | --- |
-| Jobs | Job Bank (monthly, Ontario), employer ATS boards (Greenhouse, Lever, Ashby, Recruitee, Workable, SmartRecruiters, Personio; `--ats-full` for ~15k boards), City of Toronto jobs, Adzuna and Jooble (keys in `.env`, results cached), freehire postings |
+| Jobs | Job Bank (monthly, Ontario), employer ATS boards (Greenhouse, Lever, Ashby, Recruitee, Workable, SmartRecruiters, Personio, BambooHR, Breezy, Pinpoint, Rippling, Manatal, Teamtailor; `--ats-known` re-reads boards that had Canadian roles, `--ats-add <platforms>` adds a platform's boards, `--ats-full` crawls all ~45k), City of Toronto jobs, Adzuna and Jooble (keys in `.env`, results cached), freehire postings |
 | Employment services | Employment Ontario providers from WCG (eoworks.ca, current), ODSP Employment Supports providers |
 | Training & programs | Ontario college programs, Indigenous Institute programs, security-guard and Working at Heights training providers, City recreation courses and drop-ins, library events, City events calendar, Seniors Active Living Centres |
 | Food | Daily Bread food banks (hours), Feed Ontario members, North York Harvest agencies |
