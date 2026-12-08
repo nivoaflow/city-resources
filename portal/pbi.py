@@ -76,6 +76,62 @@ def _with_filters(query, filters):
     return q
 
 
+def table(view_url, entity, columns, limit=500):
+    """rows of one table in the report's model, as the report's own table visuals ask for them:
+    [{column: value}], with Power BI's compressed rows unpacked (R: repeat these columns from the row above,
+    Ø: these columns are empty; text columns come as indexes into ValueDicts)"""
+    key = key_of(view_url)
+    host, d = layout(key)
+    model, ex = d["models"][0], d["exploration"]
+    q = {"Version": 2, "From": [{"Name": "t", "Entity": entity, "Type": 0}],
+         "Select": [{"Column": {"Expression": {"SourceRef": {"Source": "t"}}, "Property": c}, "Name": f"t.{c}"} for c in columns]}
+    body = {"version": "1.0.0", "queries": [{"Query": {"Commands": [{"SemanticQueryDataShapeCommand": {
+        "Query": q, "Binding": {"Primary": {"Groupings": [{"Projections": list(range(len(columns)))}]},
+                                "DataReduction": {"DataVolume": 3, "Primary": {"Window": {"Count": limit}}}, "Version": 1}}}]},
+        "QueryId": "", "ApplicationContext": {"DatasetId": model["dbName"], "Sources": [{"ReportId": ex["report"]["objectId"]}]}}],
+        "cancelQueries": [], "modelId": model["id"]}
+    ds = _call(host, "querydata?synchronous=true", key, body)["results"][0]["result"]["data"]["dsr"]["DS"][0]
+    dicts = ds.get("ValueDicts", {})
+    schema, rows, prev = None, [], [None] * len(columns)
+    for r in ds["PH"][0]["DM0"]:
+        schema = r.get("S", schema)
+        repeat, empty = r.get("R", 0), r.get("Ø", 0)
+        vals, it = [], iter(r.get("C", []))
+        for i in range(len(columns)):
+            if repeat >> i & 1:
+                vals.append(prev[i])
+            elif empty >> i & 1:
+                vals.append(None)
+            else:
+                v = next(it, None)
+                dn = schema[i].get("DN") if schema else None
+                vals.append(dicts[dn][v] if dn and isinstance(v, int) else v)
+        prev = vals
+        rows.append(dict(zip(columns, vals)))
+    return rows
+
+
+def measures(view_url, entity, names):
+    """{measure: value} for measures of the report's model, with no filters (what a card with no filters shows)"""
+    key = key_of(view_url)
+    host, d = layout(key)
+    model, ex = d["models"][0], d["exploration"]
+    out = {}
+    for name in names:
+        q = {"Version": 2, "From": [{"Name": "m", "Entity": entity, "Type": 0}],
+             "Select": [{"Measure": {"Expression": {"SourceRef": {"Source": "m"}}, "Property": name}, "Name": f"m.{name}"}]}
+        body = {"version": "1.0.0", "queries": [{"Query": {"Commands": [{"SemanticQueryDataShapeCommand": {
+            "Query": q, "Binding": {"Primary": {"Groupings": [{"Projections": [0]}]}, "Version": 1}}}]},
+            "QueryId": "", "ApplicationContext": {"DatasetId": model["dbName"], "Sources": [{"ReportId": ex["report"]["objectId"]}]}}],
+            "cancelQueries": [], "modelId": model["id"]}
+        try:
+            row = _call(host, "querydata?synchronous=true", key, body)["results"][0]["result"]["data"]["dsr"]["DS"][0]["PH"][0]["DM0"][0]
+            out[name] = row.get("M0")
+        except Exception:  # noqa: BLE001  no value now
+            out[name] = None
+    return out
+
+
 def cards(view_url):
     """{card visual name: (shown value, [filter values])} for every card in the report"""
     key = key_of(view_url)

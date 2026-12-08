@@ -75,6 +75,12 @@ call "%~dp0deploy\sync_to_server.cmd" >> %LOG% 2>&1
 %PY% -I normalize.py >> %LOG% 2>&1
 
 %PY% -I build_dashboard.py >> %LOG% 2>&1
+call "%~dp0deploy\sync_to_server.cmd" >> %LOG% 2>&1
+
+rem websites to read: new listings, and sites last read over 180 days ago (fetched now; a person reads them later:
+rem   python -I check_sites.py todo, then batch N, answers in data\site_checks\answers.jsonl)
+%PY% -I check_sites.py collect --limit 400 --stale-days 180 >> %LOG% 2>&1
+%PY% -I check_sites.py todo >> %LOG% 2>&1
 
 
 

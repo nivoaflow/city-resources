@@ -54,6 +54,15 @@ MATCH = [
 
 # emergency departments that Ontario Health's monthly report leaves out and that post no wait: shown anyway
 KNOWN_ED = {"Mount Sinai Hospital", "Queensway Carleton Hospital"}
+# where the geocoder finds nothing: the hospital's point in Statistics Canada's Open Database of Healthcare Facilities
+# (raw_health_odhf; looked up 2026-12-08). Weeneebayko (Moose Factory) has no point there and stays off the map.
+ODHF_POINTS = {"Brockville General Hospital": (44.597394, -75.681314),  # 75 Charles St
+               "Chesley Hospital": (44.298492, -81.093232),
+               "The Lady Minto Hospital": (49.070779, -81.021531),
+               "Niagara-on-the-Lake Hospital": (43.2532233, -79.0661169),
+               "Perth and Smiths Falls District Hospital": (44.906447, -76.139754),  # 60 Cornelia St W, Smiths Falls
+               "St. Mary's Memorial Hospital": (43.2589986, -81.1518984),
+               "Welland Hospital": (42.9798733, -79.2485612)}
 
 # the hospitals' own live wait pages, and the ones the site reads directly (first party) rather than through ER Compass
 FIRST_PARTY = {
@@ -76,6 +85,10 @@ FIRST_PARTY = {
     "West Lincoln Memorial Hospital (Grimsby)": ("ham:HHS/WestLincoln", "https://www.hamiltonemergencywaittimes.ca/"),
     "Charlton Campus": ("ham:SJHH/ED", "https://www.hamiltonemergencywaittimes.ca/"),
     "King Campus": ("ham:SJHH/UCC", "https://www.hamiltonemergencywaittimes.ca/"),
+    "Brampton Civic Hospital": ("osler:BCH", "https://www.williamoslerhs.ca/areas-of-care/emergency-and-urgent-care/emergency-and-urgent-care-wait-times/"),
+    "Etobicoke General Hospital": ("osler:EGH", "https://www.williamoslerhs.ca/areas-of-care/emergency-and-urgent-care/emergency-and-urgent-care-wait-times/"),
+    "Northumberland Hills Hospital": ("nhh:ED", "https://nhh.ca/patients/wait-times"),
+    "Peel Memorial Centre for Integrated Health and Wellness": ("osler:PMC","https://www.williamoslerhs.ca/areas-of-care/emergency-and-urgent-care/emergency-and-urgent-care-wait-times/"),
 }
 # post a wait, but ask people to agree first that it will not be used to choose another emergency department:
 # linked, not shown (ask the hospital before showing it)
@@ -239,6 +252,7 @@ def main():
         ll = geocode(con, addr) if addr else None
         if not ll and h:
             ll = geocode(con, f"{h['site']}, {h['city'].strip()}, Ontario") or geocode(con, f"{h['corp']}, {h['city'].strip()}, Ontario")
+        ll = ll or ODHF_POINTS.get(name)
         corp = h["corp"] if h else ""
         raw_site = re.sub(r"\s+", " ", (h or {}).get("site", "").replace(" ", " ").replace("’", "'")).strip()
         fp = FIRST_PARTY.get(raw_site) or FIRST_PARTY.get(name)

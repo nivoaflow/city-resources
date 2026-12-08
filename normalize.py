@@ -552,9 +552,13 @@ def dedupe(df):
         elig = [recs[i]["eligibility"] for i in rs if filled(recs[i].get("eligibility"))]
         if elig:
             k["eligibility"] = max(elig, key=len)
-        desc = [recs[i]["description"] for i in rs if filled(recs[i].get("description"))]
+        # what a source published first, then what a person read on the organization's site, then text picked off a
+        # page automatically ('Hours & Information This location is closed...'); the longest among equals
+        drank = lambda s: 0 if "auto" in str(s or "") else 1 if str(s or "").startswith("agency website") else 2
+        desc = [recs[i] for i in rs if filled(recs[i].get("description"))]
         if desc:
-            k["description"] = max(desc, key=len)
+            best = max(desc, key=lambda r: (drank(r.get("description_source")), len(r["description"])))
+            k["description"], k["description_source"] = best["description"], best.get("description_source")
         # the type of help most sources agree on (trusted sources count double); the rest become "also"
         votes = {}
         for i in rs:
@@ -651,21 +655,34 @@ def apply_suppressions(con, df):
     suppressed by hand; flag the rest. Archived rows go to `services_archived` with the reason."""
     # broken links replaced by hand with the organization's own site, or removed (data/curated/link_fixes.jsonl)
     fixes_path = ROOT / "data" / "curated" / "link_fixes.jsonl"
-    if fixes_path.exists():
-        rows = [json.loads(x) for x in fixes_path.read_text(encoding="utf-8").splitlines() if x.strip()]
-        n = 0
-        for x in rows:  # 'name' limits a fix to one listing when the same link is right for others
-            hit = df.website == x["old"]
-            if x.get("name"):
-                hit &= df.name == x["name"]
-            df.loc[hit, "website"] = x["new"]
-            n += int(hit.sum())
-        print(f"links fixed by hand: {n}")
+    rows = [json.loads(x) for x in fixes_path.read_text(encoding="utf-8").splitlines() if x.strip()] if fixes_path.exists() else []
+    n = 0
+    plain = lambda s: re.sub(r"[^a-z0-9]", "", str(s or "").lower())  # names are tidied later: compare letters and digits
+    pname, paddr = df.name.map(plain), df.address.map(plain)
+    for x in rows:  # 'name' limits a fix to one listing when the same link is right for others
+        if not x.get("old"):
+            continue
+        hit = df.website == x["old"]
+        if x.get("name"):
+            hit &= pname == plain(x["name"])
+        df.loc[hit, "website"] = x["new"]
+        n += int(hit.sum())
     # a 211 record page is not the organization's website, and this directory does not use 211 (Daily Bread's
     # list links many food banks to one); the link is dropped, and the listing keeps everything else
     rec211 = df.website.fillna("").str.contains(r"(?i)^https?://(?:[a-z0-9-]+\.)*(?:211[a-z]*|search211)\.ca/[^?#\s]+")
     df.loc[rec211, "website"] = None
     print(f"links to 211 record pages dropped: {int(rec211.sum())}")
+    # the organization's own site added by hand to a listing that has none ('old' empty; 'name', and 'address'
+    # when the same name is used at several places), after checking the site names the organization
+    for x in rows:
+        if x.get("old") or not x.get("name"):
+            continue
+        hit = (pname == plain(x["name"])) & df.website.map(lambda w: not filled(w))
+        if x.get("address"):
+            hit &= paddr == plain(x["address"])
+        df.loc[hit, "website"] = x["new"]
+        n += int(hit.sum())
+    print(f"links fixed or added by hand: {n}")
     df["website_status"] = None
     if has(con, "link_status"):
         st = dict(con.execute("select website, status from link_status").fetchall())
@@ -1149,6 +1166,18 @@ SITE_HOURS_UNREADABLE = re.compile(r"(?i)//(?:www\.)?(?:tpl\.ca|torontopubliclib
 PART_WEEK = re.compile(r"(?i)\bnot (?:shown|listed|given|stated)\b")  # 'closed other days' is a whole week; 'not shown' is not
 
 
+def for_residents(t):
+    """Readers wrote some notes about the web page itself ('The page lists...', 'no phone number is in the page
+    text'); say it about the place, and leave out what only describes the page."""
+    t = re.sub(r"\bThe page (also )?lists ", lambda m: "It " + (m.group(1) or "") + "has ", t)
+    t = re.sub(r"(?i)\bthe (?:web)?page says (?:that )?", "", t)
+    t = re.sub(r"(?i)\bon the page\b", "on their website", t)
+    keep = [x for x in re.split(r"(?<=[.;])\s+", t)
+            if not re.search(r"(?i)page text|this page (?:covers|is|has)|cookies?\b|visitor.s experience", x)]
+    t = " ".join(keep).strip()
+    return t[:1].upper() + t[1:] if t else None
+
+
 def site_checks(df):
     """what organizations' own websites say, as read by a person (check_sites.py, data/site_checks/answers.jsonl).
     Fills empty fields, and replaces values pattern-matched from the same kind of page; never overwrites what a
@@ -1188,6 +1217,8 @@ def site_checks(df):
         elif a.get("status") in ("closed", "moved") or a.get("address_on_site"):
             df.at[i, "site_note"] = (a.get("note") or "") + (f": {a['address_on_site']}" if a.get("address_on_site") else "")
             n["notes"] += 1
+        if a.get("status") == "closed":  # the organization says this place or program has closed: no opening hours
+            df.at[i, "hours"], df.at[i, "hours_source"] = None, None
         if a.get("status") != "ok":
             continue
         src = f"agency website (read {a['checked']}): {a.get('url') or a['website']}"
@@ -1202,6 +1233,10 @@ def site_checks(df):
             # part of a week ('other days not shown') would make the missing days look closed
             if f == "hours" and PART_WEEK.search(v):
                 continue
+            if f in ("application", "eligibility", "description"):
+                v = for_residents(v)
+                if not v:
+                    continue
             col = f"{f}_source"
             # hours from a list two or more years old give way to what the organization's own site says now
             stale = f == "hours" and (df.at[i, "hours_source"] if "hours_source" in df.columns else None) in (None, "source")                 and filled(df.at[i, f]) and hours_rank(dict(hours_source=df.at[i, "hours_source"], last_updated=df.at[i, "last_updated"])) == 0
@@ -1811,11 +1846,15 @@ def build_services(con, src):
         dup = {d for (d,) in con.execute("select description from web_about where description is not null and "
                                          "(website like '%toronto.ca%' or website like '%tpl.ca%') "
                                          "group by description having count(*) >= 3")}
+        # a page that many different listings link to (torontohousing.ca/rent for 370 buildings) describes the portal
+        shared = set(df.website.value_counts().loc[lambda v: v >= 10].index)
         n_d = n_a = 0
-        for i in df.index[df.website.isin(wa.keys())]:
+        for i in df.index[df.website.isin(wa.keys()) & ~df.website.isin(shared)]:
             d, a, don, aon = wa[df.at[i, "website"]]
             fix = lambda s: re.sub(r"([a-z)])([.!?])([A-Z])", r"\1\2 \3", s) if isinstance(s, str) else s  # "appointment.For"
             d, a = fix(d), fix(a)
+            if d and re.search(r"(?i)\bcookies?\b|visitor.s experience|privacy policy|^hours & information", d):
+                d = None  # a cookie notice or a page header, not what the organization does
             if d and d not in dup and not filled(df.at[i, "description"]):
                 df.at[i, "description"], df.at[i, "description_source"] = d, f"agency website (auto-read, verify): {don}"
                 n_d += 1

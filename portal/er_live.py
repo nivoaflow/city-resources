@@ -230,7 +230,46 @@ def uhn():
     return out
 
 
-FIRST_PARTY = {"thp": thp, "halton": halton, "lhsc": lhsc, "wrhn": wrhn, "ham": hamilton, "uhn": uhn}
+OSLER_REPORT = ("https://app.powerbi.com/view?r=eyJrIjoiMTJjNDljOTQtYjdhYi00ZmQ4LThkODAtNmMxOTAyMWM4NmM3IiwidCI6"
+                "ImRiMWU2ZDE2LTIzMWYtNDllZC1hYTUzLWNjZTk4YjViYTAyYiJ9")
+
+
+def osler():
+    """William Osler posts its waits only in a public Power BI report whose cards need the page's own selections;
+    the table behind them gives each site's wait in hours. Osler's page: the time from triage until you see a
+    doctor that 8 in 10 patients wait within (80th percentile), refreshed every 30 minutes."""
+    import pbi
+    rows = pbi.table(OSLER_REPORT, "ED Wait TIme based on Last 3 hour Ref - External",
+                     ["Hospital", "Category", "CurrentHour", "Live Wait Time", "Total"])
+    out = {}
+    for r in rows:  # 'Total' is the clock's 'Patients Waiting To Be Seen' (42 on both on 2026-12-08 at 12:31)
+        if r["Hospital"] in ("BCH", "EGH", "PMC") and isinstance(r["Live Wait Time"], (int, float)) and r["CurrentHour"] is not None:
+            out[f"osler:{r['Hospital']}"] = {"minutes": round(float(r["Live Wait Time"]) * 60),
+                                             "waiting": r.get("Total"),
+                                             "measure": "8 in 10 patients see a doctor within this time, from triage",
+                                             "as_of": toronto_time(f"{int(r['CurrentHour'])}:00")}
+    return out
+
+
+NHH_REPORT = ("https://app.fabric.microsoft.com/view?r=eyJrIjoiZmE3MzVlY2YtZWM0Yi00NjhlLWI2NTgtNzYxOWZmODdlZDM5IiwidCI6"
+              "ImRkMjMyMTRkLTYyNDItNDFhZi1iOTBlLTlmMDI5NTdlYmRiOCJ9")
+
+
+def nhh():
+    """Northumberland Hills Hospital's public dashboard (Power BI): the 'Estimated Wait Time to See a Provider' it
+    shows is the measure 'Combined TAT', in minutes; its FAQ: the time 4 in 5 patients wait to be triaged,
+    registered and assessed by a doctor or nurse practitioner (80th percentile)"""
+    import pbi
+    m = pbi.measures(NHH_REPORT, "Measures Table", ["Combined TAT", "Patients Waiting for PIA", "Refresh Time"])
+    if not isinstance(m.get("Combined TAT"), (int, float)) or not m.get("Refresh Time"):
+        return {}
+    return {"nhh:ED": {"minutes": round(float(m["Combined TAT"])), "waiting": m.get("Patients Waiting for PIA"),
+                       "measure": "8 in 10 patients are assessed by a doctor or nurse practitioner within this time",
+                       "as_of": local(dt.datetime(1970, 1, 1) + dt.timedelta(milliseconds=int(m["Refresh Time"])))}}
+
+
+FIRST_PARTY = {"thp": thp, "halton": halton, "lhsc": lhsc, "wrhn": wrhn, "ham": hamilton, "uhn": uhn, "osler": osler,
+               "nhh": nhh}
 
 
 # ---------- ER Compass ----------

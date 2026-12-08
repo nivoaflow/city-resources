@@ -8,6 +8,7 @@ Two steps, so a reader decides what a page says rather than a pattern:
    eligibility, cost, languages, closures), at most a few thousand characters a site, in data/site_checks/queue.jsonl.
 
        python -I check_sites.py collect --limit 300
+       python -I check_sites.py collect --limit 400 --stale-days 180   (also fetch again sites read over 180 days ago)
 
 2. read: a reader goes through the queue in batches and writes what each site says, and only that, to
    data/site_checks/answers.jsonl, one line a website:
@@ -173,7 +174,8 @@ def safe_collect(site: dict, robots: dict) -> dict:
         return dict(site, pages=[], checked_at=dt.date.today().isoformat(), problem=f"the address could not be read ({type(e).__name__})")
 
 
-def queue_sites(limit: int, skip: set) -> list[dict]:
+def queue_sites(limit: int, skip: set, again: set = frozenset()) -> list[dict]:
+    """websites to read: those with something missing on a listing, and those in `again` (read too long ago)"""
     con = sqlite3.connect(DB, timeout=60)
     rows = con.execute("""
         select website, need, name, address, hours, application, eligibility, description, phone, service_id,
@@ -193,7 +195,7 @@ def queue_sites(limit: int, skip: set) -> list[dict]:
             continue
         missing = sorted({k for l in ls for k, f in [("hours", "has_hours"), ("how to get help", "has_how"),
                                                      ("who it's for", "has_who"), ("what they do", "has_what")] if not l[f]})
-        if not missing:
+        if not missing and w not in again:
             continue
         rank = min(ORDER.index(l["need"]) if l["need"] in ORDER else 99 for l in ls)
         sites.append((rank, -len(missing), w, dict(website=w, missing=missing, listings=[
@@ -213,25 +215,40 @@ def main(argv=None):
     ap.add_argument("--limit", type=int, default=300)
     ap.add_argument("--size", type=int, default=25)
     ap.add_argument("--all", action="store_true", help="batch: include sites already answered (for a second reading)")
+    ap.add_argument("--stale-days", type=int, default=0,
+                    help="collect: also re-fetch websites whose newest reading is older than this many days")
     a = ap.parse_args(argv)
     DIR.mkdir(parents=True, exist_ok=True)
+    read_on = {}  # each website's newest reading
+    for x in load(ANSWERS):
+        w = x["website"].strip()
+        read_on[w] = max(read_on.get(w, ""), str(x.get("checked") or ""))
     if a.cmd == "collect":
-        have = {x["website"] for x in load(QUEUE)}
-        todo = queue_sites(a.limit, have)
-        print(f"collecting {len(todo)} websites", flush=True)
-        robots = {}
-        with ThreadPoolExecutor(max_workers=4) as ex, open(QUEUE, "a", encoding="utf-8") as f:
+        queued = load(QUEUE)
+        have = {x["website"].strip() for x in queued}
+        cutoff = (dt.date.today() - dt.timedelta(days=a.stale_days)).isoformat() if a.stale_days else ""
+        again = {w for w, d in read_on.items() if cutoff and d < cutoff}
+        todo = queue_sites(a.limit, have - again, again)
+        print(f"collecting {len(todo)} websites ({sum(1 for t in todo if t['website'].strip() in again)} of them "
+              f"read over {a.stale_days} days ago)", flush=True)
+        robots, fresh = {}, {}
+        with ThreadPoolExecutor(max_workers=4) as ex:
             for i, res in enumerate(ex.map(lambda s: safe_collect(s, robots), todo), 1):
-                f.write(json.dumps(res, ensure_ascii=False) + "\n")
-                f.flush()
+                fresh[res["website"].strip()] = res
                 if i % 25 == 0:
                     print(f"  {i}/{len(todo)}", flush=True)
+        # a site fetched again replaces its old page text in the queue
+        kept = [x for x in queued if x["website"].strip() not in fresh]
+        QUEUE.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in kept + list(fresh.values())),
+                         encoding="utf-8")
         return
-    q, done = load(QUEUE), {x["website"] for x in load(ANSWERS)}
+    q = load(QUEUE)
+    # to read: no reading yet, or the newest reading is older than the page text fetched for it
+    unread = lambda x: read_on.get(x["website"].strip(), "") < str(x.get("checked_at") or "")
     if a.cmd == "todo":
-        print(f"{len(q)} queued, {len(done)} answered, {sum(1 for x in q if x['website'] not in done)} to read")
+        print(f"{len(q)} queued, {len(read_on)} answered, {sum(1 for x in q if unread(x))} to read")
         return
-    open_ = q if a.all else [x for x in q if x["website"] not in done]
+    open_ = q if a.all else [x for x in q if unread(x)]
     for s in open_[a.n * a.size:(a.n + 1) * a.size]:
         print(f"### {s['website']}\nmissing: {', '.join(s['missing'])}")
         for l in s["listings"]:
