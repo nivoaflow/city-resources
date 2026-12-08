@@ -1131,6 +1131,7 @@ def site_checks(df):
     source or the organization itself gave. A different address on the site becomes a warning, not a change."""
     path = ROOT / "data" / "site_checks" / "answers.jsonl"
     df["site_checked"], df["site_note"] = None, None
+    df["website"] = df.website.map(lambda w: w.strip() if isinstance(w, str) else w)  # 'http://x.com ' matches its answer
     if not path.exists():
         return
     ans = {}
