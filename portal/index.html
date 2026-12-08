@@ -100,7 +100,7 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .copt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:flex;flex-direction:column;gap:6px}
 .copt b{font-size:16.5px} .copt p{margin:0;color:var(--ink-3);font-size:14.5px;flex:1} .copt a{font-weight:600}
 .copt .big{font-size:20px;font-weight:800;color:var(--brand);text-decoration:none}
-.cbar{display:grid;grid-template-columns:1.3fr auto auto auto;gap:12px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.cbar{display:grid;grid-template-columns:1.3fr auto auto auto auto;gap:12px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
 .cbar .field input,.cbar select{height:44px}
 .cbar .chk{display:flex;align-items:center;gap:8px;height:44px;font-size:15px;white-space:nowrap}
 .clay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:24px;padding-top:20px;align-items:start}
@@ -110,7 +110,7 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .er h3{font-size:17.5px;line-height:1.3;margin:0} .er .where{color:var(--ink-3);font-size:14.5px}
 .er .wait{text-align:right;min-width:150px} .er .wait b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.15}
 .er .wait small{display:block;color:var(--ink-4);font-size:13px;line-height:1.35}
-.er .wait.none b{font-size:15px;font-weight:600;color:var(--ink-4)}
+.er .wait.none b{font-size:15px;font-weight:600;color:var(--ink-4)} .er .wait.typical b{color:var(--ink-3)}
 .er .typ{grid-column:1/-1;font-size:14px;color:var(--ink-3);border-top:1px solid var(--line-soft);padding-top:8px;margin-top:6px}
 .er .links{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14.5px;font-weight:600}
 .er .tag{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:2px;background:var(--brand-wash);color:var(--brand)}
@@ -557,6 +557,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
     <label class="field">Near<input type="text" name="near" placeholder="Postal code or street address" autocomplete="postal-code"></label>
     <button class="btn btn-line" type="button" id="careLoc">Use my location</button>
     <label class="field">Show<select name="area"><option value="toronto">Toronto</option><option value="gta">Toronto and the GTA</option><option value="ontario">All of Ontario</option></select></label>
+    <label class="field">Sort by<select name="sort"><option value="">Best first</option><option value="wait">Shortest wait now</option><option value="near">Nearest</option><option value="typical">Shortest typical wait</option><option value="name">Name</option></select></label>
     <label class="chk"><input type="checkbox" name="kids" value="1"> Children's emergency only</label>
   </form>
   <div class="clay">
@@ -1230,34 +1231,37 @@ const hm=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?`${h} h${r
 const hrs=h=>h==null?'':(h<1?Math.round(h*60)+' min':String(+h.toFixed(1)).replace(/\.0$/,'')+' h');
 const erClock=iso=>{try{return new Date(iso).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit',timeZone:'America/Toronto'})}catch(e){return''}};
 const waitClass=s=>!s.live?'w0':s.live.minutes<120?'w1':s.live.minutes<300?'w2':'w3';
-function careQuery(){const f=$('#careForm'),q={area:f.area.value};if(f.kids.checked)q.kids='1';
+function careQuery(){const f=$('#careForm'),q={area:f.area.value};if(f.kids.checked)q.kids='1';if(f.sort.value)q.sort=f.sort.value;
   const near=f.near.value.trim();if(/^my location$/i.test(near)&&coords){q.lat=coords[0];q.lon=coords[1]}else if(near)q.near=near;return q}
 async function loadCare(q){const f=$('#careForm');
   if(!f.dataset.ready){f.dataset.ready=1;
     f.onsubmit=e=>{e.preventDefault();go('care',careQuery())};
     f.area.onchange=f.kids.onchange=()=>go('care',careQuery());
+    f.sort.onchange=()=>{if(f.sort.value==='near'&&!f.near.value.trim()){locate($('#careLoc'),()=>{f.near.value='my location';go('care',careQuery())});return}go('care',careQuery())};
     f.near.onchange=()=>go('care',careQuery());
     $('#careLoc').onclick=()=>locate($('#careLoc'),()=>{f.near.value='my location';go('care',careQuery())})}
-  f.area.value=q.area||(q.near||q.lat?'gta':'toronto');f.kids.checked=q.kids==='1';
+  f.area.value=q.area||(q.near||q.lat?'gta':'toronto');f.kids.checked=q.kids==='1';f.sort.value=q.sort||'';
   if(q.near)f.near.value=q.near;else if(q.lat)f.near.value='my location';
   clearTimeout(careTimer);careTimer=setTimeout(()=>{if(parse().path==='care')loadCare(parse().q)},5*60*1000);
   let d;try{d=await api('/api/care',q)}catch(e){$('#careList').innerHTML='<p class="muted">Wait times could not be loaded. Try again in a minute.</p>';return}
   const live=d.sites.filter(s=>s.live).length;
-  $('#careSummary').innerHTML=`${fmt(d.sites.length)} emergency departments${q.kids==='1'?' for children':''}${d.origin?', nearest first':', shortest posted wait first'} · ${live} post a live wait`;
+  $('#careSummary').innerHTML=`${fmt(d.sites.length)} emergency departments${q.kids==='1'?' for children':''}${{near:', nearest first',wait:', shortest wait first',typical:', shortest typical wait first',name:', by name'}[d.sort]||''} · ${live} post a live wait`;
   $('#careList').innerHTML=d.sites.length?d.sites.map(s=>erCard(s,d.period)).join(''):'<p class="muted">No emergency departments match. Try "All of Ontario".</p>';
   careMap(d);
-  $('#careNote').innerHTML=`<h2>How to read these numbers</h2>
-    <p><b>Live waits</b> are each hospital's own estimate of how long most people wait to see a doctor, posted on the hospital's website. Hospitals measure this in different ways, and the wait can change quickly. The most urgent patients are seen first, so your wait may be shorter or longer. Waits older than three hours are not shown.</p>
+  $('#careNote').innerHTML=`<details class="more-text"><summary>How to read these numbers</summary>
+    <p><b>Live waits</b> are each hospital's own estimate of how long most people wait to see a doctor, posted on the hospital's website. Hospitals measure this in different ways, and the wait can change quickly. The most urgent patients are seen first, so your wait may be shorter or longer. Waits older than three hours are not shown. Where a hospital posts no live wait, its card shows its usual wait instead. A few hospitals ask people to agree to their terms before seeing their wait; for those, the card links to their page.</p>
     <p><b>Typical</b> figures are the official monthly averages from Ontario Health${d.period?' for '+esc(d.period):''}: the average time from arriving to first seeing a doctor${d.ontario&&d.ontario.PIA?` (${hrs(d.ontario.PIA)} across Ontario)`:''}, and the average total visit for people with minor problems who went home${d.ontario&&d.ontario.L?` (${hrs(d.ontario.L)} across Ontario)`:''}.</p>
-    <p class="credit">Live waits read from the hospitals' own websites (Trillium Health Partners, Halton Healthcare, London Health Sciences Centre), and for other hospitals gathered from their websites by <a href="https://ercompass.ca" target="_blank" rel="noopener">ER Compass</a> (CC BY-NC 4.0). Typical figures: Ontario Health, <a href="https://www.ontariohealth.ca/system/reporting/performance/time-spent-in-emergency-departments" target="_blank" rel="noopener">Time Spent in Emergency Departments</a> (National Ambulatory Care Reporting System, Canadian Institute for Health Information). Hospital locations: Government of Ontario.</p>`}
+    <p class="credit">Live waits read from the hospitals' own websites (University Health Network, Trillium Health Partners, Halton Healthcare, Hamilton Health Sciences, St. Joseph's Healthcare Hamilton, Waterloo Regional Health Network, London Health Sciences Centre), and for other hospitals gathered from their websites by <a href="https://ercompass.ca" target="_blank" rel="noopener">ER Compass</a> (CC BY-NC 4.0). Typical figures: Ontario Health, <a href="https://www.ontariohealth.ca/system/reporting/performance/time-spent-in-emergency-departments" target="_blank" rel="noopener">Time Spent in Emergency Departments</a> (National Ambulatory Care Reporting System, Canadian Institute for Health Information). Hospital locations: Government of Ontario.</p></details>`}
 function erCard(s,period){
-  const w=s.live?`<div class="wait"><b>About ${hm(s.live.minutes)}</b><small>to see a doctor<br>${s.live.source==='hospital'?'posted by the hospital':'hospital estimate, via ER Compass'}${s.live.as_of?' · '+erClock(s.live.as_of):''}</small></div>`
-    :`<div class="wait none"><b>${s.link_only?'Live wait on the hospital\'s site':'No live wait posted'}</b></div>`;
+  const w=s.live?`<div class="wait"><b>About ${hm(s.live.minutes)}</b><small>to see a doctor${s.live.as_of?'<br>updated '+erClock(s.live.as_of):''}</small></div>`
+    :s.link_only?`<div class="wait none"><b>Live wait on the hospital's site</b>${s.wait_page?`<small><a href="${esc(s.wait_page)}" target="_blank" rel="noopener">See their wait</a></small>`:''}</div>`
+    :(s.official&&s.official.see_doctor_h!=null)?`<div class="wait typical"><b>Usually ${hrs(s.official.see_doctor_h)}</b><small>to see a doctor<br>no live wait posted</small></div>`
+    :`<div class="wait none"><b>No live wait posted</b></div>`;
   const o=s.official||{};
-  const typ=o.see_doctor_h!=null?`<div class="typ">Typical${period?' in '+esc(period):''}: ${hrs(o.see_doctor_h)} to see a doctor${o.low_urgency_total_h!=null?` · ${hrs(o.low_urgency_total_h)} for a whole visit with a minor problem`:''}</div>`:'';
+  const typ=o.see_doctor_h!=null?`<div class="typ">${period?esc(period)+' average':'Average'}: ${hrs(o.see_doctor_h)} to see a doctor${o.low_urgency_total_h!=null?` · ${hrs(o.low_urgency_total_h)} for a whole visit with a minor problem`:''}</div>`:'';
   const dir=dirURL({address:s.address,city:s.city,latitude:s.lat,longitude:s.lon});
   return `<article class="er" id="er-${esc(s.id)}" data-id="${esc(s.id)}"><div><h3>${esc(s.name)}${s.kids?'<span class="tag">Children</span>':''}${s.kind==='urgent'?'<span class="tag">Urgent care</span>':''}</h3>
-    <div class="where">${esc([s.address,s.city].filter(Boolean).join(', '))}${s.km!=null?` · ${s.km} km`:''}</div></div>${w}${typ}
+    <div class="where">${esc(s.address&&s.city&&s.address.toLowerCase().endsWith(s.city.toLowerCase())?s.address:[s.address,s.city].filter(Boolean).join(', '))}${s.km!=null?` · ${s.km} km`:''}</div></div>${w}${typ}
     <div class="links">${s.wait_page?`<a href="${esc(s.wait_page)}" target="_blank" rel="noopener">Hospital's wait page</a>`:''}${dir?`<a href="${dir}" target="_blank" rel="noopener">Directions</a>`:''}</div></article>`}
 function careMap(d){if(typeof L==='undefined')return;
   if(!CMAP){CMAP=L.map('cmap',{zoomControl:true,scrollWheelZoom:false});

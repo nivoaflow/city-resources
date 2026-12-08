@@ -17,7 +17,8 @@
    "oh_name": "Lakeridge Health-Ajax Site",
    "erc": "Lakeridge Health Ajax Pickering Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "glengarry-memorial-hospital-alexandria",
@@ -34,7 +35,8 @@
    "oh_name": "Glengarry Memorial Hospital",
    "erc": "Glengarry Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "stevenson-memorial-hospital-alliston",
@@ -51,7 +53,8 @@
    "oh_name": "Stevenson Memorial Hospital Alliston",
    "erc": "Stevenson Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "almonte-general-hospital-almonte",
@@ -68,7 +71,8 @@
    "oh_name": "Almonte General Hospital",
    "erc": "Almonte General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "the-arnprior-and-district-memorial-hospital-arnprior",
@@ -85,7 +89,8 @@
    "oh_name": "Arnprior Regional Health",
    "erc": "Arnprior Regional Health - Arnprior & District Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "atikokan-health-and-community-services-atikokan",
@@ -102,7 +107,8 @@
    "oh_name": "Atikokan General Hospital",
    "erc": null,
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "attawapiskat-hospital-attawapiskat",
@@ -119,7 +125,8 @@
    "oh_name": null,
    "erc": "James Bay General Hospital - Attawapiskat",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "north-hastings-hospital-bancroft",
@@ -136,7 +143,8 @@
    "oh_name": "Quinte Health - Bancroft",
    "erc": "Quinte Health Care - North Hastings District Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "royal-victoria-regional-health-centre-barrie",
@@ -153,7 +161,8 @@
    "oh_name": "Royal Victoria Regional Health Centre",
    "erc": "Royal Victoria Regional Health Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "st-francis-memorial-hospital-barrys-bay",
@@ -170,7 +179,8 @@
    "oh_name": "St. Francis Memorial Hospital",
    "erc": "St. Francis Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "belleville-general-hospital-belleville",
@@ -187,7 +197,8 @@
    "oh_name": "Quinte Health - Belleville",
    "erc": "Belleville General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "blind-river-district-health-centre-blind-river",
@@ -204,7 +215,8 @@
    "oh_name": "North Shore Health Network - Blind River Site",
    "erc": "Blind River District Health Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "bowmanville-hospital-bowmanville",
@@ -221,7 +233,8 @@
    "oh_name": "Lakeridge Health-Bowmanville Site",
    "erc": "Lakeridge Health - Bowmanville",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "south-muskoka-memorial-hospital-bracebridge",
@@ -238,7 +251,8 @@
    "oh_name": "Muskoka Algonquin Healthcare-Bracebridge",
    "erc": "South Muskoka Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "brampton-civic-hospital-brampton",
@@ -255,7 +269,8 @@
    "oh_name": "William Osler Health System-Civic Site",
    "erc": "William Osler Health System - Brampton Civic Hospital",
    "live": null,
-   "wait_page": "https://www.williamoslerhs.ca/areas-of-care/emergency-and-urgent-care/emergency-and-urgent-care-wait-times/"
+   "wait_page": "https://www.williamoslerhs.ca/areas-of-care/emergency-and-urgent-care/emergency-and-urgent-care-wait-times/",
+   "terms_first": false
   },
   {
    "id": "peel-memorial-centre-for-integrated-health-and-wellness-brampton",
@@ -272,7 +287,8 @@
    "oh_name": "William Osler Health System-Peel Memorial",
    "erc": "William Osler Health System - Peel Memorial Centre",
    "live": null,
-   "wait_page": "https://www.williamoslerhs.ca/areas-of-care/emergency-and-urgent-care/emergency-and-urgent-care-wait-times/"
+   "wait_page": "https://www.williamoslerhs.ca/areas-of-care/emergency-and-urgent-care/emergency-and-urgent-care-wait-times/",
+   "terms_first": false
   },
   {
    "id": "the-brantford-general-hospital-brantford",
@@ -289,7 +305,8 @@
    "oh_name": "Brant Community Healthcare Sys-Brantford",
    "erc": "Brantford General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "brockville-general-hospital-brockville",
@@ -306,7 +323,8 @@
    "oh_name": "Brockville General Hospital",
    "erc": "BROCKVILLE GENERAL - ST. VINCENT DE PAUL",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "brockville-general-hospital-brockville",
@@ -323,7 +341,8 @@
    "oh_name": null,
    "erc": "Brockville General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "joseph-brant-hospital-burlington",
@@ -340,7 +359,8 @@
    "oh_name": "Joseph Brant Hospital",
    "erc": "Joseph Brant Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "cambridge-memorial-hospital-cambridge",
@@ -357,7 +377,8 @@
    "oh_name": "Cambridge Memorial Hospital",
    "erc": "Cambridge Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": "https://www.cmh.org/services/emergency-department/wait-time-clock",
+   "terms_first": false
   },
   {
    "id": "campbellford-memorial-hospital-campbellford",
@@ -374,7 +395,8 @@
    "oh_name": "Campbellford Memorial Hospital",
    "erc": "Campbellford Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "carleton-place-and-district-memorial-hospital-carleton-place",
@@ -391,7 +413,8 @@
    "oh_name": "Carleton Place And District Memorial Hospital",
    "erc": "Carleton Place and District Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "services-de-sante-de-chapleau-health-services-chapleau",
@@ -408,7 +431,8 @@
    "oh_name": "Services De Sante De Chapleau Health Services",
    "erc": "Chapleau Health Services",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "chatham-kent-health-alliance-chatham",
@@ -425,7 +449,8 @@
    "oh_name": "Chatham-Kent Health Alliance-Chatham",
    "erc": "Chatham-Kent Health Alliance",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "chesley-hospital-chesley",
@@ -442,7 +467,8 @@
    "oh_name": "South Bruce Grey Health Centre-Chesley",
    "erc": "Chesley Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "clinton-public-hospital-clinton",
@@ -459,7 +485,8 @@
    "oh_name": "Huron Perth Healthcare Alliance-Clinton",
    "erc": "Huron Perth Healthcare Alliance - Clinton Public Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "northumberland-hills-hospital-cobourg",
@@ -476,7 +503,8 @@
    "oh_name": "Northumberland Hills Hospital",
    "erc": "Northumberland Hills Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": "https://nhh.ca/patients/wait-times",
+   "terms_first": false
   },
   {
    "id": "the-lady-minto-hospital-cochrane",
@@ -493,7 +521,8 @@
    "oh_name": "The Lady Minto Hospital",
    "erc": "Lady Minto Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "collingwood-general-and-marine-hospital-collingwood",
@@ -510,7 +539,8 @@
    "oh_name": "Collingwood General And Marine Hospital",
    "erc": "Collingwood General and Marine Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": "https://cgmh.on.ca/emergency-wait-times.php",
+   "terms_first": true
   },
   {
    "id": "cornwall-community-hospital-h-pital-communautaire-de-cornwall-cornwall",
@@ -527,7 +557,8 @@
    "oh_name": "Cornwall Community Hospital",
    "erc": "Cornwall Community Hospital - Mcconnell Ave.",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "hotel-dieu-hospital-cornwall",
@@ -544,7 +575,8 @@
    "oh_name": "Kingston Health Sciences Centre-Hotel Dieu",
    "erc": "Hotel Dieu Hospital of Cornwall",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "deep-river-and-district-health-deep-river",
@@ -561,7 +593,8 @@
    "oh_name": "Deep River And District Hospital",
    "erc": "Deep River and District Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "dryden-regional-health-centre-dryden",
@@ -578,7 +611,8 @@
    "oh_name": "Dryden Regional Health Centre",
    "erc": "Dryden Regional Health Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "haldimand-war-memorial-hospital-dunnville",
@@ -595,7 +629,8 @@
    "oh_name": "Haldimand War Memorial Hospital",
    "erc": "Haldimand War Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "durham-hospital-durham",
@@ -612,7 +647,8 @@
    "oh_name": "South Bruce Grey Health Centre-Durham",
    "erc": "Durham Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "st-joseph-s-general-hospital-elliot-lake",
@@ -629,7 +665,8 @@
    "oh_name": "St. Joseph's General Hospital",
    "erc": "St. Joseph's General Hospital - Elliot Lake",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "emo-health-centre-emo",
@@ -646,7 +683,8 @@
    "oh_name": null,
    "erc": "Emo Health Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "englehart-and-district-hospital-englehart",
@@ -663,7 +701,8 @@
    "oh_name": "Blanche River Health - Englehart",
    "erc": "Englehart and District Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "espanola-general-hospital-espanola",
@@ -680,7 +719,8 @@
    "oh_name": "Espanola General Hospital",
    "erc": "Espanola General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "etobicoke-general-hospital-etobicoke",
@@ -697,7 +737,8 @@
    "oh_name": "William Osler Health System-Etobicoke Site",
    "erc": "William Osler Health System - Etobicoke General Hospital",
    "live": null,
-   "wait_page": "https://www.williamoslerhs.ca/areas-of-care/emergency-and-urgent-care/emergency-and-urgent-care-wait-times/"
+   "wait_page": "https://www.williamoslerhs.ca/areas-of-care/emergency-and-urgent-care/emergency-and-urgent-care-wait-times/",
+   "terms_first": false
   },
   {
    "id": "south-huron-hospital-exeter",
@@ -714,7 +755,8 @@
    "oh_name": "South Huron Hospital",
    "erc": "South Huron Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "groves-memorial-community-hospital-fergus",
@@ -731,7 +773,8 @@
    "oh_name": "Groves Memorial Community Hospital",
    "erc": "Groves Memorial Community Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "douglas-memorial-site-fort-erie-fort-erie",
@@ -748,7 +791,8 @@
    "oh_name": "Niagara Health System-Fort Erie Douglas Site",
    "erc": "Niagara Health - Douglas Memorial",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "la-verendrye-hospital-fort-frances",
@@ -765,7 +809,8 @@
    "oh_name": "Riverside Health Care Facilities Inc. - La Verendrye",
    "erc": "La Verendrye Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "georgetown-hospital-georgetown",
@@ -782,7 +827,8 @@
    "oh_name": "Halton Healthcare Services Corp-Georgetown",
    "erc": "Georgetown Hospital",
    "live": "halton:georgetown",
-   "wait_page": "https://www.haltonhealthcare.on.ca/emergency-department"
+   "wait_page": "https://www.haltonhealthcare.on.ca/emergency-department",
+   "terms_first": false
   },
   {
    "id": "geraldton-district-hospital-geraldton",
@@ -799,7 +845,8 @@
    "oh_name": "Geraldton District Hospital",
    "erc": "Geraldton District Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "alexandra-marine-and-general-hospital-goderich",
@@ -816,7 +863,8 @@
    "oh_name": "Alexandra Marine and General Hospital",
    "erc": "Alexandra Marine and General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "west-lincoln-memorial-hospital-grimsby-grimsby",
@@ -832,8 +880,9 @@
    "oh": 4989,
    "oh_name": "Hamilton Health Sciences Corp-West Lincoln",
    "erc": "West Lincoln Memorial Hospital",
-   "live": null,
-   "wait_page": "https://www.hamiltonemergencywaittimes.ca/"
+   "live": "ham:HHS/WestLincoln",
+   "wait_page": "https://www.hamiltonemergencywaittimes.ca/",
+   "terms_first": false
   },
   {
    "id": "guelph-general-hospital-guelph",
@@ -850,7 +899,8 @@
    "oh_name": "Guelph General Hospital",
    "erc": "Guelph General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "west-haldimand-general-hospital-hagersville",
@@ -867,7 +917,8 @@
    "oh_name": "West Haldimand General Hospital",
    "erc": "West Haldimand General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "haliburton-highlands-health-services-haliburton-hospital-haliburton",
@@ -884,7 +935,8 @@
    "oh_name": "Haliburton Highlands Health Services Corp - Haliburton",
    "erc": "Haliburton Highlands Health Services - Haliburton Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "hamilton-general-hospital-hamilton",
@@ -900,8 +952,9 @@
    "oh": 4936,
    "oh_name": "Hamilton Health Sciences Corp-General",
    "erc": "Hamilton General Hospital",
-   "live": null,
-   "wait_page": "https://www.hamiltonemergencywaittimes.ca/"
+   "live": "ham:HHS/General",
+   "wait_page": "https://www.hamiltonemergencywaittimes.ca/",
+   "terms_first": false
   },
   {
    "id": "juravinski-hospital-and-cancer-centre-hamilton",
@@ -917,8 +970,9 @@
    "oh": 4961,
    "oh_name": "Hamilton Health Sciences Corp-Juravinski",
    "erc": "Juravinski Hospital",
-   "live": null,
-   "wait_page": "https://www.hamiltonemergencywaittimes.ca/"
+   "live": "ham:HHS/Juravinski",
+   "wait_page": "https://www.hamiltonemergencywaittimes.ca/",
+   "terms_first": false
   },
   {
    "id": "mcmaster-children-s-hospital-hamilton",
@@ -934,8 +988,9 @@
    "oh": 4962,
    "oh_name": "Hamilton Health Sciences Corp-McMaster",
    "erc": "Hamilton Health Sciences - Mcmaster",
-   "live": null,
-   "wait_page": "https://www.hamiltonemergencywaittimes.ca/"
+   "live": "ham:HHS/MUMC",
+   "wait_page": "https://www.hamiltonemergencywaittimes.ca/",
+   "terms_first": false
   },
   {
    "id": "st-joseph-s-hospital-charlton-hamilton-hamilton",
@@ -951,8 +1006,9 @@
    "oh": 1339,
    "oh_name": "St. Joseph's Health Care System-Hamilton",
    "erc": "St. Joseph's Healthcare - Charlton Campus",
-   "live": null,
-   "wait_page": null
+   "live": "ham:SJHH/ED",
+   "wait_page": "https://www.hamiltonemergencywaittimes.ca/",
+   "terms_first": false
   },
   {
    "id": "st-joseph-s-hospital-king-hamilton-hamilton",
@@ -968,12 +1024,13 @@
    "oh": null,
    "oh_name": null,
    "erc": "St. Joseph's Healthcare Hamilton - King Campus",
-   "live": null,
-   "wait_page": null
+   "live": "ham:SJHH/UCC",
+   "wait_page": "https://www.hamiltonemergencywaittimes.ca/",
+   "terms_first": false
   },
   {
-   "id": "west-end-clinic-hamilton",
-   "name": "West End Clinic",
+   "id": "west-end-urgent-care-centre-hamilton",
+   "name": "West End Urgent Care Centre",
    "corp": "Hamilton Health Sciences Corporation",
    "city": "Hamilton",
    "address": "690 Main Street West, Hamilton",
@@ -985,8 +1042,9 @@
    "oh": null,
    "oh_name": null,
    "erc": "West End Urgent Care Centre",
-   "live": null,
-   "wait_page": "https://www.hamiltonemergencywaittimes.ca/"
+   "live": "ham:HHS/UCC",
+   "wait_page": "https://www.hamiltonemergencywaittimes.ca/",
+   "terms_first": false
   },
   {
    "id": "hanover-and-district-hospital-hanover",
@@ -1003,7 +1061,8 @@
    "oh_name": "Hanover And District Hospital",
    "erc": "Hanover and District Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "hawkesbury-and-district-general-hospital-hawkesbury",
@@ -1020,7 +1079,8 @@
    "oh_name": "Hawkesbury And District General Hospital",
    "erc": "HÔPITAL GENERAL DE HAWKESBURY AND DISTRICT GENERAL HOSPITAL INC.",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "h-pital-notre-dame-hospital-hearst-hearst",
@@ -1037,7 +1097,8 @@
    "oh_name": "Hopital Notre Dame Hospital (Hearst)",
    "erc": "Notre-Dame Hospital - Hearst",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "hornepayne-community-hospital-hornepayne",
@@ -1054,7 +1115,8 @@
    "oh_name": "Hornepayne Community Hospital",
    "erc": "Hornepayne Community Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "huntsville-district-memorial-hospital-huntsville",
@@ -1071,7 +1133,8 @@
    "oh_name": "Muskoka Algonquin Healthcare-Huntsville",
    "erc": "Muskoka Algonquin Healthcare - Huntsville District Memorial Hospital Site",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "alexandra-hospital-ingersoll",
@@ -1088,7 +1151,8 @@
    "oh_name": "Rural Road Health Services-Alexandra",
    "erc": "Alexandra Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "anson-general-hospital-iroquois-falls",
@@ -1105,7 +1169,8 @@
    "oh_name": "Anson General Hospital",
    "erc": "Anson General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "the-sensenbrenner-hospital-kapuskasing",
@@ -1122,7 +1187,8 @@
    "oh_name": "Sensenbrenner Hospital",
    "erc": "Sensenbrenner Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "kemptville-district-hospital-kemptville",
@@ -1139,7 +1205,8 @@
    "oh_name": "Kemptville District Hospital",
    "erc": "Kemptville District Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "lake-of-the-woods-district-hospital-kenora",
@@ -1156,7 +1223,8 @@
    "oh_name": "Lake-of-the-Woods District Hospital",
    "erc": "Lake of the Woods District Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "kincardine-hospital-kincardine",
@@ -1173,7 +1241,8 @@
    "oh_name": "South Bruce Grey Health Centre-Kincardine",
    "erc": "Kincardine Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "kingston-general-hospital-kingston",
@@ -1190,7 +1259,8 @@
    "oh_name": "Kingston Health Sciences Centre-Kingston General",
    "erc": "Kingston General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "kirkland-and-district-hospital-kirkland-lake",
@@ -1207,11 +1277,12 @@
    "oh_name": "Blanche River Health - Kirkland",
    "erc": "Kirkland and District Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
-   "id": "midtown-kitchener",
-   "name": "Midtown",
+   "id": "wrhn-midtown-kitchener",
+   "name": "WRHN @ Midtown",
    "corp": "Waterloo Regional Health Network",
    "city": "Kitchener",
    "address": "835 King Street West, Kitchener",
@@ -1223,12 +1294,13 @@
    "oh": 4871,
    "oh_name": "WRHN-Midtown",
    "erc": "Grand River Hospital",
-   "live": null,
-   "wait_page": null
+   "live": "wrhn:midtown",
+   "wait_page": "https://www.wrhn.ca/healthcare-services/emergency-departments",
+   "terms_first": false
   },
   {
-   "id": "queen-s-boulevard-kitchener",
-   "name": "Queen’s Boulevard",
+   "id": "wrhn-queen-s-boulevard-kitchener",
+   "name": "WRHN @ Queen's Boulevard",
    "corp": "Waterloo Regional Health Network",
    "city": "Kitchener",
    "address": "911 Queen's Boulevard, Kitchener",
@@ -1240,8 +1312,9 @@
    "oh": 4909,
    "oh_name": "WRHN-Queen's Boulvard",
    "erc": "St. Mary's General Hospital",
-   "live": null,
-   "wait_page": null
+   "live": "wrhn:queens",
+   "wait_page": "https://www.wrhn.ca/healthcare-services/emergency-departments",
+   "terms_first": false
   },
   {
    "id": "erie-shores-healthcare-leamington",
@@ -1258,7 +1331,8 @@
    "oh_name": "Erie Shores Healthcare",
    "erc": "Erie Shores Healthcare",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "ross-memorial-hospital-lindsay",
@@ -1275,7 +1349,8 @@
    "oh_name": "Ross Memorial Hospital",
    "erc": "Ross Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "lion-s-head-hospital-lion-s-head",
@@ -1292,7 +1367,8 @@
    "oh_name": "Brightshores Health System-Lions Head Site",
    "erc": "Lions Head Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "listowel-memorial-hospital-listowel",
@@ -1309,7 +1385,8 @@
    "oh_name": "Listowel Memorial Hospital",
    "erc": "Listowel Wingham Hospitals Alliance - Listowel Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "little-current-hospital-little-current",
@@ -1326,7 +1403,8 @@
    "oh_name": "Manitoulin Health Centre - Little Current",
    "erc": "Manitoulin Health Centre - Little Current Site",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "children-s-hospital-london",
@@ -1343,7 +1421,8 @@
    "oh_name": null,
    "erc": "London Health Sciences Centre - Children's Hospital",
    "live": null,
-   "wait_page": "https://www.lhsc.on.ca/patients-visitors/wait-times"
+   "wait_page": "https://www.lhsc.on.ca/patients-visitors/wait-times",
+   "terms_first": false
   },
   {
    "id": "st-joseph-s-hospital-london",
@@ -1360,7 +1439,8 @@
    "oh_name": "St. Joseph's Health Care, London",
    "erc": null,
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "university-hospital-london",
@@ -1377,7 +1457,8 @@
    "oh_name": "London Hlth Sciences Ctr-University Hosp",
    "erc": "London Health Sciences Centre - University Hospital",
    "live": "lhsc:University Hospital",
-   "wait_page": "https://www.lhsc.on.ca/adult-ed/emergency-department-wait-times"
+   "wait_page": "https://www.lhsc.on.ca/adult-ed/emergency-department-wait-times",
+   "terms_first": false
   },
   {
    "id": "victoria-hospital-london",
@@ -1394,7 +1475,8 @@
    "oh_name": "London Hlth Sciences Ctr-Victoria Hosp",
    "erc": "London Health Sciences Centre - Victoria",
    "live": "lhsc:Victoria Hospital",
-   "wait_page": "https://www.lhsc.on.ca/adult-ed/emergency-department-wait-times"
+   "wait_page": "https://www.lhsc.on.ca/adult-ed/emergency-department-wait-times",
+   "terms_first": false
   },
   {
    "id": "sant-manitouwadge-health-manitouwadge",
@@ -1411,7 +1493,8 @@
    "oh_name": "Manitouwadge General Hospital",
    "erc": "Manitouwadge General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "wilson-memorial-general-hospital-marathon",
@@ -1428,7 +1511,8 @@
    "oh_name": "Wilson Memorial General Hospital",
    "erc": "Wilson Memorial General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "markdale-hospital-markdale",
@@ -1445,7 +1529,8 @@
    "oh_name": "Brightshores Health System-Markdale Site",
    "erc": "Markdale Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "markham-stouffville-hospital-markham",
@@ -1462,7 +1547,8 @@
    "oh_name": "Oak Valley Health-Markham Stouffville Hospital",
    "erc": "Markham Stouffville Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "bingham-memorial-hospital-matheson",
@@ -1479,7 +1565,8 @@
    "oh_name": "Bingham Memorial Hospital",
    "erc": "Bingham Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "mattawa-general-hospital-mattawa",
@@ -1496,7 +1583,8 @@
    "oh_name": "Mattawa General Hospital",
    "erc": "Mattawa General Hospital Inc.",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "meaford-hospital-meaford",
@@ -1513,7 +1601,8 @@
    "oh_name": "Brightshores Health System-Meaford Site",
    "erc": "Meaford Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "georgian-bay-general-hospital-midland-midland",
@@ -1530,7 +1619,8 @@
    "oh_name": "Georgian Bay General Hosp-Midland Site",
    "erc": "Huronia District Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": "https://gbgh.on.ca/programs-and-services/emergency-department/wait-times-clock/",
+   "terms_first": true
   },
   {
    "id": "milton-district-hospital-milton",
@@ -1547,7 +1637,8 @@
    "oh_name": "Halton Healthcare Services Corp-Milton",
    "erc": "Halton Healthcare - Milton District Hospital",
    "live": "halton:milton",
-   "wait_page": "https://www.haltonhealthcare.on.ca/emergency-department"
+   "wait_page": "https://www.haltonhealthcare.on.ca/emergency-department",
+   "terms_first": false
   },
   {
    "id": "mindemoya-hospital-mindemoya",
@@ -1564,7 +1655,8 @@
    "oh_name": "Manitoulin Health Centre - Mindemoya Unit",
    "erc": "Mindemoya Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "credit-valley-hospital-mississauga",
@@ -1581,7 +1673,8 @@
    "oh_name": "Trillium Health Partners-Credit Valley",
    "erc": "Credit Valley Hospital",
    "live": "thp:CVH",
-   "wait_page": "https://www.thp.ca/emergency/A/visit.html"
+   "wait_page": "https://www.thp.ca/emergency/A/visit.html",
+   "terms_first": false
   },
   {
    "id": "mississauga-hospital-mississauga",
@@ -1598,7 +1691,8 @@
    "oh_name": "Trillium Health Partners-Mississauga",
    "erc": "Trillium Health Partners - Mississauga Hospital",
    "live": "thp:MH",
-   "wait_page": "https://www.thp.ca/emergency/A/visit.html"
+   "wait_page": "https://www.thp.ca/emergency/A/visit.html",
+   "terms_first": false
   },
   {
    "id": "weeneebayko-general-hospital-moose-factory",
@@ -1615,7 +1709,8 @@
    "oh_name": "Weeneebayko Area Health Authority - Moose Factory",
    "erc": "Weeneebayko Area Health Authority - Attawapiskat",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "weeneebayko-general-hospital-moose-factory",
@@ -1632,7 +1727,8 @@
    "oh_name": null,
    "erc": "Weeneebayko General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "louise-marshall-hospital-mount-forest",
@@ -1649,7 +1745,8 @@
    "oh_name": "North Wellington Health Care - Mount Forest",
    "erc": "North Wellington Health Care - Louise Marshall Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "lennox-and-addington-county-general-hospital-napanee",
@@ -1666,7 +1763,8 @@
    "oh_name": "Lennox and Addington County Gen Hospital",
    "erc": "Lennox and Addington County General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "temiskaming-hospital-new-liskeard",
@@ -1683,7 +1781,8 @@
    "oh_name": "Temiskaming Hospital",
    "erc": "Temiskaming Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "four-counties-health-services-corporation-newbury",
@@ -1700,7 +1799,8 @@
    "oh_name": "Four Counties Health Services Corporation",
    "erc": "Four Counties Health Services Corporation",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "southlake-regional-health-centre-newmarket",
@@ -1717,7 +1817,8 @@
    "oh_name": "Southlake Regional Health Centre",
    "erc": "Southlake Regional Health Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "greater-niagara-general-hospital-niagara-falls-niagara-falls",
@@ -1734,7 +1835,8 @@
    "oh_name": "Niagara Health System-Greater Niagara",
    "erc": "Niagara Health - Greater Niagara General",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "niagara-on-the-lake-hospital-niagara-on-the-lake",
@@ -1751,7 +1853,8 @@
    "oh_name": null,
    "erc": "Niagara Health System - Niagara-on-the-Lake Hospital Site",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "nipigon-district-memorial-hospital-nipigon",
@@ -1768,7 +1871,8 @@
    "oh_name": "Nipigon District Memorial Hospital",
    "erc": "Nipigon District Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "north-bay-regional-health-centre-north-bay",
@@ -1785,7 +1889,8 @@
    "oh_name": "North Bay Regional Health Centre",
    "erc": "North Bay Regional Health Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "north-york-general-hospital-branson-division-north-york",
@@ -1802,7 +1907,8 @@
    "oh_name": null,
    "erc": "North York General Hospital - Branson Division",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "oakville-trafalgar-memorial-hospital-oakville",
@@ -1819,7 +1925,8 @@
    "oh_name": "Halton Healthcare Services Corp-Oakville",
    "erc": "Halton Healthcare Services - Oakville",
    "live": "halton:oakville",
-   "wait_page": "https://www.haltonhealthcare.on.ca/emergency-department"
+   "wait_page": "https://www.haltonhealthcare.on.ca/emergency-department",
+   "terms_first": false
   },
   {
    "id": "headwaters-health-care-centre-orangeville",
@@ -1836,7 +1943,8 @@
    "oh_name": null,
    "erc": "Headwaters Health Care Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "orillia-soldiers-memorial-hospital-orillia",
@@ -1853,7 +1961,8 @@
    "oh_name": "Orillia Soldiers' Memorial Hospital",
    "erc": "Orillia Soldiers' Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "oshawa-hospital-oshawa",
@@ -1870,7 +1979,8 @@
    "oh_name": "Lakeridge Health-Oshawa Site",
    "erc": "Lakeridge Health - Oshawa",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "children-s-hospital-of-eastern-ontario-ottawa-children-s-treatment-centre-ottawa",
@@ -1887,7 +1997,8 @@
    "oh_name": "Children's Hospital Of Eastern Ontario",
    "erc": "Children's Hospital of Eastern Ontario",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "h-pital-montfort-ottawa",
@@ -1904,7 +2015,8 @@
    "oh_name": "Hopital Montfort",
    "erc": "HÔPITAL MONTFORT HOSPITAL",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "queensway-carleton-hospital-ottawa",
@@ -1921,7 +2033,8 @@
    "oh_name": null,
    "erc": "Queensway Carleton Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "the-ottawa-hospital-civic-campus-ottawa",
@@ -1938,7 +2051,8 @@
    "oh_name": "Ottawa Hospital (The)-Civic Site",
    "erc": "the Ottawa Hospital - Civic Campus",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "the-ottawa-hospital-riverside-campus-ottawa",
@@ -1955,7 +2069,8 @@
    "oh_name": null,
    "erc": "the Ottawa Hospital - Riverside Campus",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "the-ottawa-hospital-l-h-pital-d-ottawa-g-n-ral-campus-ottawa",
@@ -1972,7 +2087,8 @@
    "oh_name": "Ottawa Hospital (The)-General Site",
    "erc": "THE OTTAWA HOSPITAL/L'HÔPITAL D'OTTAWA - GENERAL CAMPUS",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "owen-sound-regional-hospital-owen-sound",
@@ -1989,7 +2105,8 @@
    "oh_name": "Brightshores Health System-Owen Sound",
    "erc": "Grey Bruce Health Services (Corporate Headquarters) - Owen Sound",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "palmerston-and-district-hospital-palmerston",
@@ -2006,7 +2123,8 @@
    "oh_name": "North Wellington Health Care - Palmerston",
    "erc": "Wellington Health Care Alliance - Palmerston and District Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "west-parry-sound-health-centre-parry-sound",
@@ -2023,7 +2141,8 @@
    "oh_name": "West Parry Sound Health Centre",
    "erc": "West Parry Sound Health Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "pembroke-regional-hospital-pembroke",
@@ -2040,7 +2159,8 @@
    "oh_name": "Pembroke Regional Hospital Inc.",
    "erc": "Pembroke Regional Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "peterborough-regional-health-centre-peterborough",
@@ -2057,7 +2177,8 @@
    "oh_name": "Peterborough Regional Health Centre",
    "erc": "Peterborough Regional Health Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "charlotte-eleanor-englehart-hospital-petrolia-petrolia",
@@ -2074,7 +2195,8 @@
    "oh_name": "Bluewater Health-Charlotte Eleanor Englehart (Petrolia)",
    "erc": "Bluewater Health - Petrolia (Charlotte Eleanor Englehart Hospital)",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "prince-edward-county-memorial-hospital-picton",
@@ -2091,7 +2213,8 @@
    "oh_name": "Quinte Health - Picton",
    "erc": "Quinte Health Care - Prince Edward County Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "port-colborne-general-hospital-port-colborne",
@@ -2108,7 +2231,8 @@
    "oh_name": "Niagara Health System-Port Colborne Site",
    "erc": "Niagara Health - Port Colborne General",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "port-perry-hospital-port-perry",
@@ -2125,7 +2249,8 @@
    "oh_name": "Lakeridge Health-Port Perry Site",
    "erc": "Lakeridge Health - Port Perry",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "rainy-river-health-centre-rainy-river",
@@ -2142,7 +2267,8 @@
    "oh_name": "Riverside Health Care Facilities Inc. - Rainy River",
    "erc": "Rainy River Health Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "the-red-lake-margaret-cochenour-memorial-hospital-red-lake",
@@ -2159,7 +2285,8 @@
    "oh_name": "The Red Lake Margaret Cochenour Memorial Hospital",
    "erc": "Red Lake Margaret Cochenour Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "renfrew-victoria-hospital-renfrew",
@@ -2176,7 +2303,8 @@
    "oh_name": "Renfrew Victoria Hospital",
    "erc": "Renfrew Victoria Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "matthews-memorial-hospital-richards-landing",
@@ -2193,7 +2321,8 @@
    "oh_name": "North Shore Health Network - Richards Landing",
    "erc": "Matthews Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "mackenzie-richmond-hill-hospital-richmond-hill",
@@ -2210,7 +2339,8 @@
    "oh_name": "Mackenzie Health-Richmond Hill Hospital",
    "erc": "Mackenzie Richmond Hill Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "bluewater-health-sarnia-sarnia",
@@ -2227,7 +2357,8 @@
    "oh_name": "Bluewater Health - Sarnia General Site",
    "erc": "Bluewater Health",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "sault-area-hospital-sault-ste-marie",
@@ -2244,7 +2375,8 @@
    "oh_name": "Sault Area Hospital-Sault Ste. Marie",
    "erc": "Sault Area Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "the-scarborough-hospital-general-campus-scarborough",
@@ -2261,7 +2393,8 @@
    "oh_name": "Scarborough Health Network-Scar.Gen.Site",
    "erc": "the Scarborough Hospital - General Campus",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "seaforth-community-hospital-seaforth",
@@ -2278,7 +2411,8 @@
    "oh_name": "Huron Perth Healthcare Alliance-Seaforth",
    "erc": "Seaforth Community Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "norfolk-general-hospital-simcoe",
@@ -2295,7 +2429,8 @@
    "oh_name": "Norfolk General Hospital",
    "erc": "Norfolk General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "sioux-lookout-meno-ya-win-health-centre-sioux-lookout",
@@ -2312,7 +2447,8 @@
    "oh_name": "Sioux Lookout Meno-Ya-Win Health Centre - Cntr",
    "erc": "Sioux Lookout Meno Ya Win Health Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "perth-and-smiths-falls-district-hospital-smiths-falls",
@@ -2329,7 +2465,8 @@
    "oh_name": null,
    "erc": "Perth and Smiths Falls District Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "smooth-rock-falls-hospital-smooth-rock-falls",
@@ -2346,7 +2483,8 @@
    "oh_name": "Smooth Rock Falls Hospital",
    "erc": "Smooth Rock Falls Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "saugeen-shores-hospital-southampton",
@@ -2363,7 +2501,8 @@
    "oh_name": "Brightshores Health System-Southampton Site",
    "erc": "Southampton Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "marotta-family-hospital-st-catharines",
@@ -2380,7 +2519,8 @@
    "oh_name": "Niagara Health System-St Catharines Gen",
    "erc": "Niagara Health - St. Catharines",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "st-thomas-elgin-general-hospital-st-thomas",
@@ -2397,11 +2537,12 @@
    "oh_name": "St. Thomas-Elgin General Hospital",
    "erc": "St. Thomas - Elgin General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "st-mary-s-memorial-hospital-st-marys",
-   "name": "St. Mary’s Memorial Hospital",
+   "name": "St. Mary's Memorial Hospital",
    "corp": "Huron Perth Healthcare Alliance",
    "city": "St. Marys",
    "address": "267 Queen Street, West, St. Mary's",
@@ -2414,7 +2555,8 @@
    "oh_name": "Huron Perth Healthcare Alliance-St. Marys",
    "erc": "St Marys Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "stratford-general-hospital-stratford",
@@ -2431,7 +2573,8 @@
    "oh_name": "Huron Perth Healthcare Alliance-Stratford",
    "erc": "Stratford General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "strathroy-middlesex-general-hospital-strathroy",
@@ -2448,7 +2591,8 @@
    "oh_name": "Strathroy Middlesex General Hospital",
    "erc": "Strathroy Middlesex General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "west-nipissing-general-hospital-sturgeon-falls",
@@ -2465,7 +2609,8 @@
    "oh_name": "West Nipissing General Hospital",
    "erc": "West Nipissing General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "ramsey-lake-health-centre-sudbury",
@@ -2482,7 +2627,8 @@
    "oh_name": "Health Sciences North-Laurentian",
    "erc": "Health Sciences North - Ramsey Lake",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "sudbury-outpatient-centre-sudbury",
@@ -2499,7 +2645,8 @@
    "oh_name": null,
    "erc": "St. Josephs Health Centre of Sudbury",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "mccausland-hospital-terrace-bay-terrace-bay",
@@ -2516,7 +2663,8 @@
    "oh_name": "McCausland Hospital",
    "erc": null,
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "thessalon-hospital-thessalon",
@@ -2533,7 +2681,8 @@
    "oh_name": "North Shore Health Network - Thessalon Site",
    "erc": "Thessalon Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "thunder-bay-regional-health-sciences-centre-thunder-bay",
@@ -2550,7 +2699,8 @@
    "oh_name": "Thunder Bay Regional Hlth Sciences Ctr",
    "erc": "Thunder Bay Regional Health Sciences Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "tillsonburg-district-memorial-hospital-tillsonburg",
@@ -2567,7 +2717,8 @@
    "oh_name": "Rural Road Health Services-Tillsonburg",
    "erc": "Tillsonburg District Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "timmins-and-district-general-hospital-timmins",
@@ -2584,7 +2735,8 @@
    "oh_name": "Timmins and District Hospital",
    "erc": "Timmins and District Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": "https://tadh.com/er-wait-times/",
+   "terms_first": false
   },
   {
    "id": "hennick-humber-hospital-toronto",
@@ -2601,7 +2753,8 @@
    "oh_name": "Humber River Health-Wilson Site",
    "erc": null,
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "humber-river-hospital-york-finch-toronto",
@@ -2618,7 +2771,8 @@
    "oh_name": null,
    "erc": "Humber River Hospital -York Finch",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "mount-sinai-hospital-toronto",
@@ -2635,11 +2789,12 @@
    "oh_name": null,
    "erc": "Mount Sinai Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
-   "id": "north-york-general-hospital-general-site-toronto",
-   "name": "North York General Hospital (General Site)",
+   "id": "north-york-general-hospital-toronto",
+   "name": "North York General Hospital",
    "corp": "North York General Hospital",
    "city": "Toronto",
    "address": "4001 Leslie Street, Toronto",
@@ -2652,7 +2807,8 @@
    "oh_name": "North York General Hospital",
    "erc": null,
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "queensway-health-centre-toronto",
@@ -2669,7 +2825,8 @@
    "oh_name": "Trillium Health Partners-Queensway Hlth",
    "erc": "Trillium Health Partners - Queensway Health Centre",
    "live": "thp:QHC",
-   "wait_page": "https://www.thp.ca/emergency/A/visit.html"
+   "wait_page": "https://www.thp.ca/emergency/A/visit.html",
+   "terms_first": false
   },
   {
    "id": "scarborough-health-network-birchmount-site-toronto",
@@ -2686,7 +2843,8 @@
    "oh_name": "Scarborough Health Network-Birchmount Site",
    "erc": null,
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "scarborough-health-network-centenary-hospital-toronto",
@@ -2703,7 +2861,8 @@
    "oh_name": "Scarborough Health Network-Centenary Site",
    "erc": "Scarborough Health Network - Centenary Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "st-joseph-s-health-centre-toronto",
@@ -2720,7 +2879,8 @@
    "oh_name": "Unity Health Toronto - St. Joseph's",
    "erc": null,
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "st-michael-s-hospital-toronto",
@@ -2737,7 +2897,8 @@
    "oh_name": "Unity Health Toronto-St. Michael's",
    "erc": "St. Michael's Hospital - Bond St. Site",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "sunnybrook-health-sciences-centre-toronto",
@@ -2754,7 +2915,8 @@
    "oh_name": "Sunnybrook Health Sciences Centre",
    "erc": "Sunnybrook Health Sciences Centre",
    "live": null,
-   "wait_page": "https://sunnybrook.ca/ed-wait-times/"
+   "wait_page": "https://sunnybrook.ca/ed-wait-times/",
+   "terms_first": false
   },
   {
    "id": "the-hospital-for-sick-children-toronto",
@@ -2771,7 +2933,8 @@
    "oh_name": "Hospital for Sick Children (The)",
    "erc": "Hospital for Sick Children",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "toronto-east-health-network-michael-garron-hospital-toronto",
@@ -2788,7 +2951,8 @@
    "oh_name": "Tor. East Hlth Ntwrk-Michael Garron Hosp",
    "erc": "Michael Garron Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "toronto-general-hospital-toronto",
@@ -2804,8 +2968,9 @@
    "oh": 1359,
    "oh_name": "University Health Network-General Site",
    "erc": "University Health Network - Toronto General Hospital",
-   "live": null,
-   "wait_page": "https://uhn.ca/PatientsFamilies/Visit_UHN/Emergency/Pages/ED_wait_times.aspx"
+   "live": "uhn:TG",
+   "wait_page": "https://uhn.ca/PatientsFamilies/Visit_UHN/Emergency/Pages/ED_wait_times.aspx",
+   "terms_first": false
   },
   {
    "id": "toronto-western-hospital-toronto",
@@ -2821,8 +2986,9 @@
    "oh": 1364,
    "oh_name": "University Health Network-Western Site",
    "erc": "University Health Network - Toronto Western Hospital",
-   "live": null,
-   "wait_page": "https://uhn.ca/PatientsFamilies/Visit_UHN/Emergency/Pages/ED_wait_times.aspx"
+   "live": "uhn:TW",
+   "wait_page": "https://uhn.ca/PatientsFamilies/Visit_UHN/Emergency/Pages/ED_wait_times.aspx",
+   "terms_first": false
   },
   {
    "id": "trenton-memorial-hospital-trenton",
@@ -2839,7 +3005,8 @@
    "oh_name": "Quinte Health - Trenton",
    "erc": "Quinte Healthcare Corporation - Trenton Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "uxbridge-hospital-uxbridge",
@@ -2856,7 +3023,8 @@
    "oh_name": "Oak Valley Health-Uxbridge Hospital",
    "erc": "Uxbridge Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "cortellucci-vaughan-hospital-vaughan",
@@ -2873,7 +3041,8 @@
    "oh_name": "Mackenzie Health-Cortellucci Vaughan Hosp",
    "erc": null,
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "mackenzie-health-jane-street-site-vaughan",
@@ -2890,7 +3059,8 @@
    "oh_name": "Mackenzie Health-Jane Street Site",
    "erc": null,
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "south-bruce-grey-health-centre-walkerton-walkerton",
@@ -2907,7 +3077,8 @@
    "oh_name": "South Bruce Grey Health Centre-Walkerton",
    "erc": "South Bruce Grey Health Centre - Walkerton",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "chatham-kent-health-alliance-wallaceburg-wallaceburg",
@@ -2924,7 +3095,8 @@
    "oh_name": "Chatham-Kent Health Alliance-Wallaceburg",
    "erc": "Chatham-Kent Health Alliance - Wallaceburg",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "lady-dunn-health-centre-wawa",
@@ -2941,7 +3113,8 @@
    "oh_name": "Lady Dunn Health Centre",
    "erc": "Lady Dunn Health Centre",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "welland-hospital-welland",
@@ -2958,7 +3131,8 @@
    "oh_name": "Niagara Health System-Welland County",
    "erc": "Niagara Health - Welland",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "humber-river-regional-hospital-church-st-site-weston",
@@ -2975,7 +3149,8 @@
    "oh_name": null,
    "erc": "Humber River Regional Hospital - Church St. Site",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "ontario-shores-centre-for-mental-health-sciences-whitby",
@@ -2992,7 +3167,8 @@
    "oh_name": "Centre For Addiction And Mental Health",
    "erc": null,
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "whitby-hospital-whitby",
@@ -3009,7 +3185,8 @@
    "oh_name": null,
    "erc": "Lakeridge Health - Whitby",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "wiarton-hospital-wiarton",
@@ -3026,7 +3203,8 @@
    "oh_name": "Brightshores Health System-Wiarton Site",
    "erc": "Wiarton Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "winchester-district-memorial-hospital-winchester",
@@ -3043,7 +3221,8 @@
    "oh_name": "Winchester District Memorial Hospital",
    "erc": "Winchester District Memorial Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "windsor-regional-hospital-metropolitan-campus-windsor",
@@ -3060,7 +3239,8 @@
    "oh_name": "Windsor Regional Hospital-Metropolitan Campus",
    "erc": "Windsor Regional Hospital - Metropolitan Campus",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "windsor-regional-hospital-ouellette-campus-windsor",
@@ -3077,7 +3257,8 @@
    "oh_name": null,
    "erc": "Windsor Regional Hospital - Ouellette Campus",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "wingham-and-district-hospital-wingham",
@@ -3094,7 +3275,8 @@
    "oh_name": "Wingham And District Hospital",
    "erc": null,
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   },
   {
    "id": "woodstock-hospital-woodstock",
@@ -3111,7 +3293,8 @@
    "oh_name": "Woodstock Hospital",
    "erc": "Woodstock General Hospital",
    "live": null,
-   "wait_page": null
+   "wait_page": null,
+   "terms_first": false
   }
  ]
 }

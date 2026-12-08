@@ -30,7 +30,7 @@ MAX_AGE = dt.timedelta(hours=3)
 ERC = "https://ercompass.ca/api/current?province=ON"
 OH = "https://drivepublic.hqontario.ca/Report/GetTopHospitalsEDCombined?ResultType={}&org_ID=-354&fieldName=LOS_mean&lang=en"
 # hospitals that ask that their live wait not be republished: their own page is linked instead
-LINK_ONLY = {"Sunnybrook Health Sciences Centre"}
+LINK_ONLY = {"Sunnybrook Health Sciences Centre"}  # and every site marked terms_first in er_sites.json
 
 _lock = threading.Lock()
 STATE = {"live": {}, "official": {}, "period": None, "live_at": None, "official_at": None, "errors": {}}
@@ -120,7 +120,60 @@ def lhsc():
     return out
 
 
-FIRST_PARTY = {"thp": thp, "halton": halton, "lhsc": lhsc}
+def local(naive):
+    """a Toronto wall-clock time with no zone (as these systems send it) -> UTC"""
+    from zoneinfo import ZoneInfo
+    return naive.replace(tzinfo=ZoneInfo("America/Toronto")).astimezone(dt.timezone.utc)
+
+
+def wrhn():
+    out = {}
+    for k in ("midtown", "queens"):
+        d = fetch(f"https://www.wrhn.ca/wp-content/themes/wrhn-v2-theme/assets/data/current-emergency-waits-{k}.json")
+        if str(d.get("arrival-to-md", "")).isdigit():
+            out[f"wrhn:{k}"] = {"minutes": int(d["arrival-to-md"]), "measure": "time from arriving to seeing a doctor",
+                                "waiting": int(d["patients-waiting"]) if str(d.get("patients-waiting", "")).isdigit() else None,
+                                "as_of": local(dt.datetime.strptime(d["date-created"], "%d-%m-%Y %H:%M:%S"))}
+    return out
+
+
+def hamilton():
+    """Hamilton Health Sciences and St. Joseph's Healthcare Hamilton share one wait-time service"""
+    base = "https://waittimes.stjoes.ca/api/ExternalEmergencyWaitTimes/"
+    out = {}
+    for org, sites_ in fetch(base + "GetOrganizationsAndSites?languageCode=en").items():
+        for site in sites_:
+            d = fetch(base + f"GetWaitTime?organization={org}&site={site}&languageCode=en")
+            w = d.get("currentSixHourAverageWaitTime") or {}
+            if not d.get("currentlyOpen") or w.get("averageMinutes") is None or w["averageMinutes"] < 0:
+                continue  # an urgent care centre that is closed now shows no wait
+            out[f"ham:{org}/{site}"] = {"minutes": int(w["averageMinutes"]), "measure": "average wait to see a doctor over the last 6 hours",
+                                        "as_of": local(dt.datetime.fromisoformat(w["asOf"][:19]))}
+    return out
+
+
+UHN_REPORT = ("https://app.powerbi.com/view?r=eyJrIjoiYjdmYTA2ZGEtZjIyOS00MzZhLThjMzQtNmIxYjgyODA3NmI2IiwidCI6"
+              "ImQ5MGRjZTA1LTA2M2QtNDE0Zi1hZWZlLWMyOTJmZjE4ZDhiMCJ9")
+
+
+def uhn():
+    """University Health Network posts its waits only in a public Power BI report: read its cards"""
+    import pbi
+    cards = pbi.cards(UHN_REPORT)
+    out = {}
+    for code, other in (("TG", "TW"), ("TW", "TG")):
+        wait = next((v for v, lits, sel in cards.values() if sel and "80th percentile" in sel and f"not {other}-EMERGENCY" in lits), None)
+        waiting = next((v for v, lits, sel in cards.values() if sel and "Patients Waiting" in sel and f"{code}-EMERGENCY" in lits), None)
+        at = next((v for v, lits, sel in cards.values() if sel and "RefreshTime" in sel and f"{code}-EMERGENCY" in lits), None)
+        m = re.fullmatch(r"(\d+):(\d\d)", str(wait or ""))
+        if not m or not at:
+            continue
+        out[f"uhn:{code}"] = {"minutes": int(m.group(1)) * 60 + int(m.group(2)), "measure": "8 in 10 patients see a doctor within this time",
+                              "waiting": waiting, "as_of": local(dt.datetime(1970, 1, 1) + dt.timedelta(milliseconds=int(at)))}
+    return out
+
+
+FIRST_PARTY = {"thp": thp, "halton": halton, "lhsc": lhsc, "wrhn": wrhn, "ham": hamilton, "uhn": uhn}
 
 
 # ---------- ER Compass ----------
@@ -213,7 +266,8 @@ def report():
     out = []
     for s in sites():
         w = None
-        if s["name"] not in LINK_ONLY:
+        link_only = s["name"] in LINK_ONLY or s.get("terms_first")
+        if not link_only:
             w = (s.get("live") and live.get(s["live"])) or (s.get("erc") and live.get(f"erc:{s['erc']}"))
         if w and w.get("as_of") and t - w["as_of"] > MAX_AGE:
             w = None
@@ -225,7 +279,7 @@ def report():
             "kind": s["kind"], "kids": s["kids"], "wait_page": s.get("wait_page"),
             "live": w and {"minutes": w["minutes"], "measure": w["measure"], "source": w["source"],
                            "as_of": w["as_of"] and w["as_of"].isoformat(), "waiting": w.get("waiting")},
-            "link_only": s["name"] in LINK_ONLY,
+            "link_only": bool(link_only),
             "official": o and {"see_doctor_h": o.get("PIA"), "low_urgency_total_h": o.get("L")},
         })
     return {"sites": out, "period": period_label(period), "ontario": off.get("ontario"),

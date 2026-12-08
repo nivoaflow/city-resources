@@ -852,16 +852,25 @@ def api_care(q):
         if origin and area == "near":
             r["sites"] = [s for s in r["sites"] if s["km"] is not None and s["km"] <= 40]
         else:
-            box = (43.40, 44.15, -80.10, -78.75) if area == "gta" else (43.58, 43.86, -79.64, -79.11)
-            r["sites"] = [s for s in r["sites"] if s["lat"] and box[0] <= s["lat"] <= box[1] and box[2] <= s["lon"] <= box[3]]
+            if area == "gta":
+                box = (43.40, 44.15, -80.10, -78.75)
+                r["sites"] = [s for s in r["sites"] if s["lat"] and box[0] <= s["lat"] <= box[1] and box[2] <= s["lon"] <= box[3]]
+            else:  # Toronto: by the city in the address (a box around Toronto takes in Vaughan and Mississauga too)
+                towns = {"toronto", "scarborough", "etobicoke", "north york", "east york", "york", "weston"}
+                r["sites"] = [s for s in r["sites"] if (s["city"] or "").strip().lower() in towns or ", toronto" in (s["address"] or "").lower()]
     if q.get("kids") == "1":
         r["sites"] = [s for s in r["sites"] if s["kids"]]
     nowait = 10 ** 6
-    if origin:
-        r["sites"].sort(key=lambda s: (s["km"] is None, s["km"] or 0))
-    else:
-        r["sites"].sort(key=lambda s: (s["live"]["minutes"] if s["live"] else nowait, (s["official"] or {}).get("see_doctor_h") or 99, s["name"]))
-    r["origin"] = origin
+    typical = lambda s: (s["official"] or {}).get("see_doctor_h") or 99
+    sort = q.get("sort") or ("near" if origin else "wait")
+    if sort == "near" and not origin:
+        sort = "wait"
+    keys = {"near": lambda s: (s["km"] is None, s["km"] or 0),
+            "wait": lambda s: (s["live"]["minutes"] if s["live"] else nowait, typical(s), s["name"]),
+            "typical": lambda s: (typical(s), s["live"]["minutes"] if s["live"] else nowait, s["name"]),
+            "name": lambda s: s["name"].lower().removeprefix("the ")}
+    r["sites"].sort(key=keys.get(sort, keys["wait"]))
+    r["origin"], r["sort"] = origin, sort
     return r
 
 

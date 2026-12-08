@@ -65,7 +65,22 @@ FIRST_PARTY = {
     "Oakville Trafalgar Memorial Hospital": ("halton:oakville", "https://www.haltonhealthcare.on.ca/emergency-department"),
     "University Hospital": ("lhsc:University Hospital", "https://www.lhsc.on.ca/adult-ed/emergency-department-wait-times"),
     "Victoria Hospital": ("lhsc:Victoria Hospital", "https://www.lhsc.on.ca/adult-ed/emergency-department-wait-times"),
+    "Toronto General Hospital": ("uhn:TG", "https://uhn.ca/PatientsFamilies/Visit_UHN/Emergency/Pages/ED_wait_times.aspx"),
+    "Toronto Western Hospital": ("uhn:TW", "https://uhn.ca/PatientsFamilies/Visit_UHN/Emergency/Pages/ED_wait_times.aspx"),
+    "Midtown": ("wrhn:midtown", "https://www.wrhn.ca/healthcare-services/emergency-departments"),
+    "Queen's Boulevard": ("wrhn:queens", "https://www.wrhn.ca/healthcare-services/emergency-departments"),
+    "Hamilton General Hospital": ("ham:HHS/General", "https://www.hamiltonemergencywaittimes.ca/"),
+    "Juravinski Hospital and Cancer Centre": ("ham:HHS/Juravinski", "https://www.hamiltonemergencywaittimes.ca/"),
+    "McMaster Children's Hospital": ("ham:HHS/MUMC", "https://www.hamiltonemergencywaittimes.ca/"),
+    "West End Clinic": ("ham:HHS/UCC", "https://www.hamiltonemergencywaittimes.ca/"),
+    "West Lincoln Memorial Hospital (Grimsby)": ("ham:HHS/WestLincoln", "https://www.hamiltonemergencywaittimes.ca/"),
+    "Charlton Campus": ("ham:SJHH/ED", "https://www.hamiltonemergencywaittimes.ca/"),
+    "King Campus": ("ham:SJHH/UCC", "https://www.hamiltonemergencywaittimes.ca/"),
 }
+# post a wait, but ask people to agree first that it will not be used to choose another emergency department:
+# linked, not shown (ask the hospital before showing it)
+TERMS_FIRST = {"Collingwood General And Marine Hospital": "https://cgmh.on.ca/emergency-wait-times.php",
+               "Georgian Bay General Hospital": "https://gbgh.on.ca/programs-and-services/emergency-department/wait-times-clock/"}
 WAIT_PAGE = {  # posted live, but only in a dashboard the site cannot read: link to it
     "University Health Network": "https://uhn.ca/PatientsFamilies/Visit_UHN/Emergency/Pages/ED_wait_times.aspx",
     "William Osler Health System": "https://www.williamoslerhs.ca/areas-of-care/emergency-and-urgent-care/emergency-and-urgent-care-wait-times/",
@@ -75,6 +90,10 @@ WAIT_PAGE = {  # posted live, but only in a dashboard the site cannot read: link
     "London Health Sciences Centre": "https://www.lhsc.on.ca/patients-visitors/wait-times",
     "Halton Healthcare": "https://www.haltonhealthcare.on.ca/emergency-department",
     "Trillium Health Partners": "https://www.thp.ca/emergency/A/visit.html",
+    "Northumberland Hills Hospital": "https://nhh.ca/patients/wait-times",
+    "Cambridge Memorial Hospital": "https://www.cmh.org/services/emergency-department/wait-time-clock",
+    "Timmins And District": "https://tadh.com/er-wait-times/",
+    "Waterloo Regional Health Network": "https://www.wrhn.ca/healthcare-services/emergency-departments",
 }
 
 ABBR = [(r"\bst\.?\s", "saint "), (r"\bste\.?\s", "sainte "), (r"\btor\.", "toronto "), (r"\bhlth\b", "health"), (r"\bntwrk\b", "network"),
@@ -197,11 +216,18 @@ def main():
         h, e, o = v.get("h"), v.get("erc"), v.get("oh")
         # the hospital list's own site name, unless it is only 'General Site' or 'Jane Street Site'; then the live list's
         site = re.sub(r"\s+", " ", (h or {}).get("site", "").replace("\xa0", " ")).strip()
+        site = site.replace("’", "'")
         generic = not site or re.fullmatch(r"(?i)(?:[\w' ]+ )?(?:site|campus)|main site|university centre", site)
+        if site == "West End Clinic":
+            site = "West End Urgent Care Centre"
+        if h and "Waterloo Regional" in h["corp"]:
+            site, generic = f"WRHN @ {site}", False
         if h and not generic:
             name = site
         elif e and e.get("display_name"):
             name = e["display_name"]
+        elif h and site in ("General Site", "Main Site") and re.search(r"(?i)hospital", h["corp"]):
+            name = re.sub(r"\s+", " ", h["corp"]).strip()
         elif h:
             name = f"{re.sub(r'\s+', ' ', h['corp']).strip()} ({site})"
         else:
@@ -214,8 +240,10 @@ def main():
         if not ll and h:
             ll = geocode(con, f"{h['site']}, {h['city'].strip()}, Ontario") or geocode(con, f"{h['corp']}, {h['city'].strip()}, Ontario")
         corp = h["corp"] if h else ""
-        fp = FIRST_PARTY.get(h["site"] if h else "") or FIRST_PARTY.get(name)
-        page = (fp and fp[1]) or next((u for k, u in WAIT_PAGE.items() if k.lower() in f"{corp} {name}".lower()), None)
+        raw_site = re.sub(r"\s+", " ", (h or {}).get("site", "").replace(" ", " ").replace("’", "'")).strip()
+        fp = FIRST_PARTY.get(raw_site) or FIRST_PARTY.get(name)
+        terms = next((u for k, u in TERMS_FIRST.items() if k.lower() in name.lower()), None)
+        page = (fp and fp[1]) or terms or next((u for k, u in WAIT_PAGE.items() if k.lower() in f"{corp} {name}".lower()), None)
         out.append({
             "id": re.sub(r"[^a-z0-9]+", "-", f"{name} {city}".lower()).strip("-"),
             "name": name, "corp": corp, "city": city, "address": re.sub(r",?\s*ON\s+[A-Z]\d[A-Z]\s?\d[A-Z]\d\s*$", "", addr),
@@ -224,7 +252,7 @@ def main():
             "kind": "urgent" if (e and e.get("kind") == "urgent") or re.search(r"urgent care", name, re.I) else "er",
             "kids": bool(e and e.get("pediatric")) or bool(re.search(r"children|sick children|cheo|mcmaster children", name, re.I)),
             "oh": o and o["snum"], "oh_name": o and o["name"], "erc": e and e["hospital"],
-            "live": fp and fp[0], "wait_page": page,
+            "live": fp and fp[0], "wait_page": page, "terms_first": bool(terms),
         })
     used = {s["oh"] for s in out}
     for x in oh:
