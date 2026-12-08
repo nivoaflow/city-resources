@@ -200,6 +200,7 @@ def main(argv=None):
     ap.add_argument("n", nargs="?", type=int, default=0)
     ap.add_argument("--limit", type=int, default=300)
     ap.add_argument("--size", type=int, default=25)
+    ap.add_argument("--all", action="store_true", help="batch: include sites already answered (for a second reading)")
     a = ap.parse_args(argv)
     DIR.mkdir(parents=True, exist_ok=True)
     if a.cmd == "collect":
@@ -218,7 +219,7 @@ def main(argv=None):
     if a.cmd == "todo":
         print(f"{len(q)} queued, {len(done)} answered, {sum(1 for x in q if x['website'] not in done)} to read")
         return
-    open_ = [x for x in q if x["website"] not in done]
+    open_ = q if a.all else [x for x in q if x["website"] not in done]
     for s in open_[a.n * a.size:(a.n + 1) * a.size]:
         print(f"### {s['website']}\nmissing: {', '.join(s['missing'])}")
         for l in s["listings"]:
