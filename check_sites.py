@@ -165,6 +165,14 @@ def collect_one(site: dict, robots: dict) -> dict:
     return out
 
 
+def safe_collect(site: dict, robots: dict) -> dict:
+    """one broken address ('[latest-announcement-URL]') must not stop the run"""
+    try:
+        return collect_one(site, robots)
+    except Exception as e:
+        return dict(site, pages=[], checked_at=dt.date.today().isoformat(), problem=f"the address could not be read ({type(e).__name__})")
+
+
 def queue_sites(limit: int, skip: set) -> list[dict]:
     con = sqlite3.connect(DB, timeout=60)
     rows = con.execute("""
@@ -209,7 +217,7 @@ def main(argv=None):
         print(f"collecting {len(todo)} websites", flush=True)
         robots = {}
         with ThreadPoolExecutor(max_workers=4) as ex, open(QUEUE, "a", encoding="utf-8") as f:
-            for i, res in enumerate(ex.map(lambda s: collect_one(s, robots), todo), 1):
+            for i, res in enumerate(ex.map(lambda s: safe_collect(s, robots), todo), 1):
                 f.write(json.dumps(res, ensure_ascii=False) + "\n")
                 f.flush()
                 if i % 25 == 0:

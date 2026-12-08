@@ -15,6 +15,9 @@ services:
     restart: unless-stopped
     volumes:
       - /mnt/user/appdata/city-resources/data:/app/data
+      # the page and its scripts are read on every request: copying a new portal/ here updates the site
+      # without a rebuild (a change to serve.py still needs a restart)
+      - /mnt/user/appdata/city-resources-src/portal:/app/portal:ro
     networks: [lazypandas]
     labels:
       - traefik.enable=true
@@ -27,6 +30,14 @@ services:
       - traefik.http.routers.city-resources.middlewares=auth@file,securityHeaders@file
       - traefik.http.routers.city-resources.service=city-resources
       - traefik.http.services.city-resources.loadbalancer.server.port=8765
+      # the page's own data requests (/api, /static) skip the login, as the trader's /_stcore and /static do:
+      # Organizr redirects them to its login page, which a script cannot follow, so the page loads empty
+      - traefik.http.routers.city-resources-api.rule=Host(`toronto.lazypandas.net`) && (PathPrefix(`/api`) || PathPrefix(`/static`))
+      - traefik.http.routers.city-resources-api.entrypoints=https
+      - traefik.http.routers.city-resources-api.tls=true
+      - traefik.http.routers.city-resources-api.middlewares=securityHeaders@file
+      - traefik.http.routers.city-resources-api.priority=100
+      - traefik.http.routers.city-resources-api.service=city-resources
 
 networks:
   lazypandas:

@@ -903,7 +903,7 @@ function card(r,n){
 function drawMap(origin){
   if(typeof L==='undefined')return;
   if(!MAP){MAP=L.map('rmap',{zoomControl:true,scrollWheelZoom:false});
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap contributors'}).addTo(MAP);LAYER=L.layerGroup().addTo(MAP)}
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© OpenStreetMap contributors'}).addTo(MAP);LAYER=L.layerGroup().addTo(MAP)}
   LAYER.clearLayers();const pts=[];
   SHOWN.forEach((r,i)=>{if(!r.latitude)return;const m=L.marker([r.latitude,r.longitude],{icon:L.divIcon({className:'',html:`<div class="mk" data-id="${r.service_id}">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})});
     m.on('click',()=>{const c=$('#c'+r.service_id);if(c){c.scrollIntoView({behavior:'smooth',block:'center'});flash(r.service_id)}});m.bindTooltip(esc(r.name));LAYER.addLayer(m);pts.push([r.latitude,r.longitude])});
@@ -962,7 +962,7 @@ function servicePage(d){
   addLangs(r.languages);
   const how=[formsHTML,r.application?`<p>${esc(r.application)}</p>${webNote(r.application_source,'Read')}`:(shelter?'<p>Call Central Intake at 416-338-4766, open 24 hours. Beds are given out by phone.</p>':r.phone?`<p>Call ${esc(phoneText(r.phone))} to ask about the service and whether you qualify.</p>`:''),
     r.cost&&r.cost.length>=40?`<p>Cost: ${esc(r.cost)}</p>`:''].join('');
-  const map=r.latitude?`<iframe class="map" title="Map" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${r.longitude-.006},${r.latitude-.004},${r.longitude+.006},${r.latitude+.004}&layer=mapnik&marker=${r.latitude},${r.longitude}"></iframe>`:'';
+  const map=r.latitude?`<iframe class="map" title="Map" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://www.openstreetmap.org/export/embed.html?bbox=${r.longitude-.006},${r.latitude-.004},${r.longitude+.006},${r.latitude+.004}&layer=mapnik&marker=${r.latitude},${r.longitude}"></iframe>`:'';
   const sources=(r.source_names&&r.source_names.length?r.source_names:[r.source_name]).filter(Boolean);
   const srcText=sources.length>1?sources.slice(0,-1).join(', ')+' and '+sources[sources.length-1]:(sources[0]||'a public source');
   return `<div class="sp-top"><div class="crumbs"><a href="${LAST_SEARCH}">← Back to results</a></div>
@@ -1147,7 +1147,9 @@ function loadJobs(q,more){jstate=q;joff=more?joff+30:0;
     $('#jobMore').hidden=joff+30>=d.total;
   }).catch(()=>{$('#jobSummary').textContent='';$('#jobList').innerHTML='<div class="empty">Something went wrong. Please try again.</div>'})}
 
-let jobFiltTouched=false;$('#jobFiltWrap>summary').addEventListener('click',()=>{jobFiltTouched=true});
+let jobFiltTouched=false;
+// on a wide screen the filter panels have no open/close button, so they must always be open
+addEventListener('resize',()=>{if(innerWidth>=860)['#fwrap','#jobFiltWrap'].forEach(s=>{const d=$(s);if(d&&!d.open)d.open=true})});$('#jobFiltWrap>summary').addEventListener('click',()=>{jobFiltTouched=true});
 let poff=0,pq='',pkind='';
 const KINDS={'recreation drop-in':'Drop-in recreation','recreation course':'Recreation course','library program':'Library program',
   'city event':'City event','college program':'College program','mentoring program':'Mentoring',
