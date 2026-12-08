@@ -1562,7 +1562,9 @@ def build_services(con, src):
         df.loc[hit, "also_needs"] = df.loc[hit, "also_needs"] + need + ","
     df["hours_source"] = df.hours.map(lambda h: "source" if filled(h) else None)
     if has(con, "web_hours"):  # item 1: hours auto-extracted from agencies' own websites (verify before use)
-        wh = dict(con.execute("select website, hours from web_hours where hours is not null").fetchall())
+        from enrich_hours import opening_hours_only  # drops worship times, dated events, online meetings
+        wh = {w: opening_hours_only(h) for w, h in con.execute("select website, hours from web_hours where hours is not null")}
+        wh = {w: h for w, h in wh.items() if h}
         miss = df.hours.map(lambda h: not filled(h)) & df.website.isin(wh.keys())
         df.loc[miss, "hours"] = df.loc[miss, "website"].map(wh)
         df.loc[miss, "hours_source"] = "agency website (auto-extracted, verify)"

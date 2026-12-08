@@ -26,6 +26,22 @@ DB = ROOT / "data" / "city_resources.db"
 UA = "Mozilla/5.0 (compatible; city-resources-research/0.2; reads public agency pages, respects robots.txt)"
 DAY = re.compile(r"(?i)\b(mon|tues?|wed|thur?s?|fri|sat|sun)(day)?s?\b")
 TIME = re.compile(r"(?i)\b\d{1,2}(:\d{2})?\s*(a\.?m\.?|p\.?m\.?)|\b\d{1,2}:\d{2}\b|\bnoon\b|24/7|24 hours")
+# times that are not when the place is open: services of worship, one-off events, online meetings
+NOT_OPENING = re.compile(r"(?i)\bworship|\bmass\b|\bliturg|\bsermon|\bbible\b|\bprayer|\bcongregation|\bsunday (?:service|school)"
+                         r"|\bzoom\b|\bonline\b|\bstream|\bvirtual|\bwebinar|\bthis (?:mon|tues|wednes|thurs|fri|satur|sun)day"
+                         r"|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?\b|\bjoin us\b"
+                         r"|\bclick\b|\bspecial events?\b")
+
+
+def opening_hours_only(text: str | None) -> str | None:
+    """keep the parts of website hours text that are opening hours ('Monday-Thursday 9am-3pm'), dropping
+    worship times, dated events and online meetings ('Join us every Sunday at 10:00am for worship!')"""
+    parts = [x.strip(" ;,") for x in re.split(r";\s*", str(text or ""))]
+    keep = [x for x in parts if x and DAY.search(x + " ") is not None or x and TIME.search(x)]
+    keep = [x for x in keep if not NOT_OPENING.search(x)]
+    return "; ".join(keep) or None
+
+
 CONTACT_LINK = re.compile(r'href="([^"]+)"[^>]*>\s*([^<]{0,40}(?:contact|hours|location|visit|find us)[^<]{0,40})<', re.I)
 
 
@@ -101,7 +117,7 @@ def hours_structured(page: str) -> str | None:
 def hours_from(page: str) -> str | None:
     s = hours_structured(page)
     if s:
-        return s
+        return s  # structured data names the opening hours themselves
     t = re.sub(r"(?is)<(script|style|svg|noscript).*?</\1>", " ", page)
     lines = [re.sub(r"\s+", " ", x).strip() for x in html.unescape(re.sub(r"<[^>]+>", "\n", t)).split("\n")]
     out = []
@@ -109,7 +125,7 @@ def hours_from(page: str) -> str | None:
         if 4 < len(x) < 140 and DAY.search(x) and (TIME.search(x) or (i + 1 < len(lines) and TIME.search(lines[i + 1] or ""))):
             out.append(x if TIME.search(x) else f"{x} {lines[i + 1]}")
     out = list(dict.fromkeys(out))
-    return "; ".join(out[:8])[:600] if out else None
+    return opening_hours_only("; ".join(out[:8])[:600]) if out else None
 
 
 def work(url: str, robots: dict) -> tuple:

@@ -91,7 +91,7 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .legal{max-width:860px;padding-bottom:48px} .legal section{margin:0 0 22px} .legal h2{font-size:20px;margin:0 0 8px} .legal ul{padding-left:22px} .legal li{margin:4px 0} .legal .notice{margin-top:24px}
 .disagree{background:var(--mari-wash);border-radius:12px;padding:12px 16px;margin:12px 0;font-size:14.5px} .disagree p{margin:6px 0 2px} .disagree ul{margin:0;padding-left:18px} .disagree li span{color:var(--ink-4)}
 .hist{margin:4px 0;padding-left:20px;font-size:14.5px}
-.wasright{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:26px 0 6px;padding:14px 18px;background:var(--sand);border-radius:12px} .wasright span{font-weight:600;margin-right:4px}
+.wasright{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:26px 0 6px;padding:14px 18px;background:var(--sand);border-radius:12px} .wasright>span:first-child{font-weight:600;margin-right:4px} .wr-btns{display:inline-flex;gap:10px}
 .transit{list-style:none;margin:0 0 6px;padding:0} .transit li{padding:4px 0}
 details.more-text summary{cursor:pointer;color:var(--brand);font-weight:600;padding:4px 0;margin-top:6px} details.more-text p{margin-top:6px;color:var(--ink-2)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -257,11 +257,15 @@ section.blk{padding-top:clamp(40px,4.5vw,72px)}
 .row .muted{font-size:16px}
 .proglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:6px 32px;margin:0;padding:0;list-style:none}
 .proglist a{font-weight:500;font-size:16.5px;text-decoration:none} .proglist a:hover{text-decoration:underline}
-.hours{display:grid;grid-template-columns:150px auto;max-width:440px;font-size:16px}
-.hours span{padding:7px 12px} .hours span:nth-child(even){text-align:right}
-.hours .today{background:var(--brand-wash);font-weight:600;color:var(--brand)} .hours .today:nth-child(odd){border-radius:8px 0 0 8px} .hours .today:nth-child(even){border-radius:0 8px 8px 0}
-.hours .closed{color:var(--ink-5)}
-.small{font-size:14px;color:var(--ink-4);margin-top:10px}
+.hours{display:flex;flex-direction:column;max-width:460px;font-size:16px}
+.hours .hrow{display:grid;grid-template-columns:120px minmax(0,1fr);gap:2px 16px;padding:7px 12px;border-radius:8px}
+.hours .hrow.today{background:var(--brand-wash);font-weight:600;color:var(--brand)}
+.hours .hrow.closed{color:var(--ink-5)}
+.hours .t span{display:block;white-space:nowrap;font-variant-numeric:tabular-nums}
+.listed{margin-top:14px} .listed summary{cursor:pointer;color:var(--brand);font-weight:600;font-size:15px;padding:4px 0}
+.listed b{display:block;margin:12px 0 2px;font-size:15px;color:var(--ink-2)}
+.listed ul{margin:4px 0 0;padding-left:20px;font-size:15px;color:var(--ink-3)} .listed li{margin:3px 0}
+.small,.row p.small{font-size:14px;color:var(--ink-4);margin-top:10px}
 .src{font-size:14px;color:var(--ink-4);padding:20px 0 0;max-width:840px}
 .contact{background:var(--surface);border:1px solid var(--line);border-radius:18px;position:sticky;top:16px;margin-top:12px;overflow:hidden}
 .contact .ct-head{background:var(--brand);color:#fff;padding:18px 26px;font-weight:800;font-size:17px;display:flex;justify-content:space-between;align-items:center}
@@ -339,6 +343,8 @@ footer{background:var(--brand);color:#E9DDED;padding:40px 0 48px;font-size:15px}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 40px}
 footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-decoration:underline;color:#fff}
 
+.qsum{display:none} .safety .sh{display:none}
+
 /* ---- smaller screens ---- */
 @media (max-width:1439px){
   .res{grid-template-columns:280px minmax(0,1fr)}
@@ -362,19 +368,40 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   .res,.layout{grid-template-columns:1fr} .fpanel,.panelled{position:static;max-height:none}
   .res>*,.layout>*{min-width:0} .fpanel{max-width:100%} .segbar{flex-wrap:wrap}
   .fpanel>summary{display:flex;margin:12px;list-style:none} .fpanel[open]>summary{display:none}
-  .row{grid-template-columns:1fr;gap:8px} .hours{grid-template-columns:120px auto}
+  .row{grid-template-columns:1fr;gap:8px} .hours .hrow{grid-template-columns:104px minmax(0,1fr)}
   .searchbox{grid-template-columns:1fr} .job{grid-template-columns:1fr} .job .side{align-items:flex-start;text-align:left}
   .prow{grid-template-columns:1fr} .prow .d{text-align:left}
-  .card{padding:18px 18px 0} .card .acts{gap:4px 18px}
+  .card{padding:16px 16px 0} .card h2{margin-top:4px;font-size:19px}
+  .card .eyebrow .nb{display:none}
+  .card .meta{margin-top:6px;font-size:14.5px;gap:2px 14px}
+  .card .desc{margin-top:6px;font-size:14.5px}
+  .card .progs{margin-top:6px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .note{margin-top:6px;font-size:13.5px}
+  .card .acts{flex-wrap:nowrap;gap:8px;margin-top:12px;padding:10px 0 12px}
+  .card .acts .lbl,.card .acts .web{display:none}
+  .card .acts a.ic{width:44px;height:40px;justify-content:center;border:1px solid var(--line);border-radius:10px;flex:none}
+  .card .acts a.call{min-height:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .card .acts .more{flex:none}
+  .results-top{padding:14px 0 0} .results-top .crumbs{display:none}
+  .qsum{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;text-align:left;background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;padding:11px 14px;font-size:15.5px;color:var(--ink-3)}
+  .qsum b{color:var(--brand);font-weight:700} .qsum .chg{flex:none;color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+  .results-top .sentence{display:none} .results-top.editing .sentence{display:flex} .results-top.editing .qsum{display:none}
+  .res{position:relative;gap:12px;padding-top:12px}
+  .fpanel:not([open]){border:0;background:none;overflow:visible} .fpanel>summary{margin:0;width:calc(100% - 130px);height:44px;padding:0 16px;align-items:center;justify-content:center}
+  .maptoggle{position:absolute;top:12px;right:0;height:44px;width:118px;justify-content:center;align-items:center}
+  .res.showmap .mapcol{grid-row:2;height:340px}
+  .res-head{margin-bottom:10px} .res-head .sub2{font-size:13.5px}
+  .safety .lg{display:none} .safety .sh{display:inline}
+  .safety .wrap{gap:2px 14px;padding:6px 0}
 }
 </style>
 </head>
 <body>
 <a class="skip" href="#" id="skipLink">Skip to main content</a>
 <div class="safety" role="note"><div class="wrap">
-  <span><b>In danger now?</b> Call <a href="tel:911">911</a></span>
-  <span><b>Thinking about suicide?</b> Call or text <a href="tel:988">988</a>, any time</span>
-  <span><b>Need a bed tonight?</b> Central Intake <a href="tel:4163384766">416-338-4766</a></span>
+  <span><b class="lg">In danger now?</b> <span class="lg">Call</span><b class="sh">Emergency</b> <a href="tel:911">911</a></span>
+  <span><b class="lg">Thinking about suicide?</b> <span class="lg">Call or text</span><b class="sh">Suicide crisis</b> <a href="tel:988">988</a><span class="lg">, any time</span></span>
+  <span><b class="lg">Need a bed tonight?</b> <span class="lg">Central Intake</span><b class="sh">Shelter beds</b> <a href="tel:4163384766">416-338-4766</a></span>
   <span class="leave-wrap"><a href="#/safety" class="safe-link">Browsing safely</a><button type="button" class="leave" data-leave title="Leaves this site and opens a weather page. Shortcut: Shift+Esc">Leave this site <span aria-hidden="true">→</span></button></span>
 </div></div>
 <button type="button" class="leave-float" data-leave aria-label="Leave this site now (Shift+Esc)"><span class="x" aria-hidden="true">×</span><span>Leave this site</span></button>
@@ -428,7 +455,9 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
 </div></div></div>
 
 <div class="page" id="p-search">
-  <div class="wrap results-top"><div class="crumbs" id="crumbs"></div><form class="sentence compact" data-sentence></form></div>
+  <div class="wrap results-top" id="rtop"><div class="crumbs" id="crumbs"></div>
+    <button type="button" class="qsum" id="qsum" aria-expanded="false"><span id="qsumText"></span><span class="chg">Change</span></button>
+    <form class="sentence compact" data-sentence></form></div>
   <div class="wrap res" id="res">
     <aside aria-label="Filters"><details class="fpanel" id="fwrap" open><summary class="btn btn-line">Filters</summary>
       <div class="fp-head"><b>Filters</b><button class="reset" id="resetFilters">Clear all</button></div>
@@ -606,16 +635,21 @@ function clock(hm){let [h,m]=hm.split(':').map(Number);if(h===24||(h===0&&m===0)
   const ap=h>=12&&h<24?'pm':'am';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`}
 const span=r=>r[0]==='00:00'&&r[1]==='24:00'?'Open 24 hours':`${clock(r[0])} – ${clock(r[1])}`;
 const readable=s=>s&&(s.kind==='weekly'||s.kind==='always');
+function mergeSpans(list){ // 9-11:30 and 9:30-11 -> 9-11:30: when anything here is open
+  const out=[];[...(list||[])].map(r=>[r[0],r[1]]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).forEach(r=>{const l=out[out.length-1];
+    if(l&&r[0]<=l[1]){if(r[1]>l[1])l[1]=r[1]}else out.push(r)});return out}
 function status(s){const n=torontoNow(),wk=s.week||{};if(s.kind==='always')return{open:true,text:'Open 24 hours'};
-  const today=wk[DAYKEYS[n.day]]||[];const cur=today.find(r=>r[0]<=n.t&&n.t<r[1]);
+  const today=mergeSpans(wk[DAYKEYS[n.day]]);const cur=today.find(r=>r[0]<=n.t&&n.t<r[1]);
   if(cur)return{open:true,text:cur[1]==='24:00'?'until midnight':`until ${clock(cur[1])}`};
   const later=today.find(r=>r[0]>n.t);if(later)return{open:false,text:`opens today at ${clock(later[0])}`};
-  for(let i=1;i<=7;i++){const d=(n.day+i)%7,r=(wk[DAYKEYS[d]]||[])[0];if(r)return{open:false,text:`opens ${i===1?'tomorrow':DAYNAMES[d]} at ${clock(r[0])}`}}
+  for(let i=1;i<=7;i++){const d=(n.day+i)%7,r=mergeSpans(wk[DAYKEYS[d]])[0];if(r)return{open:false,text:`opens ${i===1?'tomorrow':DAYNAMES[d]} at ${clock(r[0])}`}}
   return{open:false,text:''}}
 function stateHTML(r){ // one line: open / closed / not published
   if(!r.hours)return'<span class="state none">Hours not published · call to ask</span>';
-  if(!readable(r.schedule))return`<span class="state shut">${esc(String(r.hours).slice(0,70))}</span>`;
+  if(!readable(r.schedule))return autoHours(r)?'<span class="state none">Hours unclear · see details</span>'
+    :`<span class="state shut">${esc(clip(r.hours,70))}</span>`;
   const st=status(r.schedule);return`<span class="state ${st.open?'open':'shut'}"><span class="dot"></span>${st.open?'Open now':'Closed'}${st.text?' · '+esc(st.text):''}</span>`}
+const clip=(t,n)=>{t=String(t||'');return t.length<=n?t:t.slice(0,t.lastIndexOf(' ',n)>n*.6?t.lastIndexOf(' ',n):n).replace(/[\s,;:–-]+$/,'')+'…'};
 const autoHours=r=>/^(agency website|OpenStreetMap)/.test(r.hours_source||'');
 const hoursFrom=r=>/^OpenStreetMap/.test(r.hours_source||'')?'Hours from OpenStreetMap, mapped by volunteers.':/^confirmed/.test(r.hours_source||'')?'':'Hours read from their website.';
 
@@ -734,6 +768,10 @@ function runSearch(q,more){
   if(!TOPICS)return; lastQ=q; offset=more?offset+20:0;
   bindSentence($('#p-search [data-sentence]'),q);
   const t=q.topic?(SUB[q.topic]||SIT[q.topic]):null, sit=q.topic?SIT[q.topic.split('.')[0]]:null;
+  const what=q.name?`named “${q.name}”`:q.q?`“${q.q}”`:t?t.label:q.sit?q.sit.split(',').map(x=>SIT[x]?SIT[x].label:x).join(', '):'Any kind of help';
+  $('#qsumText').innerHTML=`<b>${esc(what)}</b>${q.lat?' · near you':q.near?' · near '+esc(q.near):''}`;
+  $('#rtop').classList.remove('editing');$('#qsum').setAttribute('aria-expanded','false');
+  $('#qsum').onclick=()=>{$('#rtop').classList.add('editing');$('#qsum').setAttribute('aria-expanded','true');const f=$('#p-search [data-sentence]');(f.topic.parentNode.hidden?f.q:f.topic).focus()};
   $('#crumbs').innerHTML=q.name?`<a href="#/">Find help</a> / Search by name`:`<a href="#/">Find help</a>${sit?` / <a href="#/search?topic=${sit.id}">${esc(sit.label)}</a>`:''}${t&&t!==sit?` / ${esc(t.label)}`:''}`;
   const hasLoc=!!(q.near||q.lat);
   const set=(k,v)=>{const n={...q};if(v)n[k]=v;else delete n[k];go('search',n)};
@@ -812,17 +850,17 @@ function card(r,n){
   const progLine=plist.length?`<div class="progs"><b>${plist.length+1} services here:</b> ${plist.slice(0,3).map(p=>hit.includes(p)?`<span class="m">${esc(p)}</span>`:esc(p)).join(' · ')}${plist.length>3?` · +${plist.length-3} more`:''}</div>`:'';
   const note=avail?`<div class="note">${r.available_units>0?`<span class="ok">${fmt(r.available_units)} beds or rooms empty</span>`:'<span class="full">Full</span>'} at the City's 4 a.m. count, ${esc(dateText(r.last_updated))}</div>`
     :old?`<div class="note">Last confirmed ${esc(dateText(r.last_updated)||'over two years ago')}. Please call before you go.</div>`
-    :autoHours(r)&&r.hours?`<div class="note">${hoursFrom(r)} Please call to confirm.</div>`:'';
+    :autoHours(r)&&r.hours&&readable(r.schedule)?`<div class="note">${hoursFrom(r)} Please call to confirm.</div>`:'';
   const dir=dirURL(r);
   return `<article class="card" id="c${r.service_id}" data-id="${r.service_id}">
-    <div class="eyebrow">${r.latitude?`<span class="pin">${n}</span>`:''}<span>${esc(kindOf(r))}${dist?' · '+dist:''}${r.neighbourhood?' · '+esc(r.neighbourhood):''}</span></div>
+    <div class="eyebrow">${r.latitude?`<span class="pin">${n}</span>`:''}<span>${esc(kindOf(r))}${dist?' · '+dist:''}${r.neighbourhood?`<span class="nb"> · ${esc(r.neighbourhood)}</span>`:''}</span></div>
     <h2><a href="#/service/${r.service_id}">${esc(r.name)}</a></h2>
     <div class="meta">${stateHTML(r)}${addr?`<span>${esc(addr)}</span>`:''}</div>
     ${r.description||r.eligibility?`<p class="desc">${esc(r.description||r.eligibility)}</p>`:''}
     ${progLine}${note}
-    <div class="acts">${r.phone?`<a href="tel:${tel(r.phone)}">${ico('phone')}${shelter?'Central Intake ':'Call '}${esc(phoneText(r.phone))}</a>`:'<span>No phone listed</span>'}
-      ${dir?`<a href="${dir}" target="_blank" rel="noopener">${ico('nav')}Directions</a>`:''}
-      ${siteOK(r)?`<a href="${esc(r.website)}" target="_blank" rel="noopener">${ico('globe')}Website</a>`:''}
+    <div class="acts">${r.phone?`<a class="call" href="tel:${tel(r.phone)}">${ico('phone')}<span class="lbl">${shelter?'Central Intake ':'Call '}</span>${esc(phoneText(r.phone))}</a>`:'<span>No phone listed</span>'}
+      ${dir?`<a class="ic" href="${dir}" target="_blank" rel="noopener" aria-label="Directions to ${esc(r.name)}">${ico('nav')}<span class="lbl">Directions</span></a>`:''}
+      ${siteOK(r)?`<a class="ic web" href="${esc(r.website)}" target="_blank" rel="noopener" aria-label="Website of ${esc(r.name)}">${ico('globe')}<span class="lbl">Website</span></a>`:''}
       <a class="more" href="#/service/${r.service_id}">Details →</a></div></article>`}
 function drawMap(origin){
   if(typeof L==='undefined')return;
@@ -844,8 +882,21 @@ function loadService(id){$('#serviceBody').innerHTML='<p class="muted" style="pa
   api('/api/service',{id}).then(d=>{if(d.error){$('#serviceBody').innerHTML='<div class="empty" style="margin-top:40px">This listing is no longer available.</div>';return}
     $('#serviceBody').innerHTML=servicePage(d);bindSuggest(d.service)})}
 function hoursTable(s){const n=torontoNow();
-  return `<div class="hours">${DAYKEYS.map((k,i)=>{const v=(s.week[k]||[]).map(span).join(', ');const c=(i===n.day?'today ':'')+(v?'':'closed');
-    return `<span class="${c}">${DAYNAMES[i]}</span><span class="${c}">${s.kind==='always'?'Open 24 hours':(v||'Closed')}</span>`}).join('')}</div>`}
+  return `<div class="hours">${DAYKEYS.map((k,i)=>{const v=s.kind==='always'?['Open 24 hours']:mergeSpans((s.week||{})[k]).map(span);
+    return `<div class="hrow${i===n.day?' today':''}${v.length?'':' closed'}"><span class="d">${DAYNAMES[i]}</span><span class="t">${(v.length?v:['Closed']).map(x=>`<span>${x}</span>`).join('')}</span></div>`}).join('')}</div>`}
+const DAYWORD=/^(mon|tue|wed|thu|fri|sat|sun)/i;
+const tidyTimes=t=>t.replace(/\b(\d{1,2})(?::00)?(:\d\d)?\s*([ap])\.?\s?m\b\.?/gi,(_,h,m,a)=>`${h}${m||''} ${a.toLowerCase()}m`).replace(/\s+[-–]\s+/g,' – ');
+function listedHTML(note){ // the source's own wording, folded away; split into programs and days so it can be read
+  note=String(note||'').trim();if(!note)return'';
+  if(note.length<90&&!/\|/.test(note))return`<p class="small">${esc(note)}</p>`;
+  const groups=[];let cur=null;
+  note.split(/\s*\|\s*|;\s*(?=[A-Z][\w\s'’()-]{1,30}:\s*(?:mon|tue|wed|thu|fri|sat|sun))/i).map(x=>x.trim()).filter(Boolean).forEach(part=>{
+    const m=part.match(/^([^:]{2,32}):\s*(.+)$/);
+    if(m&&!DAYWORD.test(m[1])&&DAYWORD.test(m[2])){cur={label:m[1],lines:[m[2]]};groups.push(cur)}
+    else{if(!cur){cur={label:'',lines:[]};groups.push(cur)}cur.lines.push(part)}});
+  const named=groups.filter(g=>g.label).length;
+  return `<details class="listed"><summary>${named>1?'Times for each program':'Hours as the source lists them'}</summary>
+    ${groups.map(g=>`${g.label?`<b>${esc(g.label)}</b>`:''}<ul>${g.lines.map(l=>`<li>${esc(tidyTimes(l.replace(/;\s*/g,', ')))}</li>`).join('')}</ul>`).join('')}</details>`}
 function servicePage(d){
   setSensitive(d.service.need==='housing_shelter'||SENSITIVE.test([d.service.name,d.service.program,d.service.tags,d.service.eligibility].join(' ')));
   const r=d.service, shelter=r.source_id==='tor_shelter_occupancy', old=r.record_current===0, addr=addrText(r), dir=dirURL(r);
@@ -856,15 +907,22 @@ function servicePage(d){
   const tags=[...new Set((r.tags||'').split(';').map(t=>t.trim()).filter(Boolean))];
   const row=(h,b)=>b?`<section class="row"><h2>${h}</h2><div>${b}</div></section>`:'';
   const hrs=!r.hours?'<p class="muted">Not published. Please call to ask before you go.</p>'
-    :readable(s)?hoursTable(s)+(s.note?`<p class="small">As listed: ${esc(s.note)}</p>`:'')+(autoHours(r)?`<p class="small">${hoursFrom(r)} Please call to confirm.</p>`:'')
+    :readable(s)?hoursTable(s)+(s.note&&/\b[A-Z][\w\s'-]{1,30}:\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(s.note)&&(s.note.match(/[A-Z][\w\s'-]{1,30}:\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/g)||[]).length>1?'<p class="small">Times for all programs here, put together.</p>':'')
+      +listedHTML(s.note)+(autoHours(r)?`<p class="small">${hoursFrom(r)} Please call to confirm.</p>`:'')
+    :autoHours(r)?`<p class="muted">Their website mentions times, but not clearly as opening hours. Please call to ask.</p>${listedHTML(r.hours)}`
     :`<p>${esc(r.hours)}</p>`;
   const craNote=src=>/^CRA/.test(src||'')?`<p class="small">From their charity return to the Canada Revenue Agency (${esc(src.match(/\d{4}/)?.[0]||'')}).</p>`:'';
   const webNote=(src,what)=>{if(craNote(src))return craNote(src);
     if(/^confirmed by the organization/.test(src||''))return `<p class="small">Confirmed by the organization on ${esc(dateText((src.match(/\d{4}-\d\d-\d\d/)||[''])[0])||'')}.</p>`;const u=String(src||'').split(': ').slice(1).join(': ');return /^agency website/.test(src||'')?`<p class="small">${what} from <a href="${esc(u||r.website||'')}" target="_blank" rel="noopener">their website</a>. Please check with them, as it may have changed.</p>`:''};
   let fl=[];try{fl=JSON.parse(r.forms||'[]')}catch(_){}
   const formsHTML=fl.length?`<p><b>Forms from their website</b></p><ul class="forms">${fl.map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>${x.kind==='form page'?' (page)':''}</li>`).join('')}</ul><p class="small">Linked from their website. Check with them that it is the current version.</p>`:'';
+  const LANG=/^\s*languages?(?:\s+(?:spoken|offered|available))?\s*:\s*/i;
+  let elig=r.eligibility||'';const langs=new Map();
+  const addLangs=t=>String(t||'').split(/[;,/]|\band\b/).map(x=>x.trim().replace(/\.$/,'')).filter(x=>x&&x.length<40).forEach(x=>{if(!langs.has(x.toLowerCase()))langs.set(x.toLowerCase(),x)});
+  if(LANG.test(elig)&&!/[.!?]\s+\S/.test(elig.replace(LANG,''))){addLangs(elig.replace(LANG,''));elig=''}
+  addLangs(r.languages);
   const how=[formsHTML,r.application?`<p>${esc(r.application)}</p>${webNote(r.application_source,'Read')}`:(shelter?'<p>Call Central Intake at 416-338-4766, open 24 hours. Beds are given out by phone.</p>':r.phone?`<p>Call ${esc(phoneText(r.phone))} to ask about the service and whether you qualify.</p>`:''),
-    r.languages?`<p>Languages: ${esc(r.languages)}</p>`:'', r.cost&&r.cost.length>=40?`<p>Cost: ${esc(r.cost)}</p>`:''].join('');
+    r.cost&&r.cost.length>=40?`<p>Cost: ${esc(r.cost)}</p>`:''].join('');
   const map=r.latitude?`<iframe class="map" title="Map" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${r.longitude-.006},${r.latitude-.004},${r.longitude+.006},${r.latitude+.004}&layer=mapnik&marker=${r.latitude},${r.longitude}"></iframe>`:'';
   const sources=(r.source_names&&r.source_names.length?r.source_names:[r.source_name]).filter(Boolean);
   const srcText=sources.length>1?sources.slice(0,-1).join(', ')+' and '+sources[sources.length-1]:(sources[0]||'a public source');
@@ -876,15 +934,16 @@ function servicePage(d){
   <div class="sp"><div>
     ${row('What they do',r.description?`<p>${esc(r.description)}</p>${webNote(r.description_source,'In their words,')}`:`<p class="muted">No description yet. ${siteOK(r)?'Their website has more.':'Call to learn more.'}</p>`)}
     ${programs?row(d.parent?'Also at this place':'Services here',`<ul class="proglist">${programs}</ul>`):''}
-    ${row("Who it's for",r.eligibility?`<p>${esc(r.eligibility)}</p>`:'<p class="muted">Not listed. Ask whether you qualify when you call.</p>')}
+    ${row("Who it's for",elig?`<p>${esc(elig)}</p>`:'<p class="muted">Not listed. Ask whether you qualify when you call.</p>')}
     ${row('How to get help',how||'<p class="muted">Call or visit their website to ask how to start.</p>')}
+    ${langs.size?row('Languages',`<p>${[...langs.values()].map(esc).join(', ')}</p>`):''}
     ${row('Opening hours',hrs)}
     ${row('Getting there',getThere(r))}
     ${row('This listing',recordHTML(r))}
     ${r.charity_bn?row('About the organization',`<p><b>${esc(r.charity_name||r.name)}</b> is a registered charity${r.charity_category?` (${esc(r.charity_category.toLowerCase())})`:''}. Charity number ${esc(r.charity_bn)}.</p>${r.charity_programs&&r.description_source&&!/^CRA/.test(r.description_source)||r.charity_programs&&!r.description_source?`<details class="more-text"><summary>What they told the Canada Revenue Agency they do</summary><p>${esc(r.charity_programs)}</p></details>`:''}<p class="small">From the CRA's ${esc(r.charity_year||'')} List of charities.</p>`):''}
     ${r.has_availability&&r.available_units!=null?row('Space last night',`<p>${r.available_units>0?`<b>${fmt(r.available_units)} beds or rooms were empty</b>`:'<b>Full</b>'} at the City's 4 a.m. count on ${esc(dateText(r.last_updated))}. Beds change through the day and are given out by Central Intake.</p>`):''}
     ${tags.length?row('Topics',`<p>${tags.map(esc).join(' · ')}</p>`):''}
-    <div class="wasright" id="wasRight"><span>Was this information right?</span><button type="button" class="btn btn-line btn-sm" data-right="1">Yes</button><button type="button" class="btn btn-line btn-sm" data-right="0">No</button></div>
+    <div class="wasright" id="wasRight"><span>Was this information right?</span><span class="wr-btns"><button type="button" class="btn btn-line btn-sm" data-right="1">Yes</button><button type="button" class="btn btn-line btn-sm" data-right="0">No</button></span></div>
     <p class="src">From ${esc(srcText)}${dateText(r.last_updated)?`. Last updated ${dateText(r.last_updated)}`:''}. Services change: please call before you go.</p>
   </div>
   <aside><div class="contact"><div class="ct-head">Contact${r.km!=null?`<span>${r.km} km away</span>`:''}</div><div class="ct-body">
@@ -990,7 +1049,7 @@ const leaveNow=()=>{document.body.innerHTML='';location.replace('https://www.the
 $$('[data-leave]').forEach(b=>b.onclick=leaveNow);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.shiftKey)leaveNow()});
 // sensitive pages: abuse and violence, shelters and drop-ins, crisis, 2SLGBTQ+ (and places that offer that help)
-const SENSITIVE=/abuse|violen|assault|traffick|survivor|women'?s shelter|crisis|suicid|distress|shelter|respite|drop-?in|2slgbtq|lgbtq|queer|trans|harm reduction|sexual health/i;
+const SENSITIVE=/abuse|violen|assault|traffick|survivor|women'?s shelter|crisis|suicid|distress|shelter|respite|drop-?in|2slgbtq|lgbtq|queer|trans\b|harm reduction|sexual health/i;
 function setSensitive(on){document.body.classList.toggle('sensitive',!!on)}
 
 api('/api/topics').then(t=>{TOPICS=t;t.situations.forEach(s=>{SIT[s.id]=s;s.subs.forEach(x=>SUB[x.id]=x)});t.people.forEach(p=>PEOPLE[p.id]=p);route();
