@@ -16,7 +16,10 @@ from __future__ import annotations
 import datetime as dt
 import html
 import json
+import os
 import re
+import sqlite3
+import statistics
 import threading
 import time
 import urllib.request
@@ -32,8 +35,62 @@ OH = "https://drivepublic.hqontario.ca/Report/GetTopHospitalsEDCombined?ResultTy
 # hospitals that ask that their live wait not be republished: their own page is linked instead
 LINK_ONLY = {"Sunnybrook Health Sciences Centre"}  # and every site marked terms_first in er_sites.json
 
+# every live wait read is kept (not in the main database, which is replaced at each sync), so a card can say what
+# the wait usually is at this time of day once there are enough days of it
+HISTORY = Path(os.environ.get("ER_HISTORY_DB") or HERE.parent / "data" / "er_history.db")
+KEEP_DAYS = 120
+MIN_DAYS = 3  # an hour of the day needs waits from at least this many days before 'usually' is said
+
 _lock = threading.Lock()
-STATE = {"live": {}, "official": {}, "period": None, "live_at": None, "official_at": None, "errors": {}}
+STATE = {"live": {}, "official": {}, "period": None, "live_at": None, "official_at": None, "errors": {}, "usual": {}}
+
+
+def history_db():
+    con = sqlite3.connect(HISTORY, timeout=30)
+    con.execute("CREATE TABLE IF NOT EXISTS waits(site TEXT, at TEXT, minutes INTEGER, source TEXT, waiting INTEGER, "
+                "PRIMARY KEY(site, at))")
+    return con
+
+
+def site_wait(s, live):
+    """the live wait shown for a site (its own hospital's reading first), or None"""
+    if s["name"] in LINK_ONLY or s.get("terms_first"):
+        return None
+    return (s.get("live") and live.get(s["live"])) or (s.get("erc") and live.get(f"erc:{s['erc']}"))
+
+
+def record(live):
+    """keep each new reading; one row per site and posted time, so a wait read twice is kept once"""
+    rows = []
+    for s in sites():
+        w = site_wait(s, live)
+        if w and w.get("as_of"):
+            rows.append((s["id"], w["as_of"].strftime("%Y-%m-%dT%H:%M"), int(w["minutes"]), w["source"], w.get("waiting")))
+    con = history_db()
+    with con:
+        con.executemany("INSERT OR IGNORE INTO waits VALUES (?,?,?,?,?)", rows)
+        con.execute("DELETE FROM waits WHERE at < ?", ((now() - dt.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%dT%H:%M"),))
+    con.close()
+
+
+def usual():
+    """site -> {local hour: (median minutes, days)} over the last four weeks, for hours seen on MIN_DAYS days or more"""
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo("America/Toronto")
+    since = (now() - dt.timedelta(days=28)).strftime("%Y-%m-%dT%H:%M")
+    con = history_db()
+    rows = con.execute("SELECT site, at, minutes FROM waits WHERE at >= ?", (since,)).fetchall()
+    con.close()
+    by = {}
+    for site, at, minutes in rows:
+        t = dt.datetime.fromisoformat(at).replace(tzinfo=dt.timezone.utc).astimezone(tz)
+        by.setdefault(site, {}).setdefault(t.hour, {}).setdefault(t.date(), []).append(minutes)
+    out = {}
+    for site, hours in by.items():
+        for h, days in hours.items():
+            if len(days) >= MIN_DAYS:
+                out.setdefault(site, {})[h] = (round(statistics.median(statistics.median(v) for v in days.values())), len(days))
+    return out
 
 
 def sites():
@@ -212,8 +269,14 @@ def refresh_live():
             live[f"erc:{k}"] = dict(v, source="ercompass")
     except Exception as e:  # noqa: BLE001
         errors["ercompass"] = f"{type(e).__name__}: {e}"[:200]
+    try:
+        record(live)
+        hist = usual()
+    except Exception as e:  # noqa: BLE001  history is extra: the live waits are shown without it
+        errors["history"] = f"{type(e).__name__}: {e}"[:200]
+        hist = STATE["usual"]
     with _lock:
-        STATE["live"], STATE["live_at"] = live, now()
+        STATE["live"], STATE["live_at"], STATE["usual"] = live, now(), hist
         STATE["errors"] = {k: v for k, v in STATE["errors"].items() if k.startswith("official")} | errors
 
 
@@ -250,6 +313,18 @@ def start():
     threading.Thread(target=loop, daemon=True, name="er-waits").start()
 
 
+def pattern(hours):
+    """what the history says: the usual wait at this hour, and the hour it is usually shortest"""
+    if not hours:
+        return None
+    from zoneinfo import ZoneInfo
+    h = dt.datetime.now(ZoneInfo("America/Toronto")).hour
+    here = hours.get(h)
+    low = min(hours.items(), key=lambda kv: kv[1][0]) if len(hours) >= 12 else None  # only with most of the day seen
+    return {"now_minutes": here and here[0], "now_days": here and here[1],
+            "shortest_hour": low and low[0], "shortest_minutes": low and low[1][0]}
+
+
 def period_label(key):
     try:
         return dt.date(int(key[:4]), int(key[4:6]), 1).strftime("%B %Y")
@@ -260,15 +335,13 @@ def period_label(key):
 def report():
     """every site with its live wait (if any, and recent) and its official monthly figures"""
     with _lock:
-        live, off, period = dict(STATE["live"]), dict(STATE["official"]), STATE["period"]
+        live, off, period, hist = dict(STATE["live"]), dict(STATE["official"]), STATE["period"], dict(STATE["usual"])
         live_at, errors = STATE["live_at"], dict(STATE["errors"])
     t = now()
     out = []
     for s in sites():
-        w = None
         link_only = s["name"] in LINK_ONLY or s.get("terms_first")
-        if not link_only:
-            w = (s.get("live") and live.get(s["live"])) or (s.get("erc") and live.get(f"erc:{s['erc']}"))
+        w = site_wait(s, live)
         if w and w.get("as_of") and t - w["as_of"] > MAX_AGE:
             w = None
         o = off.get(s.get("oh")) or {}
@@ -280,6 +353,7 @@ def report():
             "live": w and {"minutes": w["minutes"], "measure": w["measure"], "source": w["source"],
                            "as_of": w["as_of"] and w["as_of"].isoformat(), "waiting": w.get("waiting")},
             "link_only": bool(link_only),
+            "usual": pattern(hist.get(s["id"])),
             "official": o and {"see_doctor_h": o.get("PIA"), "low_urgency_total_h": o.get("L")},
         })
     return {"sites": out, "period": period_label(period), "ontario": off.get("ontario"),
