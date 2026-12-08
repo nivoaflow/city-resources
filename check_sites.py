@@ -51,6 +51,10 @@ ORDER = ["food", "housing_shelter", "mental_health_addictions", "health", "settl
 # other directories, not the organization's own site: checking means the organization's own words (and no 211)
 DIRECTORY = re.compile(r"(?i)//([\w-]+\.)*(navigi\.ca|211\w*\.ca|211\.org|findhelp\.\w+|settlement\.org|thehealthline\.ca|"
                        r"[\w-]*healthline[\w-]*\.ca|lignesante[\w-]*\.ca|helpseeker\.\w+|inform\w*\.ca)(/|$)")
+# pages about the organization itself, not about getting help
+SIDE_PAGE = re.compile(r"(?i)/(careers?|jobs|employment-opportunities|membership|accessib\w*|aoda|donat\w*|ways-to-give|"
+                       r"privacy|board|leadership|staff|annual-reports?|financials?|news|blog|media|press|"
+                       r"livestream|history|our-story|sponsor\w*|advertis\w*)(/|$|-)")
 LINK_WORDS = re.compile(r"(?i)hours|contact|location|visit|find us|get help|access|intake|eligib|referral|how to|"
                         r"drop.?in|food bank|meal|clinic|services|programs?\b|about")
 KEEP = re.compile(r"(?i)\b(mon|tue|wed|thu|fri|sat|sun)\w*\b|\d{1,2}(:\d\d)?\s*(a\.?m|p\.?m)|\bnoon\b|24/7|hours|"
@@ -115,7 +119,8 @@ def links(page: str, base: str, words: list[str] = ()) -> list[str]:
     for href, text in re.findall(r'<a[^>]+href="([^"#]+)"[^>]*>(.*?)</a>', page, re.S | re.I):
         text = re.sub(r"<[^>]+>|\s+", " ", text).strip()
         u = urllib.parse.urljoin(base, html.unescape(href))
-        if urllib.parse.urlparse(u).netloc.removeprefix("www.") != host or re.search(r"(?i)\.(pdf|jpe?g|png|docx?)$|/wp-content/|mailto:|tel:", u):
+        if urllib.parse.urlparse(u).netloc.removeprefix("www.") != host or SIDE_PAGE.search(u) or \
+                re.search(r"(?i)\.(pdf|jpe?g|png|docx?)$|/wp-content/|mailto:|tel:", u):
             continue
         hay = (text + " " + u).lower()
         score = 3 if words and sum(w in hay for w in words) >= min(2, len(words)) else \
@@ -224,6 +229,8 @@ def main(argv=None):
             print(f"about: {s['about']}")
         seen = set()  # menus and footers repeat on every page of a site: show each line once
         for p in s["pages"]:
+            if SIDE_PAGE.search(p["url"]):
+                continue
             fresh = [x for x in p["text"].split("\n") if x and x not in seen]
             seen.update(fresh)
             if fresh:
