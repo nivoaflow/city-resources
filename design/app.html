@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Toronto Help: app screens (design source for Figma)</title>
+<link rel="stylesheet" href="/portal/static/vendor/fonts/fonts.css">
+<style>
+/* Design source for the phone app. Each ?s=<screen> renders one 390 x 844 screen; figma_import/serializer.js
+   turns it into editable Figma layers. Tokens come from the website (portal/index.html). */
+:root{
+  --paper:#FFFFFF; --sand:#F6F3F7; --sand-2:#EDE8EF;
+  --ink:#221A26; --ink-2:#352C39; --ink-3:#574E5B; --ink-4:#776F7D; --ink-5:#A49CA9;
+  --line:#E6E0E8; --line-soft:#F0ECF1;
+  --brand:#4A1D57; --brand-wash:#F3ECF6; --mari:#F2B33D; --mari-wash:#FDF3DC;
+  --ok:#1E7A4C; --ok-wash:#E4F3EA; --amber:#94570F; --amber-wash:#FCF1E0; --red:#A12A1E; --red-wash:#FBEAE7;
+  --night:#1E0F25; --night-2:#2B1734; --night-line:#3D2747; --night-ink:#F4EEF6; --night-ink-3:#C7B9CD;
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{width:390px;height:844px;overflow:hidden;font-family:"Atkinson Hyperlegible Next",system-ui,sans-serif;color:var(--ink);background:var(--paper);font-size:16px;line-height:1.45;position:relative}
+svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;flex:none}
+.status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:15px;font-weight:600}
+.status .dots{display:flex;gap:6px;align-items:center;font-size:13px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:6px 20px 10px}
+.mark{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;color:var(--brand)}
+.mark i{display:block;width:22px;height:22px;border-radius:7px;background:var(--brand);position:relative}
+.mark i b{position:absolute;left:6px;top:6px;width:10px;height:10px;border-radius:5px;background:var(--mari)}
+.leave{display:flex;align-items:center;gap:6px;background:var(--red);color:#fff;font-weight:700;font-size:14px;padding:8px 12px;border-radius:999px}
+.leave svg{width:16px;height:16px}
+.pad{padding:0 20px}
+h1{font-size:28px;line-height:1.15;margin:8px 0 14px;font-weight:800;letter-spacing:-.4px}
+h2{font-size:17px;margin:0 0 10px;font-weight:700}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--brand)}
+.muted{color:var(--ink-4)} .small{font-size:13px}
+/* the sentence */
+.sentence{border:1px solid var(--line);border-radius:18px;padding:16px;background:var(--paper)}
+.sentence .q{font-size:22px;line-height:1.5;color:var(--ink-3)}
+.slot{display:inline-flex;align-items:center;gap:4px;color:var(--brand);font-weight:800;border-bottom:3px solid var(--mari);padding:0 2px;line-height:1.2}
+.slot svg{width:16px;height:16px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:14px;font-weight:700;font-size:17px}
+.btn.primary{background:var(--brand);color:#fff} .btn.line{border:1.5px solid var(--line);color:var(--ink-2);background:var(--paper)}
+.btn.sm{height:44px;font-size:15px;border-radius:12px}
+.linkrow{display:flex;gap:18px;margin-top:12px;font-size:14px;font-weight:700;color:var(--brand)}
+.linkrow span{display:flex;align-items:center;gap:6px;white-space:nowrap} .linkrow svg{width:16px;height:16px}
+/* what's happening */
+.rows{border-top:1px solid var(--line-soft)}
+.row{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.ic{width:40px;height:40px;border-radius:12px;background:var(--brand-wash);color:var(--brand);display:flex;align-items:center;justify-content:center;flex:none}
+.row .t{font-weight:700;font-size:16px} .row .d{font-size:13px;color:var(--ink-4)}
+.row .n{margin-left:auto;font-size:13px;color:var(--ink-4);font-weight:600}
+/* crisis band */
+.crisis{background:var(--red-wash);color:var(--red);font-size:12.5px;font-weight:700;padding:9px 20px;display:flex;justify-content:space-between;white-space:nowrap}
+/* tab bar */
+.tabs{position:absolute;left:0;right:0;bottom:0;height:84px;border-top:1px solid var(--line);background:var(--paper);display:flex;padding:8px 12px 0}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--ink-4)}
+.tab svg{width:24px;height:24px} .tab.on{color:var(--brand)}
+.tab .pip{width:28px;height:4px;border-radius:2px;background:var(--mari);margin-bottom:2px}
+.tab .nopip{width:28px;height:4px;margin-bottom:2px}
+/* today strip: the signature */
+.strip{position:relative;height:10px;border-radius:5px;background:var(--sand-2);margin:10px 0 4px}
+.strip .open{position:absolute;top:0;bottom:0;border-radius:5px;background:#CDB8D5}
+.strip .open.now{background:var(--ok)} .strip .open.now.soon{background:var(--amber)}
+.strip .nowm{position:absolute;top:-5px;width:4px;height:20px;border-radius:2px;background:var(--mari);border:1px solid #fff}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--ink-5);font-weight:600}
+.state{font-size:14px;font-weight:700;margin-top:6px} .state.ok{color:var(--ok)} .state.soon{color:var(--amber)} .state.closed{color:var(--ink-4)}
+/* result cards */
+.chips{display:flex;gap:8px;overflow:hidden;padding:0 20px 12px}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);display:flex;align-items:center;font-size:14px;font-weight:700;color:var(--ink-2)}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.card{border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 20px 12px;background:var(--paper)}
+.card .name{font-size:18px;font-weight:800;line-height:1.25;margin-top:4px}
+.card .meta{font-size:13px;color:var(--ink-4);margin-top:8px;display:flex;align-items:center;gap:6px}
+.card .meta svg{width:14px;height:14px}
+.card .acts{display:flex;gap:8px;margin-top:12px}
+.card .acts .btn{flex:1}
+.card .acts .sq{flex:none;width:44px}
+.seg{display:flex;background:var(--sand);border-radius:12px;padding:4px;margin:0 20px 12px}
+.seg span{flex:1;height:34px;display:flex;align-items:center;justify-content:center;border-radius:9px;font-size:14px;font-weight:700;color:var(--ink-3)}
+.seg span.on{background:var(--paper);color:var(--brand);border:1px solid var(--line)}
+.backbar{display:flex;align-items:center;gap:12px;padding:6px 20px 12px}
+.backbar .round{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ink-2)}
+.backbar .ttl{font-weight:800;font-size:18px} .backbar .sub{font-size:13px;color:var(--ink-4)}
+/* place page */
+.quick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:16px 0}
+.quick .btn{height:56px;flex-direction:column;gap:2px;font-size:13px}
+.quick .btn svg{width:20px;height:20px}
+.note{background:var(--amber-wash);color:var(--amber);border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600;margin-bottom:16px}
+.sec{border-top:1px solid var(--line-soft);padding:14px 0}
+.sec .k{font-size:13px;font-weight:700;color:var(--ink-4);margin-bottom:4px}
+.steps{display:flex;flex-direction:column;gap:10px}
+.step{display:flex;gap:12px;font-size:15px}
+.step b{flex:none;width:26px;height:26px;border-radius:13px;background:var(--brand-wash);color:var(--brand);display:flex;align-items:center;justify-content:center;font-size:13px}
+.week{display:grid;grid-template-columns:44px 1fr;gap:6px 10px;font-size:14px;margin-top:8px}
+.week .today{font-weight:800;color:var(--brand)}
+/* getting care */
+.call911{background:var(--red);color:#fff;border-radius:16px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;margin:0 20px 12px}
+.call911 b{font-size:22px}
+.opts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:0 20px 14px}
+.opt{border:1px solid var(--line);border-radius:14px;padding:10px;font-size:12px;color:var(--ink-3)}
+.opt b{display:block;font-size:15px;color:var(--brand)}
+.er{border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin:0 20px 10px}
+.er .head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.er .hn{font-weight:800;font-size:16px;line-height:1.25} .er .ha{font-size:12px;color:var(--ink-4)}
+.clock{text-align:right;flex:none}
+.clock .v{font-size:24px;font-weight:800;color:var(--brand);line-height:1.1} .clock .u{font-size:11px;color:var(--ink-4)}
+.bars{display:flex;align-items:flex-end;gap:2px;height:26px;margin-top:10px}
+.bars i{flex:1;background:var(--sand-2);border-radius:2px}
+.bars i.nowb{background:var(--mari)}
+.er .foot{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-4);margin-top:6px}
+.src{font-size:11px;color:var(--ink-5);margin-top:4px}
+/* tonight (night mode) */
+body.night{background:var(--night);color:var(--night-ink)}
+.night .status{color:var(--night-ink)} .night .mark{color:var(--night-ink)} .night .mark i{background:var(--mari)} .night .mark i b{background:var(--night)}
+.intake{background:var(--mari);color:var(--night);border-radius:20px;padding:18px;margin:0 20px 14px}
+.intake .big{font-size:26px;font-weight:800;margin-top:2px}
+.intake .btn{background:var(--night);color:var(--mari);margin-top:12px}
+.ncard{background:var(--night-2);border:1px solid var(--night-line);border-radius:18px;padding:14px 16px;margin:0 20px 10px}
+.ncard .name{font-weight:800;font-size:16px}
+.ncard .meta{font-size:12px;color:var(--night-ink-3);margin-top:4px}
+.night .strip{background:var(--night-line)} .night .strip .open{background:#6B4A78} .night .strip .open.now{background:#3FAE74}
+.night .ticks{color:#8E7C96} .night .state.ok{color:#5FD08F}
+.night .tabs{background:var(--night);border-top-color:var(--night-line)} .night .tab{color:#8E7C96} .night .tab.on{color:var(--mari)}
+.beds{display:flex;gap:10px;margin:0 20px 14px}
+.beds div{flex:1;background:var(--night-2);border:1px solid var(--night-line);border-radius:14px;padding:12px}
+.beds b{display:block;font-size:24px;color:var(--night-ink)} .beds span{font-size:12px;color:var(--night-ink-3)}
+/* saved */
+.offline{display:inline-flex;align-items:center;gap:6px;background:var(--ok-wash);color:var(--ok);font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px}
+.offline svg{width:14px;height:14px}
+.privacy{background:var(--sand);border-radius:14px;padding:12px 14px;font-size:13px;color:var(--ink-3);margin:4px 20px 12px}
+/* safety sheet */
+.scrim{position:absolute;inset:0;background:rgba(34,26,38,.55)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-radius:24px 24px 0 0;padding:10px 20px 28px}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.toggle{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line-soft);font-size:15px}
+.sw{width:50px;height:30px;border-radius:15px;background:var(--brand);position:relative;flex:none}
+.sw i{position:absolute;right:3px;top:3px;width:24px;height:24px;border-radius:12px;background:#fff}
+.sw.off{background:var(--sand-2)} .sw.off i{left:3px;right:auto}
+/* system sheet */
+.sys{padding:24px}
+.sw2{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 18px}
+.sw2 div{width:100px;font-size:11px;color:var(--ink-3)} .sw2 div i{display:block;height:44px;border-radius:10px;margin-bottom:4px;border:1px solid var(--line)}
+</style></head>
+<body>
+<script>
+const ICON={
+ search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+ pin:'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+ phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+ nav:'<path d="M3 11l18-8-8 18-2-8z"/>',
+ globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+ bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
+ heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+ home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+ cross:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+ exit:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
+ back:'<path d="M15 5l-7 7 7 7"/>',
+ chev:'<path d="M9 6l6 6-6 6"/>',
+ down:'<path d="M6 9l6 6 6-6"/>',
+ food:'<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-2 2-3 4-3 7h3v11"/>',
+ bed:'<path d="M3 18V7M3 13h18v5M21 18v-3a3 3 0 0 0-3-3h-7v1"/><circle cx="7" cy="10" r="2"/>',
+ health:'<path d="M4 12h4l2-5 4 10 2-5h4"/>',
+ mind:'<path d="M9 18a5 5 0 0 1-5-5c0-2 1-3 2-4a4 4 0 0 1 7-4 4 4 0 0 1 7 4c1 1 1 2 1 3a5 5 0 0 1-5 5"/><path d="M12 21v-6"/>',
+ money:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+ work:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>',
+ legal:'<path d="M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z"/>',
+ newc:'<circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8l4 4-4 4"/>',
+ kids:'<circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4 4 0 0 1 8 0"/>',
+ moon:'<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ bus:'<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 20v-3M16 20v-3"/>',
+ check:'<path d="M5 12l5 5 9-10"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+ filter:'<path d="M4 6h16M7 12h10M10 18h4"/>',
+};
+const ic=(n,s)=>`<svg viewBox="0 0 24 24"${s?` style="width:${s}px;height:${s}px"`:''}>${ICON[n]}</svg>`;
+// today strip: spans in hours [[open, close], ...] over 6 am to midnight; now in hours
+const strip=(spans,now,{ticks=true}={})=>{const a=6,b=24,pct=h=>((Math.min(Math.max(h,a),b)-a)/(b-a)*100).toFixed(2)+'%';
+  const parts=spans.map(([o,c])=>`<span class="open${now>=o&&now<c?' now'+(c-now<=1?' soon':''):''}" style="left:${pct(o)};width:calc(${pct(c)} - ${pct(o)})"></span>`).join('');
+  return `<div class="strip">${parts}<span class="nowm" style="left:calc(${pct(now)} - 2px)"></span></div>${ticks?'<div class="ticks"><span>6 am</span><span>noon</span><span>6 pm</span><span>midnight</span></div>':''}`};
+const statusBar=(t='1:30')=>`<div class="status"><span>${t}</span><span class="dots"><span>5G</span><span>▮▮▮▯</span><span>64%</span></span></div>`;
+const topBar=()=>`<div class="top"><div class="mark"><i><b></b></i>Toronto Help</div><div class="leave">${ic('exit')}Leave quickly</div></div>`;
+const tabs=on=>`<div class="tabs">${[['find','search','Find help'],['care','cross','Getting care'],['saved','bookmark','Saved']].map(([k,i,l])=>`<div class="tab${on===k?' on':''}"><span class="${on===k?'pip':'nopip'}"></span>${ic(i)}${l}</div>`).join('')}</div>`;
+const NOW=13.5;
+
+const S={};
+S.home=()=>`${statusBar()}${topBar()}
+<div class="pad"><h1>What do you need today?</h1>
+<div class="sentence"><div class="q">I need help with <span class="slot">food ${ic('down')}</span> near <span class="slot">M4M 1Z9</span></div>
+<div class="btn primary" style="margin-top:16px">${ic('search')}Find help</div></div>
+<div class="linkrow"><span>${ic('pin')}Use my location</span><span>${ic('info')}Not sure? 3 quick questions</span></div>
+<h2 style="margin-top:22px">Start with what's happening</h2>
+<div class="rows">
+${[['food','Food','Food banks, free meals, groceries','454'],['bed','A place to stay tonight','Shelters, drop-ins, help with housing','1,190'],['health','Health care','Clinics, dental, hospitals','927'],['mind','Mental health and crisis','Counselling, crisis lines, addiction','1,365'],['money','Money and benefits','Income support, tax clinics, ID','416'],['work','Work and training','Job help, training, jobs','1,457']].map(([i,t,d,n])=>`<div class="row"><span class="ic">${ic(i)}</span><span><div class="t">${t}</div><div class="d">${d}</div></span><span class="n">${n}</span></div>`).join('')}
+</div></div>
+<div class="crisis" style="position:absolute;left:0;right:0;bottom:84px"><span>Danger 911</span><span>Suicide crisis 988</span><span>Shelter beds 416-338-4766</span></div>
+${tabs('find')}`;
+
+const card=(eb,name,spans,state,cls,meta,dist)=>`<div class="card"><div class="eyebrow">${eb}</div><div class="name">${name}</div>
+${strip(spans,NOW,{ticks:false})}<div class="state ${cls}">${state}</div>
+<div class="meta">${ic('bus')}${meta}<span style="margin-left:auto;font-weight:700;color:var(--ink-3)">${dist}</span></div>
+<div class="acts"><div class="btn primary sm">${ic('phone')}Call</div><div class="btn line sm sq">${ic('nav')}</div><div class="btn line sm sq">${ic('bookmark')}</div></div></div>`;
+S.results=()=>`${statusBar()}
+<div class="backbar"><span class="round">${ic('back')}</span><span><div class="ttl">Food near M4M 1Z9</div><div class="sub">38 places within 2 km · nearest first</div></span></div>
+<div class="chips"><span class="chip on">Open now</span><span class="chip">Free</span><span class="chip">No referral</span><span class="chip">Halal</span><span class="chip">${ic('filter')}</span></div>
+<div class="seg"><span class="on">List</span><span>Map</span></div>
+${card('Food bank','Nourish East End',[[12,15]],'Open now · until 3 pm','ok','Gerrard St E at Pape Ave · 3 min walk','0.4 km')}
+${card('Free meal','Ralph Thornton Community Centre',[[9,21]],'Open now · lunch until 2 pm','ok','Queen St E at Saulter St · 2 min walk','0.9 km')}
+${card('Food bank','Bluffs Food Bank',[],'Closed today · opens Thursday at 12:30 pm','closed','Kingston Rd at Midland Ave · 4 min walk','1.8 km')}
+${tabs('find')}`;
+
+S.place=()=>`${statusBar()}
+<div class="backbar"><span class="round">${ic('back')}</span><span class="sub" style="margin-left:auto;display:flex;gap:10px"><span class="round">${ic('bookmark')}</span></span></div>
+<div class="pad"><div class="eyebrow">Food bank</div><h1 style="margin-top:6px">Nourish East End</h1>
+<div class="muted small">1499 Gerrard St E · 0.4 km · Gerrard at Pape, 3 min walk</div>
+${strip([[12,15]],NOW)}<div class="state ok">Open now · until 3 pm today</div>
+<div class="quick"><div class="btn primary">${ic('phone')}Call</div><div class="btn line">${ic('nav')}Directions</div><div class="btn line">${ic('globe')}Website</div></div>
+<div class="note">Their website says the food bank is closed December 24 to January 1. Call to check before you go.</div>
+<div class="sec"><div class="k">How to get in</div><div class="steps">
+<div class="step"><b>1</b><span>Come during open hours. No appointment needed.</span></div>
+<div class="step"><b>2</b><span>Bring ID and proof of address for each person in your home.</span></div>
+<div class="step"><b>3</b><span>First visit? Register at the front desk; it takes about 10 minutes.</span></div></div></div>
+<div class="sec"><div class="k">Who it's for</div>People who live between the Don Valley and Victoria Park, south of the Danforth.</div>
+<div class="sec small muted" style="display:flex;gap:8px;align-items:center">${ic('check',16)}Checked against their website on Dec 8, 2026</div>
+</div>${tabs('find')}`;
+
+const er=(n,a,v,u,usual,bars,nowi,upd)=>`<div class="er"><div class="head"><div><div class="hn">${n}</div><div class="ha">${a}</div></div><div class="clock"><div class="v">${v}</div><div class="u">${u}</div></div></div>
+<div class="bars">${bars.map((h,i)=>`<i style="height:${h}px" class="${i===nowi?'nowb':''}"></i>`).join('')}</div>
+<div class="foot"><span>${usual}</span></div><div class="src">${upd}</div></div>`;
+S.care=()=>`${statusBar()}${topBar()}
+<div class="pad"><h1 style="margin-bottom:10px">Getting care</h1></div>
+<div class="call911"><span><b>Emergency? Call 911</b><div class="small">Don't wait for a number on this page.</div></span>${ic('phone',26)}</div>
+<div class="opts"><div class="opt"><b>Call 811</b>A nurse, any time, free</div><div class="opt"><b>Walk-in</b>Clinics open now near you</div><div class="opt"><b>988</b>Suicide crisis, call or text</div></div>
+<div class="pad" style="display:flex;justify-content:space-between;align-items:baseline"><h2>Emergency departments</h2><span class="small muted">shortest wait now</span></div>
+${er('Brampton Civic Hospital','2100 Bovaird Dr E · 42 waiting','1 h 6 min','to see a doctor',`Usually about 1 h 40 at this hour`,[10,8,6,6,8,12,16,20,24,24,22,20,22,24,22,20,18,16,14,12],13,'Updated 1:00 pm · from the hospital')}
+${er('Etobicoke General Hospital','101 Humber College Blvd · 31 waiting','1 h 30 min','to see a doctor',`Usually about 2 h at this hour`,[12,10,8,8,10,14,18,22,24,26,24,22,24,26,24,22,20,18,16,14],13,'Updated 1:00 pm · from the hospital')}
+${er('Toronto Western Hospital','399 Bathurst St','6 h 3 min','to see a doctor',`Usually about 5 h at this hour`,[18,16,14,14,16,18,20,22,24,26,26,26,26,26,24,22,22,20,20,18],13,'Updated 12:44 pm · from the hospital')}
+${tabs('care')}`;
+
+const ncard=(n,meta,spans,now,state)=>`<div class="ncard"><div class="name">${n}</div><div class="meta">${meta}</div>${strip(spans,now,{ticks:false})}<div class="state ok">${state}</div></div>`;
+S.tonight=()=>`${statusBar('11:40')}<div class="top"><div class="mark"><i><b></b></i>Toronto Help</div><div class="leave">${ic('exit')}Leave quickly</div></div>
+<div class="pad"><div class="eyebrow" style="color:var(--mari)">${'A place to stay tonight'}</div><h1 style="margin-top:6px">You can call any time tonight.</h1></div>
+<div class="intake"><div class="small" style="font-weight:700">Central Intake, open 24 hours</div><div class="big">416-338-4766</div>
+<div class="small">Shelter beds in Toronto are given out by phone. Tell them where you are and who is with you.</div>
+<div class="btn">${ic('phone')}Call Central Intake</div></div>
+<div class="beds"><div><b>61</b><span>beds or rooms were empty at the 4 a.m. count</span></div><div><b>30</b><span>programs had space last night</span></div></div>
+<div class="pad" style="margin-bottom:8px"><h2>Open overnight near you</h2></div>
+${ncard('Warming centre, Metro Hall','55 John St · 1.2 km · St Andrew station',[[6,24]],23.67,'Open now · all night')}
+${ncard('Evangel Hall drop-in','552 Adelaide St W · 2.0 km',[[19,24]],23.67,'Open now · until 7 am')}
+${tabs('find')}`;
+
+S.saved=()=>`${statusBar()}${topBar()}
+<div class="pad" style="display:flex;justify-content:space-between;align-items:center"><h1>Saved places</h1><span class="offline">${ic('check')}On this phone</span></div>
+<div class="privacy">Saved places stay on this phone only and work without data. Nothing is sent to us.</div>
+${card('Food bank','Nourish East End',[[12,15]],'Open now · until 3 pm','ok','Gerrard St E at Pape Ave','0.4 km')}
+${card('Legal clinic','Neighbourhood Legal Services',[[10,14]],'Closes soon · walk-in intake until 2 pm','soon','Queen St E at Sherbourne St','2.6 km')}
+${card('EarlyON','Parent Resources EarlyON',[[9,17]],'Open now · drop-in until 5 pm','ok','Gerrard St E at Jones Ave','0.7 km')}
+${tabs('saved')}`;
+
+S.safety=()=>`${S.home()}<div class="scrim"></div><div class="sheet"><div class="grab"></div>
+<div style="display:flex;gap:12px;align-items:center"><span class="ic" style="background:var(--red-wash);color:var(--red)">${ic('exit')}</span><h2 style="margin:0;font-size:20px">Leave quickly</h2></div>
+<p style="color:var(--ink-3);margin:12px 0">Tap <b>Leave quickly</b> at the top of any screen. The app closes at once and opens the weather instead.</p>
+<div class="toggle"><span>Don't keep my searches on this phone</span><span class="sw"><i></i></span></div>
+<div class="toggle"><span>Show a plain icon and the name "Notes"</span><span class="sw off"><i></i></span></div>
+<div class="toggle" style="border:0"><span>Shake the phone to leave</span><span class="sw off"><i></i></span></div>
+<div class="btn primary" style="margin-top:14px">Got it</div></div>`;
+
+S.system=()=>`<div class="sys"><div class="eyebrow">Toronto Help · app</div><h1>System</h1>
+<div class="k" style="font-weight:700">Colour</div>
+<div class="sw2">${[['--brand','Plum · identity'],['--mari','Marigold · now'],['--ok','Green · open now'],['--red','Red · safety only'],['--sand-2','Track'],['--night','Night']].map(([v,l])=>`<div><i style="background:var(${v})"></i>${l}</div>`).join('')}</div>
+<div class="k" style="font-weight:700">Today strip</div>
+<div style="margin:6px 0 4px" class="small muted">Open now</div>${strip([[9,17]],13.5)}<div class="state ok">Open now · until 5 pm</div>
+<div style="margin:14px 0 4px" class="small muted">Two sessions, between them</div>${strip([[10,12],[18,21]],13.5)}<div class="state closed">Opens again at 6 pm</div>
+<div style="margin:14px 0 4px" class="small muted">Closing within the hour</div>${strip([[9,14]],13.5)}<div class="state soon">Closes soon · until 2 pm</div>
+<div class="k" style="font-weight:700;margin-top:20px">Type · Atkinson Hyperlegible Next</div>
+<div style="font-size:28px;font-weight:800;letter-spacing:-.4px">What do you need today?</div>
+<div style="font-size:18px;font-weight:800">Place name, 18 bold</div><div>Body, 16 regular: how to get in, who it's for.</div><div class="small muted">Meta, 13: TTC stop and walk time</div></div>`;
+
+const s=new URLSearchParams(location.search).get('s')||'home';
+if(s==='tonight')document.body.classList.add('night');
+if(s==='system'){document.body.style.height='844px'}
+document.body.insertAdjacentHTML('beforeend',S[s]());
+</script>
+</body></html>
