@@ -837,9 +837,23 @@ def save_suggestion(body):
     rec = {"at": _dt.datetime.now().isoformat(timespec="seconds"), "service_id": body.get("service_id"),
            "name": str(body.get("name") or "")[:200], "what": str(body.get("what") or "")[:80],
            "details": str(body.get("details") or "")[:2000], "contact": str(body.get("contact") or "")[:200]}
-    with open(SUGGEST_FILE, "a", encoding="utf-8") as f:
+    import submissions as SUB
+    with SUB._lock, open(SUGGEST_FILE, "a", encoding="utf-8") as f:  # the same lock the daily clean-up holds
         f.write(json.dumps(rec) + chr(10))
     return {"ok": True}
+
+
+def retention_loop():
+    """the privacy notice's deletion schedule, applied every day here, where submissions and suggestions are saved"""
+    import time as _t
+    _t.sleep(120)
+    while True:
+        try:
+            import review_submissions as RS
+            RS.purge()
+        except Exception as e:  # noqa: BLE001  try again tomorrow; never stop the site
+            print(f"retention clean-up failed: {type(e).__name__}: {e}", flush=True)
+        _t.sleep(24 * 3600)
 
 
 def api_care(q):
@@ -948,4 +962,5 @@ if __name__ == "__main__":
     print(f"City Resources portal on http://{HOST}:{PORT}  (data: {DB})", flush=True)
     threading.Thread(target=lambda: api_topics({}), daemon=True).start()
     er_live.start()  # emergency waits: live every 15 minutes, official monthly figures daily  # build the search index now, not on the first visit
+    threading.Thread(target=retention_loop, daemon=True).start()
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

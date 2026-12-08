@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 FILE = ROOT / "data" / "submissions.jsonl"
-_lock = threading.Lock()
+_lock = threading.RLock()  # also held by the server's 'Suggest an update' writes and the retention clean-up
 
 KINDS = ("job", "program", "update", "volunteer")
 FIELDS = {  # field: (max length, required for which kinds)
