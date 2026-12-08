@@ -39,6 +39,8 @@ if /i "%1"=="daily" goto daily
 
 %PY% -I build_dashboard.py >> %LOG% 2>&1
 %PY% -I review_submissions.py purge >> %LOG% 2>&1
+rem copy the new database to the Unraid server (toronto.lazypandas.net)
+call "%~dp0deploy\sync_to_server.cmd" >> %LOG% 2>&1
 
 goto end
 
@@ -49,6 +51,7 @@ goto end
 %PY% -I collect.py --only tor_shelter_occupancy >> %LOG% 2>&1
 
 %PY% -I normalize.py >> %LOG% 2>&1
+call "%~dp0deploy\sync_to_server.cmd" >> %LOG% 2>&1
 
 goto end
 
@@ -59,6 +62,7 @@ goto end
 %PY% -I collect.py --only ats_boards --ats-full >> %LOG% 2>&1
 
 %PY% -I normalize.py >> %LOG% 2>&1
+call "%~dp0deploy\sync_to_server.cmd" >> %LOG% 2>&1
 
 %PY% -I check_links.py --gap 15 >> %LOG% 2>&1
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import sqlite3
 import sys
@@ -23,6 +24,9 @@ import topics as T  # noqa: E402
 HERE = Path(__file__).resolve().parent
 DB = Path(sys.argv[2]) if len(sys.argv) > 2 else HERE.parent / "data" / "city_resources.db"  # optional: another copy of the database
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+HOST = os.environ.get("PORTAL_HOST", "127.0.0.1")  # 0.0.0.0 inside a container
+# behind a reverse proxy (Traefik), the visitor's address is the first one in X-Forwarded-For
+TRUST_PROXY = os.environ.get("PORTAL_TRUST_PROXY") == "1"
 SERVICE_COLS = ("service_id, name, program, need, also_needs, address, city, postal_code, latitude, longitude, phone, "
                 "website, email, contact_source, description, languages, cost, tags, hours, hours_source, eligibility, application, source_id, last_updated, record_current, "
                 "website_status, has_availability, available_units, location_id, merged_sources, street_key, is_toronto, "
@@ -827,6 +831,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def visitor(self):
+        """who sent the request, for rate limits only (never stored with a listing or shown)"""
+        if TRUST_PROXY:
+            fwd = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+            if fwd:
+                return fwd
+        return self.client_address[0]
+
     def send(self, code, body, ctype):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
@@ -844,10 +856,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(413, b'{"ok": false, "errors": ["That is too long."]}', "application/json")
             body = json.loads(self.rfile.read(n) or b"{}")
             if path == "/api/feedback":
-                return self.send(200, json.dumps(save_feedback(body, self.client_address[0])).encode(), "application/json")
+                return self.send(200, json.dumps(save_feedback(body, self.visitor())).encode(), "application/json")
             if path == "/api/submit":  # jobs and programs from employers and agencies: kept for a person to review
                 import submissions as SUB
-                return self.send(200, json.dumps(SUB.submit(body, self.client_address[0], lookup=listing_now)).encode(),
+                return self.send(200, json.dumps(SUB.submit(body, self.visitor(), lookup=listing_now)).encode(),
                                  "application/json")
             self.send(200, json.dumps(save_suggestion(body)).encode(), "application/json")
         except Exception as e:  # noqa: BLE001
@@ -881,6 +893,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"City Resources portal on http://127.0.0.1:{PORT}  (data: {DB})")
+    print(f"City Resources portal on http://{HOST}:{PORT}  (data: {DB})", flush=True)
     threading.Thread(target=lambda: api_topics({}), daemon=True).start()  # build the search index now, not on the first visit
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

@@ -30,6 +30,19 @@ AS_OF = dt.date.today()
 TORONTO = {"toronto", "north york", "scarborough", "etobicoke", "east york", "york"}
 # Ontario college codes assumed to be Toronto-based (Centennial, George Brown, Humber, Seneca).
 TORONTO_COLLEGES = {"CENT", "GRBR", "HUMB", "SENE"}
+# TRIEC Mentoring Partnership partners: web address -> (organization name, in Toronto)
+TRIEC_PARTNERS = {
+    "accesemployment.ca": ("ACCES Employment", 1), "achev.ca": ("Achev", 1), "costi.org": ("COSTI Immigrant Services", 1),
+    "culturelink.ca": ("CultureLink", 1), "dixiebloor.ca": ("Dixie Bloor Neighbourhood Centre", 0),
+    "unemployedhelp.on.ca": ("Durham Region Unemployed Help Centre", 0), "humber.ca": ("Humber College", 1),
+    "jvstoronto.org": ("JVS Toronto", 1), "springboardservices.ca": ("Springboard", 1),
+    "tno-toronto.org": ("TNO - The Neighbourhood Organization", 1), "woodgreen.org": ("WoodGreen Community Services", 1),
+    "ymcagta.org": ("YMCA of Greater Toronto", 1),
+    "continuing.torontomu.ca": ("The Chang School of Continuing Education, Toronto Metropolitan University", 1),
+    "collegeboreal.ca": ("Collège Boréal", 1), "nych.ca": ("North York Community House", 1),
+    "polycultural.org": ("Polycultural Immigrant and Community Services", 1), "thestorefront.org": ("East Scarborough Storefront", 1),
+    "tropicanacommunity.org": ("Tropicana Community Services", 1),
+}
 COLLEGES = {"ALGO": "Algonquin College", "BORE": "Collège Boréal", "CAMB": "Cambrian College", "CANA": "Canadore College",
             "CENT": "Centennial College", "CONF": "Confederation College", "CONS": "Conestoga College",
             "DURH": "Durham College", "FANS": "Fanshawe College", "GEOR": "Georgian College", "GRBR": "George Brown College",
@@ -1510,8 +1523,12 @@ def build_services(con, src):
 
     if has(con, "raw_opp_triec"):
         for r in q(con, "select * from raw_opp_triec").itertuples():
-            add(source_id="opp_triec", name=r.name, program=r.program, need="settlement_newcomer", website=r.website,
-                eligibility="Internationally trained professionals, in Canada under 5 years", last_updated=src.get("opp_triec"), is_toronto=1)
+            # the partner page shows logos only, so the loader has the web address; use the organization's name
+            name, toronto = TRIEC_PARTNERS.get(str(r.name).lower().removeprefix("www."), (r.name, 1))
+            add(source_id="opp_triec", name=name, program="Mentoring for newcomer professionals (TRIEC Mentoring Partnership)",
+                need="settlement_newcomer", website=r.website,
+                description=f"{name} is a partner in the TRIEC Mentoring Partnership (mentoring for newcomer professionals).",
+                eligibility="Internationally trained professionals, in Canada under 5 years", last_updated=src.get("opp_triec"), is_toronto=toronto)
 
     if has(con, "raw_inc_cra_tax_clinics"):
         for r in q(con, "select * from raw_inc_cra_tax_clinics").itertuples():
@@ -1808,7 +1825,10 @@ def build_opportunities(con, src):
         # "mentoring", "mentorship", "peer mentor", "mentors": not "Mentor College" (a private school)
         mentor = sv[txt.str.contains(r"mentor(?:ing|ship|s)\b|peer mentor|mentor program", regex=True)
                     & ~txt.str.contains(r"mentor college|^school \(", regex=True)]
-        frame("services", "mentoring program", mentor.name, mentor.need.map(label), mentor.address, None,
+        # a row named only for the organization says which program it is ("ACCES Employment - Mentoring for ...")
+        bare = ~mentor.name.fillna("").str.contains(r"(?i)mentor") & mentor.program.fillna("").str.contains(r"(?i)mentor")
+        mtitle = mentor.name.where(~bare, mentor.name + " - " + mentor.program.fillna("").str.replace(r"\s*\(.*\)\s*$", "", regex=True))
+        frame("services", "mentoring program", mtitle, mentor.need.map(label), mentor.address, None,
               mentor.service_id, mentor.is_toronto, mentor.website)
         vol = sv[txt.str.contains(r"\bvolunteer", regex=True)]
         frame("services", "volunteer opportunity", vol.name, vol.need.map(label), vol.address, None,

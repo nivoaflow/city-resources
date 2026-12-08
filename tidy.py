@@ -80,7 +80,7 @@ def name_case(s):
     t = re.sub(r"\s+([,.;:)])", r"\1", t)
     t = re.sub(r"\(\s+", "(", t)
     if re.fullmatch(r"(?:www\.)?[\w.-]+\.(?:ca|com|org|net)", t, re.I):
-        return t  # a web address used as a name
+        return t.lower()  # a web address used as a name ('Themobilitystore.Ca' -> 'themobilitystore.ca')
     if shouting(t) or whispering(t):
         keep = set()
         if shouting(t):  # short words that are the name's own acronym stay in capitals: "(TNO)", "TNO - THE NEIGHBOURHOOD ORGANIZATION"

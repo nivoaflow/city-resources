@@ -1,0 +1,33 @@
+# Toronto Help Directory on Unraid, behind Traefik at https://toronto.lazypandas.net
+#
+#   cd /mnt/user/appdata/city-resources-src/deploy && docker compose -p city-resources up -d --build
+#
+# The database and the files the site writes (submissions, feedback) live in
+# /mnt/user/appdata/city-resources/data. The PC copies a new database there after each rebuild
+# (deploy/sync_to_server.cmd); the site notices and reloads its search index by itself.
+services:
+  portal:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: city-resources-portal:latest
+    container_name: city-resources
+    restart: unless-stopped
+    volumes:
+      - /mnt/user/appdata/city-resources/data:/app/data
+    networks: [lazypandas]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=lazypandas
+      - traefik.http.routers.city-resources.rule=Host(`toronto.lazypandas.net`)
+      - traefik.http.routers.city-resources.entrypoints=https
+      - traefik.http.routers.city-resources.tls=true
+      # behind the Organizr login until the privacy notice and terms are final and someone reviews submissions;
+      # to open it to the public, remove auth@file and leave securityHeaders@file
+      - traefik.http.routers.city-resources.middlewares=auth@file,securityHeaders@file
+      - traefik.http.routers.city-resources.service=city-resources
+      - traefik.http.services.city-resources.loadbalancer.server.port=8765
+
+networks:
+  lazypandas:
+    external: true

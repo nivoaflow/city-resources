@@ -3,6 +3,7 @@
 status (open, closed, spam, wrong city), opening hours, or a different address on the site.
 
     python -I compare_checks.py            disagreements, most serious first
+    python -I compare_checks.py --first "first_a_*.jsonl" --second "check_b_*.jsonl"   compare two other readings
 """
 from __future__ import annotations
 
@@ -34,9 +35,14 @@ def week(text):
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--first", default="answers.jsonl")
+    ap.add_argument("--second", default="check_haiku_*.jsonl")
+    a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    mine = load([DIR / "answers.jsonl"])
-    second = load(sorted(DIR.glob("check_*.jsonl")))
+    mine = load(sorted(DIR.glob(a.first)))
+    second = load(sorted(DIR.glob(a.second)))
     rows = []
     for w, theirs in second.items():
         ours = mine.get(w)
