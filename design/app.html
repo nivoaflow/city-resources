@@ -132,6 +132,27 @@ body.night{background:var(--night);color:var(--night-ink)}
 .sw{width:50px;height:30px;border-radius:15px;background:var(--brand);position:relative;flex:none}
 .sw i{position:absolute;right:3px;top:3px;width:24px;height:24px;border-radius:12px;background:#fff}
 .sw.off{background:var(--sand-2)} .sw.off i{left:3px;right:auto}
+/* places to eat */
+.efind{display:flex;gap:8px;padding:0 20px 10px}
+.efind .in{flex:1;height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--sand);display:flex;align-items:center;gap:8px;padding:0 14px;font-size:16px;color:var(--ink-2)}
+.efind .in .ph{color:var(--ink-5)} .efind .in svg{color:var(--ink-4)}
+.efind .locb{width:48px;height:48px;border:1.5px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--brand)}
+.near{padding:0 20px 10px;font-size:13px;color:var(--ink-4)} .near b{color:var(--brand)}
+.insp{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;margin-top:10px}
+.insp svg{width:13px;height:13px}
+.insp.pass{background:var(--ok-wash);color:var(--ok)} .insp.cond{background:var(--amber-wash);color:var(--amber)} .insp.closed{background:var(--red-wash);color:var(--red)}
+.card .kind{font-size:13px;color:var(--ink-4);margin-top:2px}
+.nohours{font-size:14px;font-weight:700;color:var(--ink-4);margin-top:10px}
+.pgr{display:flex;align-items:center;justify-content:space-between;padding:2px 20px 0;font-size:13px;color:var(--ink-4)}
+.pgr .b{height:36px;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;display:flex;align-items:center;font-weight:700;color:var(--brand)}
+.weekt{display:grid;grid-template-columns:1fr auto;font-size:15px;margin-top:4px}
+.weekt span{padding:7px 0;border-bottom:1px solid var(--line-soft)} .weekt span:nth-child(even){text-align:right;color:var(--ink-3)}
+.weekt .td{font-weight:800;color:var(--brand)!important}
+.busy{display:flex;align-items:flex-end;gap:3px;height:56px;margin-top:10px}
+.busy i{flex:1;background:#CDB8D5;border-radius:3px 3px 0 0} .busy i.z{background:var(--sand-2);height:3px!important}
+.busy i.nowb{background:var(--mari)}
+.bticks{display:flex;justify-content:space-between;font-size:11px;color:var(--ink-5);font-weight:600;margin-top:4px}
+.sample{display:inline-block;font-size:11px;font-weight:700;color:var(--amber);background:var(--amber-wash);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
 /* system sheet */
 .sys{padding:24px}
 .sw2{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 18px}
@@ -168,6 +189,8 @@ const ICON={
  check:'<path d="M5 12l5 5 9-10"/>',
  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
  filter:'<path d="M4 6h16M7 12h10M10 18h4"/>',
+ bowl:'<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M9 7c0-1.5 1.5-1.5 1.5-3M14 7c0-1.5 1.5-1.5 1.5-3"/>',
+ shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
 };
 const ic=(n,s)=>`<svg viewBox="0 0 24 24"${s?` style="width:${s}px;height:${s}px"`:''}>${ICON[n]}</svg>`;
 // today strip: spans in hours [[open, close], ...] over 6 am to midnight; now in hours
@@ -176,7 +199,7 @@ const strip=(spans,now,{ticks=true}={})=>{const a=6,b=24,pct=h=>((Math.min(Math.
   return `<div class="strip">${parts}<span class="nowm" style="left:calc(${pct(now)} - 2px)"></span></div>${ticks?'<div class="ticks"><span>6 am</span><span>noon</span><span>6 pm</span><span>midnight</span></div>':''}`};
 const statusBar=(t='1:30')=>`<div class="status"><span>${t}</span><span class="dots"><span>5G</span><span>▮▮▮▯</span><span>64%</span></span></div>`;
 const topBar=()=>`<div class="top"><div class="mark"><i><b></b></i>Toronto Help</div><div class="leave">${ic('exit')}Leave quickly</div></div>`;
-const tabs=on=>`<div class="tabs">${[['find','search','Find help'],['care','cross','Getting care'],['saved','bookmark','Saved']].map(([k,i,l])=>`<div class="tab${on===k?' on':''}"><span class="${on===k?'pip':'nopip'}"></span>${ic(i)}${l}</div>`).join('')}</div>`;
+const tabs=on=>`<div class="tabs">${[['find','search','Find help'],['care','cross','Getting care'],['eat','bowl','Eat'],['saved','bookmark','Saved']].map(([k,i,l])=>`<div class="tab${on===k?' on':''}"><span class="${on===k?'pip':'nopip'}"></span>${ic(i)}${l}</div>`).join('')}</div>`;
 const NOW=13.5;
 
 const S={};
@@ -253,6 +276,36 @@ ${card('Legal clinic','Neighbourhood Legal Services',[[10,14]],'Closes soon · w
 ${card('EarlyON','Parent Resources EarlyON',[[9,17]],'Open now · drop-in until 5 pm','ok','Gerrard St E at Jones Ave','0.7 km')}
 ${tabs('saved')}`;
 
+const ecard=(name,kind,addr,dist,spans,state,cls,insp,icls)=>`<div class="card"><div class="name">${name}</div><div class="kind">${kind}</div>
+${spans?strip(spans,NOW,{ticks:false})+`<div class="state ${cls}">${state}</div>`:`<div class="nohours">Hours not listed · call to check</div>`}
+<div class="meta">${ic('pin')}${addr}<span style="margin-left:auto;font-weight:700;color:var(--ink-3)">${dist}</span></div>
+<span class="insp ${icls}">${ic('shield')}${insp}</span>
+<div class="acts"><div class="btn primary sm">${ic('phone')}Call</div><div class="btn line sm sq">${ic('nav')}</div><div class="btn line sm sq">${ic('bookmark')}</div></div></div>`;
+S.eat=()=>`${statusBar()}${topBar()}
+<div class="pad"><h1 style="margin-bottom:12px">Places to eat</h1></div>
+<div class="efind"><div class="in">${ic('search')}<span class="ph">Name or food, e.g. pho, halal</span></div><div class="locb">${ic('pin')}</div></div>
+<div class="chips"><span class="chip">Open now</span><span class="chip">Restaurants</span><span class="chip">Take-out</span><span class="chip">Cafés</span></div>
+<div class="near">Near <b>M4M 1Z9</b> · 45 places · nearest first</div>
+<div class="seg"><span class="on">List</span><span>Map</span></div>
+${ecard('Yumei Sushi','Restaurant · Japanese, sushi','2116 Queen St E','0.3 km',[[16,21]],'Opens at 4 pm','closed','Passed inspection · Nov 26','pass')}
+${ecard('Maker Pizza','Restaurant · Pizza','181 Carlaw Ave','0.4 km',null,'','','Passed inspection · Feb 12','pass')}
+${tabs('eat')}`;
+S.eatPlace=()=>`${statusBar('6:30')}
+<div class="backbar"><span class="round">${ic('back')}</span><span class="sub" style="margin-left:auto;display:flex;gap:10px"><span class="round">${ic('bookmark')}</span></span></div>
+<div class="pad"><div class="eyebrow">Restaurant · Japanese</div><h1 style="margin-top:6px;margin-bottom:6px">Yumei Sushi</h1>
+<div class="muted small">2116 Queen St E · 0.3 km</div>
+${strip([[16,21]],18.5)}<div class="state ok">Open now · until 9 pm</div>
+<div class="quick"><div class="btn primary">${ic('phone')}Call</div><div class="btn line">${ic('nav')}Directions</div><div class="btn line">${ic('globe')}Website</div></div>
+<div class="sec"><div class="k">Busy times<span class="sample">Sample: needs a data source</span></div>
+<div class="small" style="color:var(--ink-3)">A little busy now · busiest around 7 pm</div>
+<div class="busy">${[0,0,0,0,0,0,0,0,0,0,20,34,44,52,30,0,0,0].map((h,i)=>`<i class="${h?'':'z'}${i===12?' nowb':''}" style="height:${h}px"></i>`).join('')}</div>
+<div class="bticks"><span>6 am</span><span>noon</span><span>6 pm</span><span>midnight</span></div></div>
+<div class="sec" style="padding-bottom:6px"><div class="k">Hours this week</div><div class="weekt">
+${[['Monday','4 pm – 9 pm'],['Tuesday','4 pm – 9 pm'],['Wednesday','4 pm – 9 pm'],['Thursday','4 pm – 9 pm']].map(([d,h],i)=>`<span class="${i===1?'td':''}">${d}</span><span class="${i===1?'td':''}">${h}</span>`).join('')}
+</div></div>
+<div class="sec"><div class="k">Food safety</div><span class="insp pass" style="margin-top:2px">${ic('shield')}Passed inspection · Nov 26, 2026</span>
+<div class="small muted" style="margin-top:6px">No infractions found. From DineSafe, City of Toronto.</div></div>
+</div>${tabs('eat')}`;
 S.safety=()=>`${S.home()}<div class="scrim"></div><div class="sheet"><div class="grab"></div>
 <div style="display:flex;gap:12px;align-items:center"><span class="ic" style="background:var(--red-wash);color:var(--red)">${ic('exit')}</span><h2 style="margin:0;font-size:20px">Leave quickly</h2></div>
 <p style="color:var(--ink-3);margin:12px 0">Tap <b>Leave quickly</b> at the top of any screen. The app closes at once and opens the weather instead.</p>

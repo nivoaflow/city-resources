@@ -59,12 +59,21 @@ midnight. Used on result cards, the place page, the night screen, saved places. 
 - **Emergency wait card**: name + address · waiting; wait as a large plum number "1 h 6 min" + "to see a
   doctor"; 20 hourly bars of the usual wait, the current hour marigold; "Usually about ... at this hour";
   "Updated <time> · from the hospital" (or the source).
-- **Tab bar**: three tabs only (Find help, Getting care, Saved), 24 px icons, marigold pip over the active one.
+- **Tab bar**: four tabs (Find help, Getting care, Eat, Saved), 24 px icons, marigold pip over the active one.
+  Eat is its own tab because places to eat are a list of places, not help (the website keeps them apart too).
+- **Place-to-eat card**: name, kind · cuisine, today strip + state (or "Hours not listed · call to check" in ink-4 with
+  no strip: an empty track would wrongly say "closed"), address and distance, inspection badge, Call + Directions + Save.
+- **Inspection badge**: pill with a shield icon. Pass on `--ok-wash`/`--ok`, Conditional pass on amber, Closed on red
+  (food safety is a safety matter). Text: "Passed inspection · Nov 26". Source line: "From DineSafe, City of Toronto".
+- **Hours this week**: two-column list Monday to Sunday, divided by line-soft; today in plum 800. Source under it.
+- **Busy times**: hourly bars 6 am to midnight in plum-wash, the current hour marigold, hours closed as a 3 px
+  track; ticks as on the strip; one line above ("A little busy now · busiest around 7 pm"). Not on the site until a
+  real source exists; the design marks it "Sample: needs a data source".
 - **Leave quickly**: red pill top right on every screen; its sheet explains it and holds the privacy switches.
 - **Crisis band**: one line, red on red-wash: Danger 911 · Suicide crisis 988 · Shelter beds 416-338-4766.
 
 ## Rules
 
-Lists first, map one tap away. Call is always the primary action. Plain words, no jargon ("How to get in",
+Lists first, map one tap away (List / Map segment). Long lists use numbered pages, not "Show more". Call is always the primary action. Plain words, no jargon ("How to get in",
 not "Intake process"). Say where a fact comes from and when it was checked. Phones first: 390 px design width;
 the website also designs for 1920 x 1080 first and stays fluid down to phones.
