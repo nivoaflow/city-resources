@@ -1,5 +1,9 @@
 # collected data and outputs stay local (some sources are not open-licensed)
-data/
+data/*
+# what organizations' own websites say, read by hand (public information): kept in git
+!data/site_checks/
+data/site_checks/*
+!data/site_checks/answers.jsonl
 dashboard.html
 # secrets
 .env

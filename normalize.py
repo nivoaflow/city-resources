@@ -1083,9 +1083,11 @@ def site_checks(df):
             continue
         a = fits[-1]
         df.at[i, "site_checked"] = f"{a['checked']}|{a.get('url') or a['website']}|{a.get('status')}"
-        if a.get("status") == "bad site":  # the address now shows something else (spam, a parked domain)
+        if a.get("status") in ("bad site", "wrong site"):  # spam or a parked domain; or another organization's site
             df.at[i, "website"] = None
-            df.at[i, "site_note"] = "Their old website now shows unrelated content, so we removed the link."
+            df.at[i, "site_note"] = ("Their old website now shows unrelated content, so we removed the link."
+                                     if a["status"] == "bad site" else
+                                     "The website on this listing belonged to another organization, so we removed it.")
             n["notes"] += 1
             continue
         if a.get("status") == "not toronto":  # the site shows the place is elsewhere ('Hamiota, Manitoba')
