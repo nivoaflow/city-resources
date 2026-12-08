@@ -426,6 +426,43 @@ def source_conflicts(group, kept):
     return json.dumps(out) if out else None
 
 
+# How to get help, from the City's and Toronto Public Library's own pages (checked 2026-12-08):
+# tpl.ca/help/your-library-card/identification, toronto.ca child care fee subsidy, toronto.ca rent-geared-to-income
+# housing, toronto.ca EarlyON Child and Family Centres.
+TPL_CARD = ("A library card is free if you live, work, go to school or own property in Toronto. Bring ID with your name and "
+            "address to any branch (a driver's licence or Ontario Photo ID card is enough on its own). Without a permanent "
+            "address, one ID with your name, or a letter from a shelter or agency, will do.")
+TPL_FEATURES = [("kidsstop", "a KidsStop early literacy centre"), ("leadingreading", "Leading to Reading for children"),
+                ("youthhub", "a Youth Hub"), ("teencouncil", "a teen council"), ("clc", "a computer learning centre"),
+                ("dih", "a Digital Innovation Hub"), ("adultliteracyprogram", "an adult literacy program"),
+                ("publicwashroom", "a public washroom")]
+CHILD_CARE_HOW = "Phone or visit the centre to see if it suits your family and to ask about its waitlist."
+CHILD_CARE_SUBSIDY = ("For help paying, apply for a City of Toronto child care fee subsidy online (toronto.ca/childcaresubsidy) "
+                      "or call 416-338-8888. There is a waitlist, so apply early. If you receive Ontario Works, ask your caseworker.")
+CHILD_CARE_AGES = [("igspace", "infant"), ("tgspace", "toddler"), ("pgspace", "preschool"), ("kgspace", "kindergarten"),
+                   ("sgspace", "school-age")]
+RGI_HOW = ("Apply for rent-geared-to-income housing online through MyAccesstoHousingTO. If you are eligible, you go on the "
+           "City's Centralized Waiting List; waits can be long. Help: Access to Housing Resource Centre, 176 Elm Street, "
+           "or call 416-338-8888.")
+EARLYON_WHO = "Parents and caregivers with children from birth to 6 years"
+
+
+def plural_list(items):
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+# organizations run by and for First Nations, Inuit and Métis people whose names do not say so
+INDIGENOUS_LED = re.compile(r"(?i)anishnawbe|na-me-res|nishnawbe|wigwamen|miziwe biik|council fire|enagb|anduhyaun|"
+                            r"gabriel dumont|tungasuvvingat|dodem kanonhsa|seventh generation midwives|thunder woman|"
+                            r"native (?:canadian|child|women|men|learning|earth)|aboriginal|indigenous|first nations|m[eé]tis|inuit|two-spirit")
+
+
+def tag_indigenous(df):
+    hit = df.name.fillna("").str.contains(INDIGENOUS_LED) & (df.need != "indigenous")
+    df.loc[hit, "also_needs"] = df.loc[hit, "also_needs"].fillna("").map(lambda a: a if "indigenous," in a else a + "indigenous,")
+    return int(hit.sum())
+
+
 def hours_rank(r):
     """how far a record's hours can be trusted: 3 recent published hours, 2 read off the organization's website by
     a person, 1 pattern-matched off a website or OpenStreetMap, 0 published hours more than two years old"""
@@ -1121,7 +1158,9 @@ def site_checks(df):
             df.at[i, "is_toronto"] = 0
             n["notes"] += 1
             continue
-        if a.get("status") in ("closed", "moved") or a.get("address_on_site"):
+        if a.get("site_note"):  # a note written by a person reviewing the site, shown as it is
+            df.at[i, "site_note"] = a["site_note"]
+        elif a.get("status") in ("closed", "moved") or a.get("address_on_site"):
             df.at[i, "site_note"] = (a.get("note") or "") + (f": {a['address_on_site']}" if a.get("address_on_site") else "")
             n["notes"] += 1
         if a.get("status") != "ok":
@@ -1132,7 +1171,9 @@ def site_checks(df):
             if not v:
                 continue
             col = f"{f}_source"
-            if not filled(df.at[i, f]) or (col in df.columns and auto(df.at[i, col])):
+            # hours from a list two or more years old give way to what the organization's own site says now
+            stale = f == "hours" and (df.at[i, "hours_source"] if "hours_source" in df.columns else None) in (None, "source")                 and filled(df.at[i, f]) and hours_rank(dict(hours_source=df.at[i, "hours_source"], last_updated=df.at[i, "last_updated"])) == 0
+            if not filled(df.at[i, f]) or (col in df.columns and auto(df.at[i, col])) or stale:
                 df.at[i, f] = v + (f" ({a['hours_note']})" if f == "hours" and a.get("hours_note") else "")
                 if col in df.columns:
                     df.at[i, col] = src
@@ -1209,9 +1250,40 @@ def build_services(con, src):
             add(source_id="tor_libraries", name=f"Toronto Public Library - {r.branchname}",
                 need="community_hub", address=r.address, city="Toronto", postal_code=r.postalcode,
                 latitude=num(r.lat), longitude=num(r.long), phone=r.telephone,
-                website=r.website, hours=r.hours, last_updated=src.get("tor_libraries"), is_toronto=1)
+                website=r.website, hours=r.hours, application=TPL_CARD, cost="Free",
+                description=("Toronto Public Library branch" + (": has " + plural_list(have) if (have := [t for k, t in TPL_FEATURES
+                             if str(getattr(r, k, "") or "").strip() in ("1", "Y", "Yes")]) else "") + "."),
+                last_updated=src.get("tor_libraries"), is_toronto=1)
 
     if has(con, "raw_tor_rec_locations"):
+        # what each location has (the City's facility inventory) and which drop-ins it runs (the City's weekly schedule)
+        REC_HAS = [("Indoor Pool", "an indoor pool"), ("Outdoor Pool", "an outdoor pool"), ("Gymnasium", "a gym"),
+                   ("Weight/Cardio Room", "a weight and cardio room"), ("Fitness/Dance Studio", "a fitness studio"),
+                   ("Indoor Rink", "an indoor rink"), ("Outdoor Rink", "an outdoor rink"), ("Kitchen", "a kitchen"),
+                   ("Community Garden", "a community garden"), ("Splash Pad", "a splash pad"), ("Playground", "a playground")]
+        REC_DROPIN = [("Swim", "swimming"), ("Skate", "skating"), ("FitnessTO", "fitness"), ("Sports", "sports"),
+                      ("EYS", "youth programs (13 to 24)"), ("Early Years", "early years"), ("Arts", "arts"),
+                      ("Hobbies and Interests", "hobbies and games")]
+        fac = {}
+        if has(con, "raw_tor_rec_facilities"):
+            for loc, kind in con.execute("select location_id, facility_type_display_name from raw_tor_rec_facilities"):
+                fac.setdefault(str(loc), set()).add(kind)
+        drop = {}
+        if has(con, "raw_tor_rec_dropin"):
+            for loc, sec in con.execute("select location_id, section from raw_tor_rec_dropin"):
+                for pre, lbl in REC_DROPIN:
+                    if str(sec or "").startswith(pre):
+                        drop.setdefault(str(loc), []).append(lbl) if lbl not in drop.get(str(loc), []) else None
+                        break
+
+        def rec_about(loc_id, label):
+            has_ = [t for k, t in REC_HAS if k in fac.get(str(loc_id), set())]
+            ins = drop.get(str(loc_id), [])
+            parts = [f"{label}" + (f" with {plural_list(has_)}" if has_ else "") + "."]
+            if ins:
+                parts.append(f"Drop-in programs this season: {', '.join(ins)}. See Programs for times.")
+            return " ".join(parts) if (has_ or ins) else None
+
         for r in q(con, "select * from raw_tor_rec_locations").itertuples():
             addr = " ".join(str(x) for x in [r.street_no, r.street_no_suffix, r.street_name, r.street_type, r.street_direction] if filled(x))
             kind = str(r.location_type or "").strip().lower()
@@ -1219,6 +1291,7 @@ def build_services(con, src):
                 continue  # parks and fields are places, not services people look up for help
             need, label = REC_KIND.get(kind, ("community_hub", "City recreation facility"))
             add(source_id="tor_rec_locations", name=r.location_name, program=label, need=need,
+                description=rec_about(r.location_id, label),
                 tags="City of Toronto recreation" + ("; School" if kind == "school" else ""),
                 address=addr, city="Toronto", postal_code=r.postal_code,
                 eligibility=f"Accessibility: {str(r.accessibility).lower()}" if filled(r.accessibility) else None,
@@ -1229,9 +1302,18 @@ def build_services(con, src):
         for r in q(con, "select * from raw_tor_child_care").itertuples():
             lat, lon = point(r.geometry)
             run = dt.datetime.strptime(r.run_date, "%d%b%y").date().isoformat()
+            ages = [(lbl, int(getattr(r, k) or 0)) for k, lbl in CHILD_CARE_AGES if str(getattr(r, k) or "0").isdigit() and int(getattr(r, k) or 0) > 0]
+            subsidy = str(r.subsidy).strip().upper() == "Y"
+            cwelcc = str(getattr(r, "cwelcc_flag", "") or "").strip().upper() == "Y"
             add(source_id="tor_child_care", name=r.loc_name, need="child_family", address=r.address,
                 city="Toronto", postal_code=r.pcode, latitude=lat, longitude=lon, phone=r.phone,
-                eligibility=f"Subsidy: {r.subsidy}; spaces: {r.totspace}", last_updated=run, is_toronto=1)
+                description=f"Licensed child care centre ({str(r.auspice).strip().lower()})" + (
+                    f" with {r.totspace} spaces: " + ", ".join(f"{n} {lbl}" for lbl, n in ages) if ages and str(r.totspace).isdigit() else "") + ".",
+                eligibility=("Children: " + plural_list([lbl for lbl, _ in ages])) if ages else None,
+                cost=" ".join(x for x in ["Part of the Canada-Wide Early Learning and Child Care (CWELCC) system." if cwelcc else "",
+                                           "Takes the City's child care fee subsidy." if subsidy else ""] if x) or None,
+                application=CHILD_CARE_HOW + (" " + CHILD_CARE_SUBSIDY if subsidy else ""),
+                last_updated=run, is_toronto=1)
 
     if has(con, "raw_on_settlement_agencies"):
         for r in q(con, "select * from raw_on_settlement_agencies").itertuples():
@@ -1374,8 +1456,11 @@ def build_services(con, src):
                 address=r.full_address, city="Toronto", latitude=num(r.lat), longitude=num(r.lng), phone=r.phone, website=r.website,
                 email=next((e for e in (r.email, r.contact_email) if filled(e)), None),
                 hours=hrs or None, languages=earlyon_languages(r.languages, r.french_language_program),
-                eligibility="; ".join(x for x in ["French program" if filled(r.french_language_program) else "",
-                                                   "Indigenous program" if filled(r.indigenous_program) else ""] if x) or None,
+                eligibility="; ".join(x for x in [EARLYON_WHO, "French program" if filled(r.french_language_program) else "",
+                                                   "Indigenous program" if filled(r.indigenous_program) else ""] if x),
+                cost="Free",
+                application="Drop in during drop-in hours" + ("; some programs need registration" if filled(r.registeredhours) else "") + ".",
+                extra_needs="indigenous" if filled(r.indigenous_program) else "",
                 last_updated=src.get("tor_earlyon"), is_toronto=1)
 
     if has(con, "raw_tor_subsidized_housing"):
@@ -1385,8 +1470,22 @@ def build_services(con, src):
                 need="housing_shelter", address=f"{r.building_street_number} {r.building_address}", city=r.building_city,
                 postal_code=r.building_postal_code, latitude=num(r.latitude), longitude=num(r.longitude), website=r.provider_website if filled(r.provider_website) else None,
                 eligibility="; ".join(x for x in [f"Units: {beds}" if beds else "", "Seniors building" if r.senior_building == "Yes" else "",
-                "Wheelchair-accessible units" if r.wheelchair_accessible_units == "Yes" else "", "Apply via Toronto's centralized waiting list"] if x),
+                "Wheelchair-accessible units" if r.wheelchair_accessible_units == "Yes" else ""] if x) or None,
+                application=RGI_HOW,
                 last_updated=src.get("tor_subsidized_housing"), is_toronto=1)
+
+    curated = Path(__file__).resolve().parent / "data" / "curated" / "places.jsonl"
+    if curated.exists():
+        for line in curated.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            c = json.loads(line)
+            add(source_id="curated_own_site", name=c["name"], need=c["need"], address=c.get("address"), city=c.get("city") or "Toronto",
+                postal_code=c.get("postal_code"), phone=c.get("phone"), email=c.get("email"), website=c.get("website"),
+                hours=c.get("hours"), description=" ".join(x for x in (c.get("description"), c.get("notes")) if x) or None,
+                eligibility=c.get("eligibility"), application=c.get("application"),
+                extra_needs=",".join(x for x in (c.get("extra") or "").split(",") if x),
+                last_updated=c.get("checked"), is_toronto=1)
 
     if has(con, "raw_tor_wifi"):
         for r in q(con, "select * from raw_tor_wifi where has_wifi='Y'").itertuples():
@@ -1727,6 +1826,7 @@ def build_services(con, src):
                 df.at[i, "latitude"], df.at[i, "longitude"], df.at[i, "geo_source"] = hit[0], hit[1], "OpenStreetMap (Nominatim)"
                 n_g += 1
         print(f"geocoded {n_g} more from OpenStreetMap")
+    print(f"Indigenous-led organizations tagged: {tag_indigenous(df)}")
     df = dedupe(df)
     print(f"duplicate records grouped: {int(df.is_duplicate.sum())}")
     df, filled_n = fill_contacts(df)

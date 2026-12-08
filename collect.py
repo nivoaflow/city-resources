@@ -1846,6 +1846,9 @@ SOURCES = [
      lambda: load_toronto("tor_rec_dropin", "registered-programs-and-drop-in-courses-offering", ["Drop-in"]), ""),
     ("tor_rec_locations", "City recreation: locations", "directory", "community_hub",
      lambda: load_toronto("tor_rec_locations", "registered-programs-and-drop-in-courses-offering", ["Locations"]), ""),
+    ("tor_rec_facilities", "City recreation: facilities at each location", "reference", "community_hub",
+     lambda: load_toronto("tor_rec_facilities", "registered-programs-and-drop-in-courses-offering", ["Facilities"]),
+     "Pools, gyms, arenas and rooms at each recreation location (used to describe the location)"),
     # food, legal, government, health, education
     ("food_dailybread", "Daily Bread food banks (Find a Food Bank map)", "directory", "food", load_dailybread, ""),
     ("food_feedontario", "Feed Ontario member food banks", "directory", "food", load_feedontario, ""),
@@ -1985,6 +1988,7 @@ PROVENANCE = {
     "tor_youth_employment": ("City divisions' youth hiring counts", "Collected for a 2026 staff report", "City staff", "Annually", "no", "https://open.toronto.ca/dataset/youth-employment-programs/"),
     "tor_rec_registered": ("City recreation registration system (ActiveNet)", "Programs scheduled by Parks & Recreation", "City staff", "Weekly", "no", "https://open.toronto.ca/dataset/registered-programs-and-drop-in-courses-offering/"),
     "tor_rec_dropin": ("City recreation registration system (ActiveNet)", "Programs scheduled by Parks & Recreation", "City staff", "Weekly", "no", "https://open.toronto.ca/dataset/registered-programs-and-drop-in-courses-offering/"),
+    "tor_rec_facilities": ("City recreation facility inventory", "Administrative", "City staff", "Weekly", "no", "https://open.toronto.ca/dataset/registered-programs-and-drop-in-courses-offering/"),
     "tor_rec_locations": ("City recreation facility records", "Administrative", "City staff", "Weekly", "no", "https://open.toronto.ca/dataset/registered-programs-and-drop-in-courses-offering/"),
     "tor_events": ("City of Toronto events calendar", "Event organizers submit listings; City publishes", "City moderation", "Real-time", "no", "https://open.toronto.ca/dataset/festivals-events/"),
     "tor_earlyon": ("City Children's Services (EarlyON service system manager)", "Agencies report programs and hours to the City", "City consultants", "Daily", "no", "https://open.toronto.ca/dataset/earlyon-child-and-family-centres/"),

@@ -178,6 +178,7 @@ SOURCE_LABEL = {"submitted": "the organization itself (sent through this site an
     "gov_service_canada": "Service Canada", "gov_serviceontario": "ServiceOntario", "mh_ywho": "Youth Wellness Hubs Ontario",
     "ind_tassc": "TASSC (Toronto Aboriginal Support Services Council)", "opp_triec": "TRIEC Mentoring Partnership",
     "mh_scs": "Health Canada", "dis_sa_offices": "the Government of Ontario",
+    "curated_own_site": "the organization's own website, checked by hand",
 }
 
 

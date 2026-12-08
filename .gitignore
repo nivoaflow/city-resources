@@ -12,3 +12,4 @@ __pycache__/
 *.pyc
 # working files for Figma imports
 figma_import/
+!data/curated/

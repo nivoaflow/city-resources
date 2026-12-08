@@ -733,7 +733,7 @@ function status(s){const n=torontoNow(),wk=s.week||{};if(s.kind==='always')retur
 function stateHTML(r){ // one line: open / closed / not published
   if(!r.hours)return'<span class="state none">Hours not published · call to ask</span>';
   if(r.schedule&&r.schedule.kind==='monthly')return'<span class="state shut">Some weeks only · see details</span>';
-  if(r.schedule&&r.schedule.kind==='stale')return`<span class="state none">Hours listed in ${r.schedule.year} · call to check</span>`;
+  if(r.schedule&&r.schedule.kind==='stale')return`<span class="state none">Hours not confirmed · call to check</span>`;
   if(!readable(r.schedule))return autoHours(r)?'<span class="state none">Hours unclear · see details</span>'
     :`<span class="state shut">${esc(clip(r.hours,70))}</span>`;
   const st=status(r.schedule);return`<span class="state ${st.open?'open':'shut'}"><span class="dot"></span>${st.open?'Open now':'Closed'}${st.text?' · '+esc(st.text):''}</span>`}
@@ -993,7 +993,7 @@ function servicePage(d){
   setSensitive(d.service.need==='housing_shelter'||SENSITIVE.test([d.service.name,d.service.program,d.service.tags,d.service.eligibility].join(' ')));
   const r=d.service, shelter=r.source_id==='tor_shelter_occupancy', old=r.record_current===0, addr=addrText(r), dir=dirURL(r);
   const s=r.schedule||{kind:'text'}, st=readable(s)?status(s):null;
-  const badge=!r.hours?'<span class="badge none">Hours not published · call to ask</span>':st?`<span class="badge ${st.open?'open':'shut'}"><span class="dot"></span>${st.open?'Open now':'Closed'}${st.text?' · '+esc(st.text):''}</span>`:s.kind==='monthly'?'<span class="badge shut">Some weeks only</span>':s.kind==='stale'?`<span class="badge none">Hours from ${s.year} · call to check</span>`:'';
+  const badge=!r.hours?'<span class="badge none">Hours not published · call to ask</span>':st?`<span class="badge ${st.open?'open':'shut'}"><span class="dot"></span>${st.open?'Open now':'Closed'}${st.text?' · '+esc(st.text):''}</span>`:s.kind==='monthly'?'<span class="badge shut">Some weeks only</span>':s.kind==='stale'?`<span class="badge none">Hours not confirmed · call to check</span>`:'';
   const facts=[/free|no cost/i.test(r.cost||'')||/\bfree\b/i.test(r.program||'')?'Free':(r.cost&&r.cost.length<40?esc(r.cost):''),/no referral/i.test((r.application||'')+(r.program||''))?'No referral needed':'',r.km!=null?r.km+' km away':''].filter(Boolean);
   const programs=d.here.map(x=>`<li><a href="#/service/${x.service_id}">${esc(x.label||x.name)} →</a></li>`).join('');
   const tags=[...new Set((r.tags||'').split(';').map(t=>t.trim()).filter(Boolean))];
@@ -1001,7 +1001,7 @@ function servicePage(d){
   const hrs=!r.hours?'<p class="muted">Not published. Please call to ask before you go.</p>'
     :readable(s)?hoursTable(s)+(s.note&&/\b[A-Z][\w\s'-]{1,30}:\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(s.note)&&(s.note.match(/[A-Z][\w\s'-]{1,30}:\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/g)||[]).length>1?'<p class="small">Times for all programs here, put together.</p>':'')
       +listedHTML(s.note)+(autoHours(r)?`<p class="small">${hoursFrom(r)} Please call to confirm.</p>`:'')
-    :s.kind==='stale'?(s.shape==='monthly'?`<p>${esc(tidyTimes(r.hours))}</p>`:hoursTable({kind:s.shape,week:s.week}))+`<p class="small">These hours were published in ${s.year} and may have changed. Please call before you go.</p>`+listedHTML(s.note)
+    :s.kind==='stale'?`<p><b>Hours not confirmed.</b> Please call before you go.</p><details class="more-text"><summary>Hours listed in ${s.year} (may be out of date)</summary>${s.shape==='monthly'?`<p>${esc(tidyTimes(r.hours))}</p>`:hoursTable({kind:s.shape,week:s.week})}</details>`
     :s.kind==='monthly'?`<p>${esc(tidyTimes(r.hours))}</p><p class="small">Not every week. Check the dates before you go${autoHours(r)?`. ${hoursFrom(r)} Please call to confirm`:''}.</p>`
     :autoHours(r)?`<p class="muted">Their website mentions times, but not clearly as opening hours. Please call to ask.</p>${listedHTML(r.hours)}`
     :`<p>${esc(r.hours)}</p>`;

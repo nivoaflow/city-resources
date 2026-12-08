@@ -176,12 +176,16 @@ def safe_collect(site: dict, robots: dict) -> dict:
 def queue_sites(limit: int, skip: set) -> list[dict]:
     con = sqlite3.connect(DB, timeout=60)
     rows = con.execute("""
-        select website, need, name, address, hours, application, eligibility, description, phone, service_id
+        select website, need, name, address, hours, application, eligibility, description, phone, service_id,
+               hours_source, coalesce(hours_updated, last_updated)
         from services where is_toronto=1 and coalesce(is_duplicate,0)=0 and website like 'http%'
           and coalesce(website_status,'') not in ('unreachable') and website_status not like 'website broken%'""").fetchall()
     by = {}
-    for w, need, name, addr, hrs, app, elig, desc, phone, sid in rows:
-        by.setdefault(w, []).append(dict(need=need, name=name, address=addr, has_hours=bool(hrs), has_how=bool(app),
+    for w, need, name, addr, hrs, app, elig, desc, phone, sid, hsrc, hdate in rows:
+        # hours from a list two or more years old count as missing: the site may say what they are now
+        year = re.search(r"(?:19|20)\d\d", str(hdate or ""))
+        old = bool(hrs) and (hsrc or "source") == "source" and year and int(year.group()) <= dt.date.today().year - 2
+        by.setdefault(w, []).append(dict(need=need, name=name, address=addr, has_hours=bool(hrs) and not old, has_how=bool(app),
                                          has_who=bool(elig), has_what=bool(desc), phone=phone, service_id=sid))
     sites = []
     for w, ls in by.items():
