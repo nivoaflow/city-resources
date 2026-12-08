@@ -1,0 +1,8 @@
+# the images need only the code they copy; the worker mounts the project folder instead
+data/
+.git/
+.env
+figma_import/
+outreach/
+**/__pycache__/
+*.log
