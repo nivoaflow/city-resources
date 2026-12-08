@@ -1125,6 +1125,10 @@ def match_charities(con, df):
     return df
 
 
+SITE_HOURS_UNREADABLE = re.compile(r"(?i)//(?:www\.)?(?:tpl\.ca|torontopubliclibrary\.ca)/")
+PART_WEEK = re.compile(r"(?i)\bnot (?:shown|listed|given|stated)\b")  # 'closed other days' is a whole week; 'not shown' is not
+
+
 def site_checks(df):
     """what organizations' own websites say, as read by a person (check_sites.py, data/site_checks/answers.jsonl).
     Fills empty fields, and replaces values pattern-matched from the same kind of page; never overwrites what a
@@ -1170,6 +1174,13 @@ def site_checks(df):
         for f in ("hours", "application", "eligibility", "description", "cost", "languages", "email"):
             v = a.get(f)
             if not v:
+                continue
+            # Toronto Public Library branch pages print a run of days followed by one time, so readers
+            # kept only the first day of each run; the library's own open data has the whole week
+            if f == "hours" and SITE_HOURS_UNREADABLE.search(a.get("url") or a["website"]):
+                continue
+            # part of a week ('other days not shown') would make the missing days look closed
+            if f == "hours" and PART_WEEK.search(v):
                 continue
             col = f"{f}_source"
             # hours from a list two or more years old give way to what the organization's own site says now
