@@ -1,0 +1,11 @@
+{"old": "https://www.tpl.ca.ca/danielghill/", "new": "https://www.tpl.ca/danielghill/", "why": "typo in the library's data (tpl.ca.ca); the corrected page loads", "checked": "2026-12-08"}
+{"old": "https://seascentre.org/01/contact.php", "new": "https://seascentre.org/", "why": "contact page gone; home page loads", "checked": "2026-12-08"}
+{"old": "http://gabrieldumont.org/services/", "new": "http://gabrieldumont.org/", "why": "services page down; home page loads", "checked": "2026-12-08"}
+{"old": "https://www.purpletreechildcare.com/copy-of-before-and-after", "new": "https://www.purpletreechildcare.com/", "why": "page gone (404); home page loads", "checked": "2026-12-08"}
+{"old": "https://211ontario.ca/service/69795256/", "new": null, "why": "a 211 page, not the food bank's own site; no site of its own found", "checked": "2026-12-08"}
+{"old": "https://211ontario.ca/service/71681325/emmanuel-life-management-center-chester-le-food-bank/", "new": "http://elmcgroup.org/", "why": "a 211 page; Emmanuel Life Management Center's own site (in its CRA charity record)", "checked": "2026-12-08"}
+{"old": "https://search.helpseeker.org/admin/spots/add", "new": "https://www.nlstoronto.org/", "why": "a directory's admin page; the clinic's own site names it at 163 Queen St E with 416-861-0677", "checked": "2026-12-08"}
+{"old": "https://docs.google.com/spreadsheets/d/1zzHFesgonMl-dn726i5N8qHHSxWT0eGNhro9efQZVaQ/edit#gid=426183000", "new": "https://workingforchange.ca/", "why": "a private spreadsheet; Working for Change's own site (in its CRA charity record, same address 1499 Queen St W)", "checked": "2026-12-08"}
+{"old": "https://jaystrucktraining.ca", "new": null, "why": "domain parked; the employment service's own site is suspended", "checked": "2026-12-08"}
+{"old": "http://parentresourcesdropin.ca/", "new": "https://prdropin.ca/", "why": "old domain gone; the centre's own site names it at 1117 Gerrard St E with 416-463-5399", "checked": "2026-12-08"}
+{"old": "https://westhillcommunitysupport.ca", "new": null, "name": "West Hill Community Food Bank", "why": "that site is West Hill Community Support Program's, whose food bank is at 4234 Lawrence Ave E on Tuesdays; this food bank (4175 Lawrence Ave E, Thursdays, in Daily Bread's list) is a different one", "checked": "2026-12-08"}

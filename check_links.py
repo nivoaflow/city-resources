@@ -3,8 +3,10 @@
 How a site is judged (two passes per run, at least --gap minutes apart):
   dead        hard failure on both passes: domain gone (DNS), connection refused, HTTP 404/410,
               or a parked / for-sale domain page.
-  unreachable soft failure (timeout, TLS error, 401/403/429, 5xx). Never archived on one run; becomes
+  unreachable soft failure (timeout, TLS error, 5xx). Never archived on one run; becomes
               'dead' after --soft-runs separate runs on different days.
+  blocked     the site refuses automated checks (401/403/429) but works in a browser: the link is kept
+              and shown, and it never becomes 'dead' (we do not try to get around a block).
   ok          page loads.
 
 What happens to a dead site:
@@ -59,7 +61,7 @@ def root_of(url: str) -> str:
 
 
 def check(url: str, timeout: int = 20) -> tuple[str, str, str]:
-    """Return (outcome, kind, detail): kind is 'ok', 'hard' or 'soft'."""
+    """Return (outcome, kind, detail): kind is 'ok', 'hard', 'soft' or 'blocked'."""
     try:
         req = urllib.request.Request(url, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -76,6 +78,8 @@ def check(url: str, timeout: int = 20) -> tuple[str, str, str]:
                 if k == "ok":
                     return f"page moved (http {e.code}; site live)", "moved", root
             return f"http {e.code}", "hard", ""
+        if e.code in (401, 403, 429):  # refuses automated requests; people get through
+            return f"http {e.code}", "blocked", ""
         return f"http {e.code}", "soft", ""
     except urllib.error.URLError as e:
         reason = e.reason
@@ -137,6 +141,8 @@ def check_opportunity_links(con, now, gap):
             status, d = "page moved", d or p1[u][2]
         elif k == "hard" and p1[u][1] == "hard":
             status = "dead"
+        elif "blocked" in (k, p1[u][1]):
+            status = "blocked"
         else:
             status = "unreachable"
         counts[status] = counts.get(status, 0) + 1
@@ -216,6 +222,8 @@ def main():
             status, soft_days = "page moved", set()
         elif k1 == "hard" and k2 == "hard":
             status = "dead"
+        elif "blocked" in (k1, k2):
+            status, soft_days = "blocked", set()
         else:
             soft_days.add(today)
             status = "dead" if len(soft_days) >= a.soft_runs else "unreachable"

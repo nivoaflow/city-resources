@@ -216,8 +216,11 @@ def fill_contacts(df):
     same first word of the name, or exactly the same name. Records where it came from in contact_source."""
     df = df.copy()
     df["contact_source"] = None
-    first = df["name"].fillna("").str.lower().str.extract(r"([a-z0-9]+)", expand=False).fillna("").str[:4]
-    same_place = df["street_key"].fillna("") + "|" + first
+    # the first word that names the organization: not a place or kind-of-place word ('West Hill Community Food Bank'
+    # and 'West Hill Apartments' at the same address are different organizations)
+    first = df["name"].map(lambda n: " ".join([w[:4] for w in ent_words(n) if w not in ENTITY_STOP and w[:4] not in PLACE
+                                                and len(w) > 2][:2]))
+    same_place = (df["street_key"].fillna("") + "|" + first).where(first != "")
     same_name = df["name"].fillna("").str.lower().str.replace(r"[^a-z0-9]+", " ", regex=True).str.strip()
     n = 0
     for field in ("phone", "website", "email"):
@@ -646,6 +649,23 @@ WEBSITE_DEPENDENT = {"navigi_on", "on_settlement_agencies", "on_es_providers_201
 def apply_suppressions(con, df):
     """Remove listings whose website is on the suppression list (website-dependent sources) or that were
     suppressed by hand; flag the rest. Archived rows go to `services_archived` with the reason."""
+    # broken links replaced by hand with the organization's own site, or removed (data/curated/link_fixes.jsonl)
+    fixes_path = ROOT / "data" / "curated" / "link_fixes.jsonl"
+    if fixes_path.exists():
+        rows = [json.loads(x) for x in fixes_path.read_text(encoding="utf-8").splitlines() if x.strip()]
+        n = 0
+        for x in rows:  # 'name' limits a fix to one listing when the same link is right for others
+            hit = df.website == x["old"]
+            if x.get("name"):
+                hit &= df.name == x["name"]
+            df.loc[hit, "website"] = x["new"]
+            n += int(hit.sum())
+        print(f"links fixed by hand: {n}")
+    # a 211 record page is not the organization's website, and this directory does not use 211 (Daily Bread's
+    # list links many food banks to one); the link is dropped, and the listing keeps everything else
+    rec211 = df.website.fillna("").str.contains(r"(?i)^https?://(?:[a-z0-9-]+\.)*(?:211[a-z]*|search211)\.ca/[^?#\s]+")
+    df.loc[rec211, "website"] = None
+    print(f"links to 211 record pages dropped: {int(rec211.sum())}")
     df["website_status"] = None
     if has(con, "link_status"):
         st = dict(con.execute("select website, status from link_status").fetchall())
