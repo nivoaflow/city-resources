@@ -66,4 +66,12 @@ working database and show on the site after the next rebuild and publish.
 ## Git
 
 The repository is the project folder. On Unraid:
-`git -C /mnt/user/appdata/city-resources-src -c safe.directory='*' status`
+```bash
+cd /mnt/user/appdata/city-resources-src
+git -c safe.directory='*' status
+git -c safe.directory='*' push origin main     # to github.com/nivoaflow/city-resources
+chown -R nobody:users .git                     # git runs as root here; the containers run as 99:100
+```
+Pushing uses a deploy key that can write to this one repository only:
+`/mnt/user/appdata/city-resources/git/id_ed25519` (outside both containers; GitHub's host key is pinned in
+`known_hosts` next to it), set in the repo's `core.sshCommand`. To revoke it: the repository's Settings, Deploy keys.
