@@ -2211,7 +2211,8 @@ def build_gap_claims(con, services, opps, cov, fresh):
 NOT_EATERY = re.compile(r"(?i)\b(?:shoppers drug mart|drug ?mart|pharma\w*|rexall|no frills|loblaws?|food basics|sobeys|freshco|"
                         r"walmart|dollarama|giant tiger|costco|real canadian|t ?& ?t supermarket|longo'?s|farm boy|whole foods|"
                         r"circle k|7-?eleven|mac'?s|petro-?canada|esso|ultramar|husky|variety|convenience|supermarket|"
-                        r"grocery|groceries|the beer store|lcbo|wine rack|smoke shop|tobacco|metro inc|metro store|nutrition)\b")
+                        r"grocery|groceries|the beer store|lcbo|wine rack|smoke shop|tobacco|metro inc|metro store|nutrition|"
+                        r"discount|dollar ?(?:store|tree|plus|max)|general store|hardware)\b")
 # cuisines a place's name or its OpenStreetMap cuisine tag points to ("Sushi Kaji" and cuisine=sushi are Japanese)
 CUISINES = [
     ("japanese", r"japan|sushi|ramen|izakaya|udon|soba|teriyaki|tonkatsu|katsu|yakitori|bento|omakase|donburi|onigiri|tempura|matcha"),

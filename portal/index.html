@@ -118,7 +118,7 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .mk.w1{background:#2F6B4F} .mk.w2{background:var(--amber)} .mk.w3{background:var(--red)} .mk.w0{background:var(--ink-5)}
 .cnote{font-size:14.5px;color:var(--ink-3);max-width:880px} .cnote h2{font-size:18px;color:var(--ink);margin:26px 0 6px}
 @media (max-width:1100px){.copts{grid-template-columns:1fr 1fr}.clay{grid-template-columns:1fr}.cmap{position:static;height:340px;order:-1}}
-@media (max-width:860px){.copts{grid-template-columns:1fr}.cbar{grid-template-columns:1fr 1fr}.cbar .field{grid-column:1/-1}.cmap{order:1}.ebar{grid-template-columns:1fr 1fr}
+@media (max-width:860px){.copts{grid-template-columns:1fr}.cbar{grid-template-columns:1fr 1fr}.cbar .field{grid-column:1/-1}.cmap{order:1}.cbar.ebar{grid-template-columns:minmax(0,1fr) auto;gap:10px 10px;padding:14px}.ebar .field{grid-column:auto}.ebar .field.wide{grid-column:1/-1}.ebar .btn{align-self:end;padding:0 14px}.ebar .chk{align-self:end}
   .er{grid-template-columns:1fr}.er .wait{text-align:left}.c911{font-size:15.5px}}
 @media (max-width:860px){.choose{grid-template-columns:1fr}.sform{padding:20px}.sform .grid{grid-template-columns:1fr}}
 .forms{margin:4px 0 6px;padding-left:20px} .forms li{padding:3px 0}
@@ -409,7 +409,8 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
 .pager{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0 4px}
 .pager .pg{min-width:40px;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);font:inherit;font-size:14.5px;font-weight:700;color:var(--ink-2);cursor:pointer}
 .pager .pg:hover:not([disabled]){border-color:var(--brand);color:var(--brand)} .pager .pg.on{background:var(--brand);border-color:var(--brand);color:#fff}
-.pager .pg[disabled]{opacity:.45;cursor:default} .pager .gap{color:var(--ink-4);padding:0 2px} .pager .pginfo{margin-left:auto;font-size:13.5px;color:var(--ink-4)}
+.pager .pg[disabled]{opacity:.45;cursor:default}
+@media (max-width:860px){.eat{grid-template-columns:1fr}.eat .eat-side{text-align:left}.eat .eat-side .insp{margin-top:8px}#eatLoc:not(.msg) .lbl{display:none} #eatLoc:not(.msg){width:44px;padding:0}.ebar .field{min-width:0}.ebar .field input,.ebar .field select{width:100%}.pager .pginfo{width:100%;margin-left:0}} .pager .gap{color:var(--ink-4);padding:0 2px} .pager .pginfo{margin-left:auto;font-size:13.5px;color:var(--ink-4)}
 .qsum{display:none} .safety .sh{display:none} .quick{display:none}
 
 /* ---- smaller screens ---- */
@@ -601,8 +602,8 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   <div class="simple-head"><h1>Places to eat</h1><p>Restaurants, cafés, take-outs and bars in Toronto, with their latest public health inspection. Looking for a free meal? See <a href="#/search?topic=food.meals">free meals</a> and <a href="#/search?topic=food.banks">food banks</a>.</p></div>
   <form class="cbar ebar" id="eatForm">
     <label class="field">Near<input type="text" name="near" placeholder="Postal code or street address" autocomplete="postal-code"></label>
-    <button class="btn btn-line" type="button" id="eatLoc">Use my location</button>
-    <label class="field">Name or cuisine<input type="text" name="q" placeholder="e.g. pho, pizza, halal"></label>
+    <button class="btn btn-line" type="button" id="eatLoc" aria-label="Use my location"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span class="lbl">Use my location</span></button>
+    <label class="field wide">Name or cuisine<input type="text" name="q" placeholder="e.g. pho, pizza, halal"></label>
     <label class="field">Kind<select name="kind"><option value="">All</option><option value="sit">Restaurants and bars</option><option value="take">Take-out and food shops</option><option value="cafe">Cafés and ice cream</option></select></label>
     <label class="chk"><input type="checkbox" name="open" value="1"> Open now</label>
   </form>
@@ -798,6 +799,7 @@ function route(){const {path,q}=parse();const page=['home','start','search','ser
   setSensitive(page==='safety'||(page==='search'&&(/^(safety|housing\.(shelters|dropins)|mental\.crisis|legal\.family)/.test(q.topic||'')||q.who==='lgbtq'||SENSITIVE.test(q.q||''))));
   $$('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+page));
   $$('nav.main a').forEach(a=>a.classList.toggle('on',a.dataset.r===(['search','service','start'].includes(page)?'home':page)));
+  {const on=$('nav.main a.on'),nav=$('nav.main');if(on&&nav&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=on.offsetLeft-(nav.clientWidth-on.offsetWidth)/2}
   window.scrollTo(0,0);
   if(page==='home')home(); if(page==='start')startPage(); if(page==='search')runSearch(q); if(page==='service')loadService(q.id);
   if(page==='care')loadCare(q); if(page==='eat')loadEat(q);
@@ -854,10 +856,11 @@ function bindSentence(f,q){
     if(/^my location$/i.test(near)&&coords){n.lat=coords[0];n.lon=coords[1]}else if(near&&!/^my location$/i.test(near))n.near=near;
     const cur=parse();if(cur.path==='search'){['who','open','hours','free','area'].forEach(k=>{if(cur.q[k])n[k]=cur.q[k]})}
     go('search',n)}}
-function locate(btn,done){if(!navigator.geolocation){btn.textContent='Location not available';return}
-  const old=btn.textContent;btn.textContent='Finding you…';
-  navigator.geolocation.getCurrentPosition(p=>{coords=[p.coords.latitude.toFixed(4),p.coords.longitude.toFixed(4)];btn.textContent=old;done&&done()},
-    ()=>{btn.textContent='Location blocked: type a postal code'},{timeout:9000})}
+function locate(btn,done){const t=btn.querySelector('.lbl')||btn,say=m=>{t.textContent=m;btn.classList.add('msg')};
+  if(!navigator.geolocation){say('Location not available');return}
+  const old=t.textContent;say('Finding you…');
+  navigator.geolocation.getCurrentPosition(p=>{coords=[p.coords.latitude.toFixed(4),p.coords.longitude.toFixed(4)];t.textContent=old;btn.classList.remove('msg');done&&done()},
+    ()=>{say('Location blocked: type a postal code')},{timeout:9000})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-locate]');if(!b)return;
   locate(b,()=>{$$('[name=near]').forEach(i=>{i.value='my location';i.style.width='13ch'});const s=$('#q3');if(s)s.value='my location'})});
 
