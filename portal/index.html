@@ -81,7 +81,8 @@ header.top .namefind input#nf{width:100%;height:44px;border-radius:999px;border:
 .sform .errs{background:var(--red-wash);color:var(--red);border-radius:12px;padding:12px 16px;margin-bottom:16px}
 .sform .errs li{margin:2px 0 2px 18px} .done-box{background:var(--ok-wash);border-radius:16px;padding:22px 26px;max-width:900px}
 .org-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;background:var(--brand-wash);border-radius:14px;padding:14px 20px;margin:0 0 18px}
-.org-cta p{margin:0;color:var(--ink-2)}
+.org-cta p{margin:0;color:var(--ink-2)} .org-cta.at-end{display:none;margin:22px 0 0}
+.jfwrap>summary{display:none}
 @media (max-width:1100px){.choose{grid-template-columns:1fr 1fr}}
 @media (max-width:860px){.choose{grid-template-columns:1fr}.sform{padding:20px}.sform .grid{grid-template-columns:1fr}}
 .forms{margin:4px 0 6px;padding-left:20px} .forms li{padding:3px 0}
@@ -378,6 +379,23 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   .card .progs{margin-top:6px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .card .note{margin-top:6px;font-size:13.5px}
   .card .acts{flex-wrap:nowrap;gap:8px;margin-top:12px;padding:10px 0 12px}
+  .simple-head{padding:20px 0 4px} .simple-head p{display:none} .simple-head h1{font-size:28px;margin-bottom:12px}
+  .org-cta{display:none} .org-cta.at-end{display:flex;font-size:15px}
+  .searchbox.jobsbox{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:14px} .jobsbox .field:first-child{grid-column:1/-1}
+  .layout{gap:12px;padding-top:12px} .jfwrap>summary{display:flex;justify-content:center;height:44px;padding:0 16px;align-items:center}
+  .jfwrap[open]>summary{margin-bottom:14px}
+  .job{padding:14px 16px;gap:4px} .job h3{font-size:17px} .job .who{font-size:14.5px}
+  .job .pay{margin-top:6px;font-size:16px} .tags{margin-top:6px}
+  .facts{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:8px;padding-top:8px;font-size:14px;color:var(--ink-3)}
+  .facts div,.facts dd{display:inline;margin:0} .facts div+div::before{content:" · ";color:var(--ink-5)}
+  .facts dt{display:inline;text-transform:none;letter-spacing:0;font-size:inherit;font-weight:600;color:var(--ink-3)} .facts dt::after{content:": "}
+  .job .side{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;margin-top:8px;text-align:left}
+  .job .side .when{grid-area:1/1;font-size:13.5px} .job .side .src{grid-area:2/1} .job .side .btn{grid-area:1/2/3/3}
+  .kinds{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--gut)) 14px;padding:0 var(--gut)} .kinds::-webkit-scrollbar{display:none}
+  .kinds button{flex:none;min-height:40px}
+  .bar{gap:8px} .bar .btn{padding-left:16px;padding-right:16px}
+  .prow{gap:2px;padding:12px 16px} .prow>div:empty{display:none} .prow .t{font-size:16px;padding:0}
+  .prow .s,.prow .w,.prow .d{font-size:14px}
   .card .acts .lbl,.card .acts .web{display:none}
   .card .acts a.ic{width:44px;height:40px;justify-content:center;border:1px solid var(--line);border-radius:10px;flex:none}
   .card .acts a.call{min-height:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -494,11 +512,12 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
     <button class="btn btn-green" type="submit">Search jobs</button>
   </form>
   <div class="layout">
-    <aside class="panelled" aria-label="Job filters" id="jobFilters"></aside>
+    <aside class="panelled" aria-label="Job filters"><details class="jfwrap" id="jobFiltWrap" open><summary class="btn btn-line">Filters</summary><div id="jobFilters"></div></details></aside>
     <div>
       <div class="summary"><span id="jobSummary"></span><span id="jobClear"></span></div>
       <div class="list" id="jobList"></div>
       <button class="btn btn-line loadmore" id="jobMore" hidden>Show more jobs</button>
+      <div class="org-cta at-end"><p><b>Hiring in Toronto?</b> Post your job here for free. We check every posting before it appears.</p><a class="btn btn-line btn-sm" href="#/submit?kind=job">Post a job</a></div>
       <p class="credit">Jobs from Job Bank (Government of Canada), employers' own career sites, the City of Toronto, <a href="https://www.adzuna.ca" target="_blank" rel="noopener">Jobs by Adzuna</a>, Jooble and freehire. Always apply on the employer's or job site's page.</p>
     </div>
   </div>
@@ -512,6 +531,7 @@ footer a{color:#fff;text-decoration:none;margin-right:22px} footer a:hover{text-
   <div class="summary"><span id="progSummary"></span></div>
   <div class="rows" id="progRows"></div>
   <button class="btn btn-line loadmore" id="progMore" hidden>Show more</button>
+  <div class="org-cta at-end"><p><b>Run a program or need volunteers?</b> List a program or post a volunteer role for free.</p><span><a class="btn btn-line btn-sm" href="#/submit?kind=program">List a program</a> <a class="btn btn-line btn-sm" href="#/submit?kind=volunteer">Post a volunteer role</a></span></div>
 </div></div>
 
 <div class="page" id="p-safety"><div class="wrap"><div class="simple-head"><h1>Browsing safely</h1>
@@ -1079,6 +1099,9 @@ function loadJobs(q,more){jstate=q;joff=more?joff+30:0;
       html+=`<div class="fgroup"><h3>${label}</h3>${opts.map(o=>`<label class="opt"><span><input type="checkbox" data-k="${k}" value="${esc(o.v)}" ${sel(k).includes(o.v)?'checked':''}>${esc(k==='province'?(PROV[o.v]||o.v):o.v)}</span><span class="c">${fmt(o.n)}</span></label>`).join('')}</div>`}
     html+=`<div class="fgroup"><h3>Posted</h3>${[['','Any time'],['3','Last 3 days'],['7','Last 7 days'],['30','Last 30 days']].map(([v,l])=>`<label class="opt"><span><input type="radio" name="days" value="${v}" ${(q.days||'')===v?'checked':''}>${l}</span></label>`).join('')}</div>`;
     if(!more){$('#jobFilters').innerHTML=html;
+      const nOn=Object.keys(q).filter(k=>!['q','city'].includes(k)).length;
+      $('#jobFiltWrap>summary').textContent=nOn?`Filters (${nOn})`:'Filters';
+      if(innerWidth<860&&!jobFiltTouched)$('#jobFiltWrap').open=false;
       $$('#jobFilters input[type=checkbox]').forEach(i=>i.onchange=()=>setJob(i.dataset.k,i.value,i.checked));
       $('#jPay').onchange=e=>{const n={...jstate};if(e.target.checked)n.pay='1';else delete n.pay;go('jobs',n)};
       $$('#jobFilters input[name=jsort]').forEach(i=>i.onchange=()=>{const n={...jstate};if(i.value)n.sort=i.value;else delete n.sort;if(i.value==='pay')n.pay='1';go('jobs',n)});
@@ -1099,6 +1122,7 @@ function loadJobs(q,more){jstate=q;joff=more?joff+30:0;
     $('#jobMore').hidden=joff+30>=d.total;
   }).catch(()=>{$('#jobSummary').textContent='';$('#jobList').innerHTML='<div class="empty">Something went wrong. Please try again.</div>'})}
 
+let jobFiltTouched=false;$('#jobFiltWrap>summary').addEventListener('click',()=>{jobFiltTouched=true});
 let poff=0,pq='',pkind='';
 const KINDS={'recreation drop-in':'Drop-in recreation','recreation course':'Recreation course','library program':'Library program',
   'city event':'City event','college program':'College program','mentoring program':'Mentoring',

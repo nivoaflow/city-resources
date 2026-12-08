@@ -820,6 +820,19 @@ LANGS = ["Arabic", "Farsi", "Persian", "Dari", "Pashto", "Urdu", "Hindi", "Punja
          "Kannada", "Marathi", "Haitian Creole", "Twi", "Yoruba", "Igbo", "Hausa", "Lingala", "Kinyarwanda", "Ojibwe",
          "Anishinaabemowin", "Cree", "Oji-Cree", "Mohawk", "Inuktitut", "ASL", "American Sign Language", "LSQ"]
 LANG_RX = re.compile(r"\b(" + "|".join(re.escape(x) for x in sorted(LANGS, key=len, reverse=True)) + r")\b")
+def earlyon_languages(v, french_program=None):
+    """the City's EarlyON language list ('Chinese - Other; Hindi; Tamil'), as a languages field. The list names the
+    languages offered besides the program's own, so English (or French, for French programs) comes first."""
+    if not filled(v) and not filled(french_program):
+        return None
+    out = ["French" if filled(french_program) else "English"]
+    for x in re.split(r"\s*;\s*", str(v or "")):
+        x = re.sub(r"\s*-\s*other$", "", x.strip(), flags=re.I)
+        if x and not re.search(r"(?i)program", x) and x.lower() not in (y.lower() for y in out):
+            out.append(x)
+    return ", ".join(out)
+
+
 LANG_CONTEXT = re.compile(r"(?i)(?:languages?|speak|spoken|available in|offered in|provided in|services? in|support in|"
                           r"counsell?ing in|staff (?:who )?speak|interpret\w*|multilingual|in your language)[^.;]{0,160}")
 LANG_SPEAKING = re.compile(r"\b(" + "|".join(re.escape(x) for x in LANGS) + r")[- ]speaking\b")
@@ -1277,8 +1290,9 @@ def build_services(con, src):
             add(source_id="tor_earlyon", name=r.program_name, program=f"EarlyON ({r.agency})", need="child_family",
                 address=r.full_address, city="Toronto", latitude=num(r.lat), longitude=num(r.lng), phone=r.phone, website=r.website,
                 email=next((e for e in (r.email, r.contact_email) if filled(e)), None),
-                hours=hrs or None, eligibility="; ".join(x for x in [f"Languages: {r.languages}" if filled(r.languages) else "",
-                "French program" if filled(r.french_language_program) else "", "Indigenous program" if filled(r.indigenous_program) else ""] if x) or None,
+                hours=hrs or None, languages=earlyon_languages(r.languages, r.french_language_program),
+                eligibility="; ".join(x for x in ["French program" if filled(r.french_language_program) else "",
+                                                   "Indigenous program" if filled(r.indigenous_program) else ""] if x) or None,
                 last_updated=src.get("tor_earlyon"), is_toronto=1)
 
     if has(con, "raw_tor_subsidized_housing"):
