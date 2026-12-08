@@ -15,13 +15,16 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import email.utils
 import html
 import io
+import itertools
 import json
 import os
 import re
 import sqlite3
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -263,6 +266,10 @@ def is_xlsx(r):
 
 CANADA_LOC = re.compile(r"toronto|ontario|canada|mississauga|markham|vaughan|"
                         r"brampton|scarborough|north york|etobicoke|richmond hill|oakville", re.I)
+# standing "send us your CV" posts, not openings
+NOT_A_JOB = re.compile(r"(?i)talent (?:pool|community|network)|general (?:application|interest)|(?:don'?t|can'?t|didn'?t) "
+                       r"see (?:a|the|your) (?:role|job|position)|spontaneous application|open application|future opportunit")
+ONTARIO_CA = re.compile(r"\bontario,\s*(?:ca\b|calif\w*)", re.I)  # the city of Ontario, California
 
 
 RECRUITEE_WORDS = {"fulltime": "Full-time", "parttime": "Part-time", "contract": "Contract", "temporary": "Temporary",
@@ -327,6 +334,13 @@ def _ats_detail(platform: str, token: str, job_id) -> dict:
                 return got
             secs = ((j.get("jobAd") or {}).get("sections") or {})
             return _text_pay(*[(s or {}).get("text") for s in secs.values()])
+        if platform == "bamboohr":
+            j = (json.loads(http_bytes(f"https://{token}.bamboohr.com/careers/{job_id}/detail", 60)).get("result") or {}) \
+                .get("jobOpening") or {}
+            got = _text_pay("Salary " + str(j.get("compensation") or "")) if j.get("compensation") else {}
+            got = got or _text_pay(html.unescape(re.sub(r"<[^>]+>", " ", j.get("description") or "")))
+            return {**got, "posted": j.get("datePosted"),
+                    "experience": _words(j.get("minimumExperience")) if j.get("minimumExperience") else None}
     except Exception:
         return {}
     return {}
@@ -343,6 +357,34 @@ def _ats_jobs(platform: str, token: str, api_url: str) -> list[dict]:
             out.append((p.findtext("name"), "; ".join(o for o in offices if o), None, p.findtext("createdAt"), None,
                         {"job_type": _words(p.findtext("schedule"))}))
         data = {}
+    elif platform == "teamtailor":
+        root = ET.fromstring(http_bytes(api_url, 60))
+        ns = "{https://teamtailor.com/locations}"
+        for it in root.iter("item"):
+            locs = it.find(f"{ns}locations")
+            loc = "; ".join(", ".join(x.strip() for x in l.itertext() if x.strip()) for l in (locs if locs is not None else []))
+            try:
+                posted = email.utils.parsedate_to_datetime(it.findtext("pubDate")).date().isoformat()
+            except Exception:
+                posted = None
+            rs = (it.findtext("remoteStatus") or "").lower()
+            out.append((it.findtext("title"), loc, it.findtext("link"), posted,
+                        "remote" if rs == "fully" else "hybrid" if rs == "hybrid" else None,
+                        _text_pay(html.unescape(re.sub(r"<[^>]+>", " ", it.findtext("description") or "")))))
+        data = {}
+    elif platform in ("rippling", "manatal"):
+        data, url, n = {"items": []}, api_url, 0
+        while url and n < 10:
+            page = json.loads(http_bytes(url, 60))
+            n += 1
+            if platform == "rippling":
+                data["items"] += page.get("items") or []
+                url = f"{api_url}&page={n}" if n < int(page.get("totalPages") or 1) else None
+            else:
+                data["items"] += page.get("results") or []
+                url = page.get("next")
+            if url:
+                time.sleep(0.3)
     elif platform == "smartrecruiters":
         data, offset = {"content": []}, 0
         while True:
@@ -416,14 +458,62 @@ def _ats_jobs(platform: str, token: str, api_url: str) -> list[dict]:
                         j.get("published_at") or j.get("created_at"), "remote" if j.get("remote") else None,
                         {"job_type": _words(j.get("employment_type_code")), "experience": _words(j.get("experience_code")),
                          "education": _words(j.get("education_code")), **got}))
+    elif platform == "bamboohr":
+        for j in data.get("result") or []:
+            a, l = j.get("atsLocation") or {}, j.get("location") or {}
+            loc = ", ".join(x for x in [a.get("city") or l.get("city"), a.get("province") or a.get("state") or l.get("state"),
+                                        a.get("country")] if x)
+            out.append((j.get("jobOpeningName"), loc, f"https://{token}.bamboohr.com/careers/{j.get('id')}", None,
+                        "remote" if j.get("isRemote") or str(j.get("locationType")) == "1" else
+                        "hybrid" if str(j.get("locationType")) == "2" else None,
+                        {"job_type": j.get("employmentStatusLabel") or None, "_detail": j.get("id")}))
+    elif platform == "breezy":
+        for j in data if isinstance(data, list) else []:
+            locs = j.get("locations") or [j.get("location") or {}]
+            loc = "; ".join(", ".join(x for x in [l.get("city"), (l.get("state") or {}).get("name"),
+                                                  (l.get("country") or {}).get("name")] if x) or l.get("name") or ""
+                            for l in locs)
+            remote = any(l.get("is_remote") for l in locs)
+            out.append((j.get("name"), loc, j.get("url"), j.get("published_date"), "remote" if remote else None,
+                        {"job_type": (j.get("type") or {}).get("name"), **_text_pay("Salary " + str(j.get("salary") or ""))}))
+    elif platform == "pinpointhq":
+        for j in data.get("data") or []:
+            l = j.get("location") or {}
+            loc = ", ".join(x for x in [l.get("city"), l.get("province")] if x) or l.get("name") or ""
+            got = _pay(j.get("compensation_minimum"), j.get("compensation_maximum"), j.get("compensation_frequency"),
+                       j.get("compensation_currency")) if j.get("compensation_visible") else {}
+            out.append((j.get("title"), loc, j.get("url"), None, j.get("workplace_type"),
+                        {"job_type": j.get("employment_type_text"), **got}))
+    elif platform == "rippling":
+        for j in data.get("items") or []:
+            locs = j.get("locations") or []
+            loc = "; ".join(", ".join(x for x in [l.get("city"), l.get("state"), l.get("country")] if x) or l.get("name") or ""
+                            for l in locs)
+            kinds = {str(l.get("workplaceType") or "").lower() for l in locs}
+            out.append((re.split(r"\s+\|\s+", j.get("name") or "")[0], loc, j.get("url"), None,
+                        "remote" if kinds == {"remote"} else "hybrid" if "hybrid" in kinds else None, {}))
+    elif platform == "manatal":
+        for j in data.get("items") or []:
+            loc = j.get("location_display") or ", ".join(x for x in [j.get("city"), j.get("state"), j.get("country")] if x)
+            got = _pay(j.get("salary_min"), j.get("salary_max"), j.get("pay_rate") or j.get("salary_period"),
+                       j.get("currency")) if j.get("is_salary_visible") else {}
+            out.append((j.get("position_name"), loc, f"https://www.careers-page.com/{token}/job/{j.get('hash')}",
+                        j.get("created_at") or j.get("updated_at"), "remote" if j.get("is_remote") else None,
+                        {"job_type": _words(j.get("contract_details")),
+                         **(got or _text_pay(html.unescape(re.sub(r"<[^>]+>", " ", j.get("description") or ""))))}))
     rows = []
     for title, loc, url, posted, mode, extra in out:
-        if loc and (CANADA_LOC.search(str(loc)) or re.search(r"\bON\b", str(loc))):
+        title = re.sub(r"\s+", " ", str(title or "")).strip()
+        if not title or NOT_A_JOB.search(title):
+            continue
+        place = ONTARIO_CA.sub("", str(loc or ""))
+        if place and (CANADA_LOC.search(place) or re.search(r"\bON\b", place)):
             extra = dict(extra)
             jid = extra.pop("_detail", None)
-            if jid and not extra.get("pay_min") and not extra.get("pay_max"):
+            if jid and (platform == "bamboohr" or (not extra.get("pay_min") and not extra.get("pay_max"))):
                 time.sleep(0.15)
                 extra.update(_ats_detail(platform, token, jid))
+            posted = extra.pop("posted", None) or posted
             rows.append(dict(platform=platform, company_token=token, title=title, location=loc,
                              url=url, posted=str(posted)[:10] if posted else None, work_mode=mode,
                              is_toronto=int(bool(re.search(r"toronto", str(loc), re.I))),
@@ -437,8 +527,9 @@ def _ats_company(platform: str, token: str):
     """the employer's own name for a job board ('sodexocanadaltd' -> 'Sodexo Canada'), from the board itself"""
     def page_title(url):
         t = http_bytes(url, 60).decode("utf-8", "replace")
-        m = re.search(r"<title[^>]*>(.*?)</title>", t, re.S | re.I)
-        return html.unescape(re.sub(r"\s+", " ", m.group(1))).strip() if m else None
+        m = re.search(r'<meta property="og:site_name" content="([^"]+)"', t) if platform == "bamboohr" else \
+            re.search(r"<title[^>]*>(.*?)</title>", t, re.S | re.I)
+        return html.unescape(re.sub(r"\s+", " ", m.group(1))).strip(" -|") if m else None
     try:
         if platform == "greenhouse":
             return json.loads(http_bytes(f"https://boards-api.greenhouse.io/v1/boards/{token}", 60)).get("name")
@@ -450,13 +541,23 @@ def _ats_company(platform: str, token: str):
         if platform == "smartrecruiters":
             c = json.loads(http_bytes(f"https://api.smartrecruiters.com/v1/companies/{token}/postings?limit=1", 60))
             return ((c.get("content") or [{}])[0].get("company") or {}).get("name")
-        if platform in ("lever", "ashby"):
-            t = page_title(f"https://jobs.lever.co/{token}" if platform == "lever" else f"https://jobs.ashbyhq.com/{token}")
+        if platform == "breezy":
+            jobs = json.loads(http_bytes(_ats_api_url(platform, token), 60))
+            return ((jobs[0] if jobs else {}).get("company") or {}).get("name")
+        if platform == "teamtailor":
+            return (ET.fromstring(http_bytes(_ats_api_url(platform, token), 60)).findtext("channel/title") or "").strip() or None
+        if platform in ("lever", "ashby", "bamboohr", "pinpointhq", "rippling", "manatal"):
+            t = page_title({"lever": f"https://jobs.lever.co/{token}", "ashby": f"https://jobs.ashbyhq.com/{token}",
+                            "bamboohr": f"https://{token}.bamboohr.com/careers", "pinpointhq": f"https://{token}.pinpointhq.com",
+                            "rippling": f"https://ats.rippling.com/{token}/jobs",
+                            "manatal": f"https://www.careers-page.com/{token}"}[platform])
             if not t:
                 return None
             t = re.split(r"\s+[|–—]\s+|\s+-\s+", t)[0]  # "EQ Bank | Canada's Challenger Bank" -> "EQ Bank"
             t = re.sub(r"(?i)^(?:jobs|careers|current openings)\s+(?:at|@)\s+|\s+(?:jobs|careers|job board)$", "", t).strip()
-            return None if t.lower() in ("jobs", "careers", "lever", "ashby", "") else t
+            t = re.sub(r"(?i)\s+(?:careers?|jobs|career page|job openings)$", "", t).strip()
+            return None if t.lower() in ("jobs", "careers", "lever", "ashby", "bamboohr", "pinpoint", "rippling", "manatal",
+                                         "careers page", "") else t
     except Exception:
         return None
     return None
@@ -464,7 +565,7 @@ def _ats_company(platform: str, token: str):
 
 def fill_ats_names(boards) -> int:
     """look up the names of boards not looked up before; kept in ats_company_names so later runs skip them"""
-    with sqlite3.connect(DB) as c:
+    with sqlite3.connect(DB, timeout=120) as c:
         c.execute("create table if not exists ats_company_names(platform TEXT, token TEXT, name TEXT, fetched_at TEXT, "
                   "primary key(platform, token))")
         done = {(p, t) for p, t in c.execute("select platform, token from ats_company_names")}
@@ -476,7 +577,7 @@ def fill_ats_names(boards) -> int:
 
     with ThreadPoolExecutor(max_workers=4) as ex:
         found = list(ex.map(work, todo))
-    with sqlite3.connect(DB) as c:
+    with sqlite3.connect(DB, timeout=120) as c:
         c.executemany("insert or replace into ats_company_names values(?,?,?,?)",
                       [(p, t, n, NOW) for (p, t), n in found])
     return sum(1 for _, n in found if n)
@@ -487,39 +588,62 @@ def load_ats_boards():
 
     Default: the 700 largest boards listed in gilmetdinov/ats-job-boards (MIT), all 7 platforms.
     --ats-full: also every board marked live in datascry/openroles' tenant lists
-    (data CC BY-SA 4.0; used only to discover board tokens) for the single-request platforms."""
+    (data CC BY-SA 4.0; used only to discover board tokens), on every platform we can read.
+    --ats-known: only the boards that had Canadian roles last time. --ats-add bamboohr,breezy: those, plus every
+    live board on the named platforms. Requests to one platform are spaced out, and a platform that answers
+    'too many requests' three times running is left alone for the rest of the run."""
     lst = "https://raw.githubusercontent.com/gilmetdinov/ats-job-boards/main/data/all.csv"
     b = http_bytes(lst)
     save_raw("ats_boards", "all.csv", b)
     seed = read_csv_bytes(b)
     boards = {(r.platform.lower(), r.token) for r in seed.itertuples()}
     note = f"{len(boards)} seed boards (gilmetdinov/ats-job-boards)"
-    if ARGS.ats_full:
+    if ARGS.ats_known or ARGS.ats_add:  # only the boards that had Canadian roles last time
+        with sqlite3.connect(DB) as c:
+            known = {(p, t) for p, t in c.execute("select distinct platform, company_token from raw_ats_boards")} \
+                if c.execute("select 1 from sqlite_master where name='raw_ats_boards'").fetchone() else set()
+        if known:
+            boards = known
+            note = f"{len(known)} boards that had Canadian roles in the last crawl"
+    add = ["greenhouse", "lever", "ashby", "recruitee", "workable", "smartrecruiters"] + ATS_MORE if ARGS.ats_full else \
+        [x.strip().lower() for x in (ARGS.ats_add or "").split(",") if x.strip()]
+    if add:
         extra = 0
-        for plat in ["greenhouse", "lever", "ashby", "recruitee", "workable", "smartrecruiters"]:
+        for plat in add:
             t = http_bytes(f"https://raw.githubusercontent.com/datascry/openroles/main/data/tenants/{plat}.json")
             save_raw("ats_boards", f"openroles_tenants_{plat}.json", t)
             for x in json.loads(t):
                 if x.get("status") == "live" and (plat, x["slug"]) not in boards:
                     boards.add((plat, x["slug"]))
                     extra += 1
-        note += f" + {extra} live boards from openroles tenant lists (CC BY-SA 4.0, token discovery only)"
-    if ARGS.ats_known:  # quick refresh: only the boards that had Canadian roles last time
-        with sqlite3.connect(DB) as c:
-            known = {(p, t) for p, t in c.execute("select distinct platform, company_token from raw_ats_boards")} \
-                if c.execute("select 1 from sqlite_master where name='raw_ats_boards'").fetchone() else set()
-        if known:
-            boards = known
-            note = f"{len(known)} boards that had Canadian roles in the last full crawl"
-    boards = sorted(boards)
+        note += f" + {extra} live boards on {', '.join(add)} from openroles tenant lists (CC BY-SA 4.0, token discovery only)"
+    # take turns between platforms, so no one platform gets a long burst of requests
+    by = {}
+    for pt in sorted(boards):
+        by.setdefault(pt[0], []).append(pt)
+    boards = [pt for group in itertools.zip_longest(*by.values()) for pt in group if pt]
     rows, failed, done = [], 0, 0
-    workers = 6 if ARGS.ats_full else 4
+    workers = 6 if add else 4
+    gap = {"workable": 1.0}  # least seconds between two requests to one platform
+    last, locks, refused = {}, {p: threading.Lock() for p in by}, {}
 
     def work(pt):
         plat, token = pt
-        time.sleep(0.25 if plat != "workable" else 1.0)
+        if refused.get(plat, 0) >= 3:  # the platform asked us to slow down three times: leave it for this run
+            return None
+        with locks[plat]:
+            wait = last.get(plat, 0) + gap.get(plat, 0.3) - time.time()
+            if wait > 0:
+                time.sleep(wait)
+            last[plat] = time.time()
         try:
-            return _ats_jobs(plat, token, _ats_api_url(plat, token))
+            res = _ats_jobs(plat, token, _ats_api_url(plat, token))
+            refused[plat] = 0
+            return res
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                refused[plat] = refused.get(plat, 0) + 1
+            return None
         except Exception:
             return None
 
@@ -532,13 +656,21 @@ def load_ats_boards():
                 rows.extend(res)
             if done % 500 == 0:
                 print(f"   ats: {done}/{len(boards)} boards, {len(rows)} Canadian roles", flush=True)
+    stopped = [p for p, n in refused.items() if n >= 3]
+    if stopped:
+        note += f"; stopped early on {', '.join(stopped)} (asked to slow down)"
+        print(f"   ats: stopped early on {', '.join(stopped)}: the platform asked us to slow down", flush=True)
     df = pd.DataFrame(rows)
-    if len(df):
-        named = fill_ats_names({(p, t) for p, t in zip(df.platform, df.company_token)})
-        print(f"   ats: {named} employer names looked up", flush=True)
+    if len(df):  # keep the crawl on disk first: hours of requests should not hang on the steps after it
+        save_raw("ats_boards", "crawl_rows.csv", df.to_csv(index=False).encode("utf-8"))
+        try:
+            named = fill_ats_names({(p, t) for p, t in zip(df.platform, df.company_token)})
+            print(f"   ats: {named} employer names looked up", flush=True)
+        except Exception as e:
+            print(f"   ats: employer names not looked up this time ({type(e).__name__}: {e})", flush=True)
     info = {
         "landing_url": "https://github.com/gilmetdinov/ats-job-boards",
-        "download_url": f"{len(boards)} boards via Greenhouse/Lever/Ashby/Recruitee/Workable/SmartRecruiters/Personio public APIs",
+        "download_url": f"{len(boards)} boards via the public job-board APIs of " + ", ".join(sorted(by)),
         "licence": "Board lists: MIT (gilmetdinov), CC BY-SA 4.0 (openroles tenants); postings are each employer's public job board",
         "update_frequency": "Live (on each run)",
         "publisher_last_updated": NOW[:10],
@@ -578,7 +710,7 @@ class SkipSource(Exception):
     """A source deliberately not collected on this run (e.g. no API key, or opt-in only)."""
 
 
-ARGS = argparse.Namespace(ats_full=False, ats_known=False, jobbank_months=6, include_211=False)
+ARGS = argparse.Namespace(ats_full=False, ats_known=False, ats_add=None, jobbank_months=6, include_211=False)
 TORONTO_CITIES = {"toronto", "north york", "scarborough", "etobicoke", "east york", "york"}
 
 
@@ -828,7 +960,17 @@ def _ats_api_url(platform: str, token: str) -> str:
         "workable": f"https://apply.workable.com/api/v1/widget/accounts/{token}",
         "smartrecruiters": f"https://api.smartrecruiters.com/v1/companies/{token}/postings?limit=100",
         "personio": f"https://{token}.jobs.personio.de/xml?language=en",
+        "bamboohr": f"https://{token}.bamboohr.com/careers/list",
+        "breezy": f"https://{token}.breezy.hr/json",
+        "pinpointhq": f"https://{token}.pinpointhq.com/postings.json",
+        "rippling": f"https://ats.rippling.com/api/v2/board/{token}/jobs?pageSize=100",
+        "manatal": f"https://api.manatal.com/open/v3/career-page/{token}/jobs/",
+        "teamtailor": f"https://{token}.teamtailor.com/jobs.rss",
     }[platform]
+
+
+# boards on these platforms come only from the openroles tenant lists (the seed list has none)
+ATS_MORE = ["bamboohr", "breezy", "pinpointhq", "rippling", "manatal", "teamtailor"]
 
 
 def load_adzuna():
@@ -1780,7 +1922,7 @@ EXTERNAL_SOURCES = [
     ("Job Bank open data (ESDC)", "government dataset", "https://open.canada.ca/data/en/dataset/ea639e28-c0fc-48bf-b5dd-b8899bd43072",
      "Open Government Licence - Canada", "keyless monthly CSV", "All of Canada; NOC + wages", "yes",
      "Loaded: Nov 2026, 17,183 Ontario postings", "USE - backbone job feed; monthly, not real-time"),
-    ("Company ATS public job-board APIs (Greenhouse, Lever, Ashby, Recruitee, Workable, SmartRecruiters, Personio)", "employer APIs",
+    ("Company ATS public job-board APIs (Greenhouse, Lever, Ashby, Recruitee, Workable, SmartRecruiters, Personio, BambooHR, Breezy, Pinpoint, Rippling, Manatal, Teamtailor)", "employer APIs",
      "https://github.com/gilmetdinov/ats-job-boards", "Public endpoints, no key; board list MIT", "keyless",
      "Any employer on these ATSs; skew to tech/large firms", "yes (link to employer posting)",
      "Loaded: Canadian roles from top Greenhouse/Lever/Ashby/Recruitee boards", "USE for employer partners - add Toronto employers' boards"),
@@ -1972,6 +2114,8 @@ def parse_args(argv=None):
                    help="ats_boards: re-read only the boards that had Canadian roles in the last crawl (minutes, not an hour)")
     p.add_argument("--ats-full", action="store_true",
                    help="crawl every live employer board in the openroles tenant lists (slow: ~20k requests)")
+    p.add_argument("--ats-add", help="ats_boards: the boards known from the last crawl, plus every live board on these "
+                   "platforms (comma-separated, e.g. bamboohr,breezy) from the openroles tenant lists")
     p.add_argument("--jobbank-months", type=int, default=6, help="months of Job Bank history (default 6)")
     p.add_argument("--list", action="store_true", help="list source ids and exit")
     return p.parse_args(argv)
@@ -1998,6 +2142,7 @@ def main(argv=None) -> int:
         con.execute("DELETE FROM sources WHERE source_id='tor_211_legacy'")
     known = {s[0] for s in SOURCES}
     con.execute(f"DELETE FROM sources WHERE source_id NOT IN ({','.join('?' * len(known))})", sorted(known))
+    con.commit()  # never hold a write open while a loader runs: loaders write to the database too
     for sid, name, cat, needs, loader, notes in SOURCES:
         if (only and sid not in only) or sid in skip:
             continue
